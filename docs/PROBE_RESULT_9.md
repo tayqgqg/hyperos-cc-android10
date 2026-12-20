@@ -1,0 +1,19 @@
+# Probe v0.7 hasil (Poco F1, MIUI 12.0.3) dan perubahan v0.8
+
+## Hasil v0.7
+- Pass 1 (tanpa stub): 699/1087 kelas termuat. Pass 2 (dengan host-interfaces lewat bridge): **1087/1087**, tidak ada kelas eksternal yang hilang.
+- `MiuiControlCenter` termuat dan terinstansiasi (bagian A OK); resource plugin terbaca (14 tipe resource, cookie=12).
+- Kelas framework: 7 dari 24 tidak ada (sudah ada shim sejak v0.7). Anggota hilang pada kelas yang **sudah ada**: 12
+  - `miui.util.HapticFeedbackUtil`: 11 (6 method tidak ada; 5 overload bertipe `android.os.VibrationAttributes`, kelas itu tidak ada di Android 10)
+  - `miui.util.TypefaceUtils.getContext()`: 1
+- Bagian B tidak jalan: sentinel `hypercc_inflight` sisa percobaan lama (`previous attempt did not finish`).
+- Laporan lama hilang karena setiap run menimpa `hypercc_probe.txt`.
+
+## v0.8
+1. **Sentinel** berisi versi probe + waktu. Sentinel dari versi lain dihapus otomatis dan bagian B dijalankan; sentinel dari v0.8 sendiri tetap memblokir (pengaman crash-loop). Laporan mencetak isi dan umur sentinel (`sentinel found: ...`).
+2. **Override** (`host-overrides/`, `OverrideLoader`): loader child-first untuk `miui.util.HapticFeedbackUtil` dan `miui.util.TypefaceUtils`, hanya terlihat oleh plugin. Method mendelegasikan lewat refleksi ke kelas asli bila ada, selain itu `false`.
+   Yang belum tertangani: 5 overload `VibrationAttributes` (akan `NoSuchMethodError` hanya jika dipanggil). Asumsi belum teruji: `TypefaceUtils.getContext()` bersifat static.
+   Baris laporan baru: `FWO ...` dan `FWO members checked ...` (hasil pemeriksaan override terhadap rujukan plugin; 5 masalah `param type missing` diharapkan).
+3. **Laporan** disimpan per run: `hypercc_probe_<yyyyMMdd-HHmmss>.txt` (6 terbaru disimpan) dan `hypercc_probe.txt` = salinan terbaru.
+
+Belum dikompilasi di sini (tidak ada javac/Android SDK); CI `probe-apk` yang pertama kali menguji.

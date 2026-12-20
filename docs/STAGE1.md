@@ -98,3 +98,10 @@ Baris baru `FWM ...` dan `FWM members checked ...`. Jika bagian B tidak jalan de
 ```bash
 su -c "rm /data/user_de/0/com.android.systemui/files/hypercc_inflight"
 ```
+
+## Probe v0.8
+Lihat `docs/PROBE_RESULT_9.md`. Laporan sekarang per run: `su -c "ls /data/user_de/0/com.android.systemui/files/"` lalu ambil `hypercc_probe_*.txt` terbaru.
+Untuk bagian B: buat penanda `hypercc_oncreate`, restart SystemUI. Sentinel versi lama dihapus otomatis; bila v0.8 sendiri crash, hapus manual:
+```bash
+su -c "rm /data/user_de/0/com.android.systemui/files/hypercc_inflight"
+```

@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
+    static final String VERSION = "0.8";
+    static final int KEEP_REPORTS = 6;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
         "/system/etc/hyperos_cc/MIUISystemUIPlugin.apk",
@@ -58,6 +60,7 @@ final class Probe {
     static final String CC_PREFIX = "miui.systemui.controlcenter.";
     static final Pattern CLS = Pattern.compile("L([A-Za-z0-9_/$]+);|([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_$]+)+)");
 
+    private static final String RUN_STAMP = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date());
     private final StringBuilder out = new StringBuilder();
     private volatile long lastLog = System.currentTimeMillis();
     private volatile boolean finished;
@@ -99,7 +102,7 @@ final class Probe {
     private void go(Context ctx, ClassLoader host) {
         startWatchdog(Thread.currentThread(), ctx);
         try {
-            line("=== HyperCC probe stage 4 (v0.7) ===");
+            line("=== HyperCC probe stage 4 (v" + VERSION + ") run=" + RUN_STAMP + " ===");
             line("uid=" + android.os.Process.myUid() + " device=" + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " inc=" + Build.VERSION.INCREMENTAL);
 
             String path = null;
@@ -127,10 +130,13 @@ final class Probe {
             // ---- pass 2: with generated host interfaces ----
             line("##### PASS 2: plugin -> bridge(module APK) -> SystemUI #####");
             ClassLoader bridge;
+            OverrideLoader over;
             try {
                 String moduleApk = ctx.getPackageManager().getApplicationInfo(MODULE_PKG, 0).sourceDir;
                 line("module apk: " + moduleApk);
-                bridge = new PathClassLoader(moduleApk, host);
+                PathClassLoader moduleLoader = new PathClassLoader(moduleApk, host);
+                over = new OverrideLoader(moduleApk, host, moduleLoader);
+                bridge = over;
             } catch (Throwable t) { line("cannot build bridge loader: " + brief(t)); return; }
             hostIfaces("pass2", bridge);
             PathClassLoader pcl2 = new PathClassLoader(path, null, bridge);
@@ -154,6 +160,10 @@ final class Probe {
             new FwCheck(new Contract.Sink() {
                 @Override public void line(String s) { Probe.this.line(s); }
             }).run(host);
+            // Overrides: framework classes that exist but lack members. Check the module's replacements against the plugin's references.
+            new FwCheck(new Contract.Sink() {
+                @Override public void line(String s) { Probe.this.line(s); }
+            }, "FWO").run(over, over.names());
             final Context fctx = ctx;
             boolean wantCreate = new File(ctx.getFilesDir(), "hypercc_oncreate").exists() || new File("/sdcard/Download/hypercc_oncreate").exists();
             if (!wantCreate) {
@@ -232,11 +242,27 @@ final class Probe {
 
     private static String brief(Throwable t) { return t.getClass().getName() + ": " + first(t.getMessage()); }
 
+    /** Each run gets its own file (hypercc_probe_<stamp>.txt); hypercc_probe.txt is always a copy of the latest. Keeps the newest KEEP_REPORTS. */
     private void write(Context ctx) {
-        String[] targets = { new File(ctx.getFilesDir(), "hypercc_probe.txt").getPath() };
-        for (String t : targets) {
-            try { FileWriter w = new FileWriter(t); w.write(out.toString()); w.close(); line("report written: " + t); }
+        File dir = ctx.getFilesDir();
+        File[] targets = { new File(dir, "hypercc_probe_" + RUN_STAMP + ".txt"), new File(dir, "hypercc_probe.txt") };
+        for (File t : targets) {
+            try { FileWriter w = new FileWriter(t); w.write(out.toString()); w.close(); }
             catch (Throwable e) { Log.w(TAG, "cannot write " + t + ": " + e); }
+        }
+        if (finished) {
+            try {
+                File[] all = dir.listFiles(new java.io.FilenameFilter() {
+                    @Override public boolean accept(File d, String n) { return n.startsWith("hypercc_probe_") && n.endsWith(".txt"); }
+                });
+                if (all != null && all.length > KEEP_REPORTS) {
+                    java.util.Arrays.sort(all, new Comparator<File>() {
+                        @Override public int compare(File a, File b) { return a.getName().compareTo(b.getName()); }
+                    });
+                    for (int i = 0; i < all.length - KEEP_REPORTS; i++) all[i].delete();
+                }
+            } catch (Throwable ignored) {}
+            line("report written: " + targets[0] + " (latest copy: " + targets[1].getName() + ")");
         }
     }
 }

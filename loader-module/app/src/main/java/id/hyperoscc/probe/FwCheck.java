@@ -9,9 +9,14 @@ import java.util.List;
 /** Verifies, by reflection on the device's own framework, every class/field/method the plugin references (FwRefs). Read-only. Never throws. */
 final class FwCheck {
     private final Contract.Sink out;
-    FwCheck(Contract.Sink out) { this.out = out; }
+    private final String tag;
+    FwCheck(Contract.Sink out) { this(out, "FWM"); }
+    FwCheck(Contract.Sink out, String tag) { this.out = out; this.tag = tag; }
 
-    void run(ClassLoader host) {
+    void run(ClassLoader host) { run(host, null); }
+
+    /** @param only if non-null, check just these class names (dotted). */
+    void run(ClassLoader host, java.util.Set<String> only) {
         int total = 0, bad = 0, classesMissing = 0;
         String cur = null; Class<?> c = null; boolean curMissing = false;
         for (String row : FwRefs.ROWS) {
@@ -20,15 +25,16 @@ final class FwCheck {
                 if (!p[0].equals(cur)) {
                     cur = p[0]; curMissing = false;
                     String name = cur.substring(1, cur.length() - 1).replace('/', '.');
+                    if (only != null && !only.contains(name)) { c = null; curMissing = true; continue; }
                     try { c = Class.forName(name, false, host); } catch (Throwable t) { c = null; curMissing = true; classesMissing++; }
                 }
                 if (curMissing) continue;
                 total++;
                 String problem = "F".equals(p[1]) ? checkField(c, p[2]) : checkMethod(c, p[2], p[3], host);
-                if (problem != null) { bad++; out.line("FWM " + c.getName() + " " + p[1] + " " + p[2] + " " + p[3] + "  -> " + problem); }
-            } catch (Throwable t) { bad++; out.line("FWM check error: " + t); }
+                if (problem != null) { bad++; out.line(tag + " " + c.getName() + " " + p[1] + " " + p[2] + " " + p[3] + "  -> " + problem); }
+            } catch (Throwable t) { bad++; out.line(tag + " check error: " + t); }
         }
-        out.line("FWM members checked on present classes: " + total + ", problems: " + bad + " (classes missing and skipped: " + classesMissing + ")");
+        out.line(tag + " members checked on present classes: " + total + ", problems: " + bad + " (classes missing and skipped: " + classesMissing + ")");
     }
 
     private static String checkField(Class<?> c, String name) {

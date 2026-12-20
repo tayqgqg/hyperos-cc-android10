@@ -9,6 +9,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -83,8 +85,24 @@ final class Stage4 {
 
             if (!wantCreate) { out.line("part B skipped (marker hypercc_oncreate not present)"); return; }
             File inflight = new File(filesDir, "hypercc_inflight");
-            if (inflight.exists()) { out.line("part B skipped: previous attempt did not finish (delete " + inflight + " to retry)"); return; }
-            try { inflight.createNewFile(); } catch (Throwable t) { out.line("cannot create sentinel, skipping part B: " + chain(t)); return; }
+            if (inflight.exists()) {
+                String content = readSmall(inflight);
+                long age = (System.currentTimeMillis() - inflight.lastModified()) / 1000;
+                boolean sameVersion = content.startsWith("v" + Probe.VERSION + " ");
+                out.line("sentinel found: \"" + content.trim() + "\" age=" + age + "s");
+                if (sameVersion) {
+                    out.line("part B skipped: previous v" + Probe.VERSION + " attempt did not finish (delete " + inflight + " to retry)");
+                    return;
+                }
+                // Left by an older probe version: that attempt tells nothing about this build, so run again.
+                if (!inflight.delete()) { out.line("cannot delete stale sentinel, skipping part B"); return; }
+                out.line("stale sentinel from another version cleared; running part B");
+            }
+            try {
+                FileWriter fw = new FileWriter(inflight);
+                fw.write("v" + Probe.VERSION + " " + System.currentTimeMillis());
+                fw.close();
+            } catch (Throwable t) { out.line("cannot create sentinel, skipping part B: " + chain(t)); return; }
             out.line("part B: onCreate on main thread (sentinel set)");
             flush.run();
 
@@ -123,6 +141,13 @@ final class Stage4 {
         } finally {
             flush.run();
         }
+    }
+
+    private static String readSmall(File f) {
+        try {
+            FileReader r = new FileReader(f); char[] buf = new char[128]; int n = r.read(buf); r.close();
+            return n <= 0 ? "" : new String(buf, 0, n);
+        } catch (Throwable t) { return ""; }
     }
 
     private static Method findMethod(Class<?> c, String name, Class<?>... params) throws NoSuchMethodException {
