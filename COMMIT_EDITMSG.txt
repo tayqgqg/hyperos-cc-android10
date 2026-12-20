@@ -1,1 +1,1 @@
-Probe v0.29: collapse oversize first Space, render5 at screen size, recycler layout manager/adapter dump
+Probe v0.30: scroll MainPanelRecyclerView (IosLayout) instead of collapsing the Space; render5 scrolled to end, render6 scrollToPosition(1)

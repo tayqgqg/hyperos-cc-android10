@@ -435,28 +435,26 @@ final class Stage4 {
             bout.line("B render4: content bottom=" + ext[0] + " bitmap height=" + th);
             drawTo(v, w, th, new File(filesDir, "hypercc_render4.png"), bout);
         } catch (Throwable t) { bout.line("B render4 FAILED: " + chain(t)); }
-        // v0.29: the first Space is as tall as the recycler itself (2047), so the real items start below the screen. Report why, then
-        // collapse every oversize Space and render again at screen size (render5) to see the panel as it would look in the viewport.
+        // v0.30: v0.29 showed the first Space is MATCH_PARENT by design and the layout manager is the plugin's own com.kashi.ios.IosLayout, so the list is
+        // meant to be scrolled (content sits below a full-height spacer). Collapsing the Space did not move the items. Scroll the recycler instead.
         try {
             android.view.View rv5 = findByName(v, "MainPanelRecyclerView", 0);
             if (rv5 instanceof android.view.ViewGroup) {
                 android.view.ViewGroup g5 = (android.view.ViewGroup) rv5;
-                androidx_dump(g5, bout);
-                int fixed = 0;
-                for (int i = 0; i < g5.getChildCount(); i++) {
-                    android.view.View c = g5.getChildAt(i);
-                    if (c.getClass().getSimpleName().equals("Space") && c.getHeight() >= g5.getHeight() * 9 / 10) {
-                        android.view.ViewGroup.LayoutParams lp = c.getLayoutParams();
-                        bout.line("B space[" + i + "] lp=" + (lp == null ? "null" : lp.getClass().getSimpleName() + " h=" + lp.height + " w=" + lp.width) + " tag=" + c.getTag() + " minH=" + c.getMinimumHeight());
-                        if (lp != null) { lp.height = 120; c.setLayoutParams(lp); fixed++; }
-                    }
-                }
-                bout.line("B v0.29: collapsed " + fixed + " oversize Space(s) to 120px");
+                scrollInfo(g5, "initial", bout);
+                try { g5.scrollBy(0, 100000); } catch (Throwable t) { bout.line("B scrollBy FAILED: " + chain(t)); }
+                scrollInfo(g5, "after scrollBy(0,100000)", bout);
                 layoutAt(v, w, h);
+                scrollInfo(g5, "after relayout", bout);
                 for (int i = 0; i < g5.getChildCount() && i < 12; i++) bout.line("B item5 " + itemInk(g5.getChildAt(i)));
                 drawTo(v, w, h, new File(filesDir, "hypercc_render5.png"), bout);
+                try { g5.getClass().getMethod("scrollToPosition", int.class).invoke(g5, 1); } catch (Throwable t) { bout.line("B scrollToPosition FAILED: " + chain(t)); }
+                layoutAt(v, w, h);
+                scrollInfo(g5, "after scrollToPosition(1)", bout);
+                for (int i = 0; i < g5.getChildCount() && i < 12; i++) bout.line("B item6 " + itemInk(g5.getChildAt(i)));
+                drawTo(v, w, h, new File(filesDir, "hypercc_render6.png"), bout);
             }
-        } catch (Throwable t) { bout.line("B render5 FAILED: " + chain(t)); }
+        } catch (Throwable t) { bout.line("B render5/6 FAILED: " + chain(t)); }
         try {
             android.view.View rv = findByName(v, "MainPanelRecyclerView", 0);
             if (rv instanceof android.view.ViewGroup) {
@@ -478,6 +476,20 @@ final class Stage4 {
                 try { bout.line("B rv lm." + m + "=" + lm.getClass().getMethod(m).invoke(lm)); } catch (Throwable ignored) {}
             }
         } catch (Throwable t) { bout.line("B rv dump FAILED: " + chain(t)); }
+    }
+
+
+    private static void scrollInfo(android.view.ViewGroup rv, String tag, Contract.Sink bout) {
+        try {
+            StringBuilder sb = new StringBuilder("B scroll[" + tag + "] scrollY=" + rv.getScrollY() + " h=" + rv.getHeight());
+            for (String m : new String[] { "computeVerticalScrollOffset", "computeVerticalScrollRange", "computeVerticalScrollExtent" }) {
+                try { java.lang.reflect.Method mm = rv.getClass().getMethod(m); sb.append(' ').append(m.replace("computeVerticalScroll", "")).append('=').append(mm.invoke(rv)); } catch (Throwable ignored) {}
+            }
+            sb.append(" firstChildTop=").append(rv.getChildCount() > 0 ? rv.getChildAt(0).getTop() : -1);
+            sb.append(" tops=");
+            for (int i = 0; i < rv.getChildCount(); i++) sb.append(rv.getChildAt(i).getTop()).append(',');
+            bout.line(sb.toString());
+        } catch (Throwable t) { bout.line("B scrollInfo FAILED: " + chain(t)); }
     }
 
     private static void maxBottom(android.view.View v, int offX, int offY, int[] ext) {

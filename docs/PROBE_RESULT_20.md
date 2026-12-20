@@ -46,3 +46,10 @@ v0.28: render4 draws the full content height (up to 4096 px) with clipping disab
 - No tile grid appears: MiuiQSHost is a no-op proxy (getTiles -> empty), so the quick-settings tiles have nothing to show. Next step after the spacer.
 
 v0.29: logs the recycler layout manager/adapter and the Space's LayoutParams, then collapses oversize Spaces to 120px and writes `hypercc_render5.png` (screen size) plus `B item5` ink lines.
+
+# Probe result 25 (v0.29 run) / v0.30
+
+- The layout manager is the plugin's own `com.kashi.ios.IosLayout` (adapter MainPanelAdapter, 6 items, vertical, no reverse/stackFromEnd). The first Space has LayoutParams MATCH_PARENT x MATCH_PARENT, so the 2047px spacer is by design: the list is meant to sit scrolled below it.
+- Collapsing the Space to 120px changed only the Space; the other items stayed at y=2064.. (IosLayout positions them itself). render5 was blank.
+
+v0.30: no spacer hack. Logs scroll offset/range/extent, scrolls the recycler to the end (render5) and to position 1 (render6), logs child tops after each.
