@@ -44,3 +44,12 @@ Laporan lengkap juga ada di `/data/user_de/0/com.android.systemui/files/hypercc_
 Saya tidak bisa menjalankan Gradle/Android SDK di sini, jadi **build APK belum pernah dijalankan**. Kode Java-nya lolos `javac` terhadap android.jar API 29,
 tapi konfigurasi Gradle baru teruji saat CI jalan. Kalau job `probe-apk` merah, kirim lognya.
 Belum pasti pula apakah SELinux mengizinkan SystemUI membaca `/system/etc/hyperos_cc/`; probe akan melaporkannya.
+
+## Probe v0.4 (Stage 3)
+Pasang APK baru dari artifact `hypercc-probe-debug` (versionCode 4), restart SystemUI, lalu ambil lagi Vector Logs / `hypercc_probe.txt`.
+Bagian baru di laporan setelah `ENTRY declared methods`:
+- `ENTRY ctor/method` dan `SUPER ...`: konstruktor dan method `MiuiControlCenter` serta `PluginBase` (menentukan cara memicu lifecycle plugin)
+- `IFACE <nama>: implementers=N` dan `contract check: ok/missing/returnDiff`: apakah stub kita cocok dengan yang diimplementasi plugin
+- `public methods not in stub`: method publik implementer yang belum ada di stub (bahan melengkapi kontrak)
+- `NESTED ExpandState`: bentuk sebenarnya (enum atau kelas)
+Tidak ada yang dijalankan atau diinstansiasi; murni refleksi.

@@ -1,6 +1,6 @@
-Probe v0.3: bridge pass with generated host interfaces; record probe run 1
+Probe v0.4: contract recovery by reflection, load-time shims; record probe run 2
 
-- Probe pass 2 puts host-interfaces/ (packaged in the module APK) between the plugin and SystemUI
-- Report only external missing classes; compare baseline vs bridged load counts
-- host-compile-stubs gradle module for compile-only placeholders
-- docs/PROBE_RESULT_1.md: 1/17 interfaces, 699/1087 classes load on Poco F1 MIUI 12.0.3
+- Contract.java: reflect on real plugin classes through the bridge (ctor/methods of entry + PluginBase,
+  implementers of each host interface, abstract-method coverage, nested ExpandState shape). No instantiation.
+- host-shims/: empty VpnManager and MiEvent so dependents load on Android 10 (real classes win where present)
+- docs/PROBE_RESULT_2.md: 17/17 interfaces, 1081/1087 classes load, MiuiControlCenter loads

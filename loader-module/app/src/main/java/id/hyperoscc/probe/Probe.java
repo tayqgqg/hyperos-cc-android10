@@ -59,7 +59,7 @@ final class Probe {
 
     private void go(Context ctx, ClassLoader host) {
         try {
-            line("=== HyperCC probe stage 2 (v0.3) ===");
+            line("=== HyperCC probe stage 3 (v0.4) ===");
             line("uid=" + android.os.Process.myUid() + " device=" + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " inc=" + Build.VERSION.INCREMENTAL);
 
             String path = null;
@@ -103,6 +103,9 @@ final class Probe {
                 line("ENTRY interfaces: " + sb);
                 line("ENTRY declared methods: " + c.getDeclaredMethods().length);
             } catch (Throwable t) { line("ENTRY FAILED: " + brief(t)); }
+            new Contract(new Contract.Sink() {
+                @Override public void line(String s) { Probe.this.line(s); }
+            }).run(pcl2, bridge, names, HOST_IFACES, ENTRY);
         } catch (Throwable t) {
             line("probe crashed: " + Log.getStackTraceString(t));
         } finally {

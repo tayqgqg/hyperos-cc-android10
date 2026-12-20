@@ -67,7 +67,8 @@ Pemulihan: nonaktifkan modul dari Magisk safe mode, atau hapus lewat recovery.
 | 1. Stub 16 interface host (`host-interfaces/`) | selesai sebagian: 58 signature dari referensi dex, terkompilasi |
 | 2. Lengkapi kontrak interface yang *diimplementasi* plugin dari bytecode | `ControlCenterPlugin` dan `ControlCenterContent` sudah diisi tapi **INFERRED**; sisanya belum |
 | 3a. Stage 1 probe (modul Vector, baca-saja): `loader-module/`, `docs/STAGE1.md` | **selesai dan berjalan di Poco F1**, hasil di `docs/PROBE_RESULT_1.md`: 1/17 interface ada, 699/1087 kelas termuat |
-| 3a'. Stage 2 probe v0.3 (menyuntik stub interface ke classloader plugin) | kode lolos javac; belum dijalankan |
+| 3a'. Stage 2 probe v0.3 (menyuntik stub interface ke classloader plugin) | **selesai dan berjalan**: 17/17 interface, 1081/1087 kelas termuat, entry `MiuiControlCenter` termuat (`docs/PROBE_RESULT_2.md`) |
+| 3a''. Stage 3 probe v0.4 (refleksi kontrak + shim VpnManager/MiEvent, tanpa eksekusi) | kode ditulis, scanner diuji lokal dengan kelas tiruan; belum dibuild CI dan belum dijalankan di perangkat |
 | 3b. Host bridge (17 interface di atas MIUI 11) | belum, ditentukan oleh hasil probe |
 | 4. Loader LSPosed + hook window control center | belum |
 | 5. Shim API baru | belum |
