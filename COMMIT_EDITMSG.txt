@@ -1,3 +1,1 @@
-Probe v0.22: default methods in host interface stubs (AbstractMethodError loop), one-shot marker, showPanel render
-
-- docs/PROBE_RESULT_17.md
+Probe v0.23: static transitionTo$default stub (ICCE), STUBCHK audit of all plugin->host method refs

@@ -254,6 +254,7 @@ final class Stage4 {
             } catch (Throwable t) { out.line("INSTANCE FAILED: " + chain(t)); flush.run(); return; }
 
             try { DexRefs.fields(pluginPath, "Lcom/android/systemui/plugins/miui/controlcenter/ControlCenterContent$", 40, out); } catch (Throwable ignored) {}
+            try { DexRefs.methods(pluginPath, "Lcom/android/systemui/plugins/", plugin, out); } catch (Throwable ignored) {}
             if (!wantCreate) { out.line("part B skipped (marker hypercc_oncreate not present)"); return; }
             File inflight = new File(filesDir, "hypercc_inflight");
             if (inflight.exists()) {
