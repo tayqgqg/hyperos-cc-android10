@@ -319,6 +319,7 @@ final class Stage4 {
                     } catch (Throwable t) {
                         bout.line("B FAILED: " + chain(t));
                         diagNotFound(t, bout, pluginRes, sysui, pctx);
+                        PluginPatches.diagFailure(t, plugin, bout);
                     }
                     dumpDeps(plugin, bout);
                     if (created[0]) {
@@ -400,6 +401,8 @@ final class Stage4 {
         // v0.16 log: Network.getNetId() does not exist on Android 10 (ConnectivityThread); unregisterReceiver of an unregistered receiver (PluginBg).
         guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onAvailable", "android.net.Network");
         guard(plugin, bout, "miui.systemui.broadcast.UserBroadcastDispatcher$RegisterReceiverRunnable", "run");
+        // v0.18 log: UserTrackerImpl.setUserIdInternal calls Context.createContextAsUser (API 30) -> NoSuchMethodError in the Dagger graph of the main panel.
+        PluginPatches.install(plugin, bout);
     }
 
     /** Logs who asks the process to die (exit / killProcess) with a stack, before it happens. */
