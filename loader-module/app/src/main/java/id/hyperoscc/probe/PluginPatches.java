@@ -85,13 +85,27 @@ final class PluginPatches {
                     if (!param.hasThrowable()) return;
                     Throwable t = param.getThrowable();
                     if (!(t instanceof LinkageError)) return;
-                    Class<?> rt = ((Method) param.method).getReturnType();
+                    Method mm = (Method) param.method;
+                    Class<?> rt = mm.getReturnType();
                     android.util.DisplayMetrics dm = ((Context) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null)).getResources().getDisplayMetrics();
+                    int w = dm.widthPixels, hh = dm.heightPixels;
+                    if (mm.getName().endsWith("Dp")) { w = Math.round(w / dm.density); hh = Math.round(hh / dm.density); }
+                    if (rt == void.class) {
+                        // v0.25 log: getScreenSize(WindowManager, Context, Point) returns void and fills the Point it was given.
+                        int filled = 0;
+                        if (param.args != null) for (Object o : param.args) {
+                            if (o instanceof android.graphics.Point) { ((android.graphics.Point) o).set(w, hh); filled++; }
+                            else if (o instanceof android.graphics.Rect) { ((android.graphics.Rect) o).set(0, 0, w, hh); filled++; }
+                        }
+                        out.line("PATCH WindowUtils " + mm.getName() + " (void) filled " + filled + " out-param(s) with " + w + "x" + hh);
+                        if (filled > 0) param.setResult(null);
+                        return;
+                    }
                     Object r = null;
-                    if (rt == android.graphics.Point.class) r = new android.graphics.Point(dm.widthPixels, dm.heightPixels);
-                    else if (rt == android.graphics.Rect.class) r = new android.graphics.Rect(0, 0, dm.widthPixels, dm.heightPixels);
-                    else { out.line("PATCH WindowUtils " + param.method + " failed, return type " + rt.getName() + " not handled: " + t); return; }
-                    out.line("PATCH WindowUtils " + ((Method) param.method).getName() + " -> display size " + dm.widthPixels + "x" + dm.heightPixels);
+                    if (rt == android.graphics.Point.class) r = new android.graphics.Point(w, hh);
+                    else if (rt == android.graphics.Rect.class) r = new android.graphics.Rect(0, 0, w, hh);
+                    else { out.line("PATCH WindowUtils " + mm + " failed, return type " + rt.getName() + " not handled: " + t); return; }
+                    out.line("PATCH WindowUtils " + mm.getName() + " -> " + w + "x" + hh);
                     param.setResult(r);
                 } catch (Throwable ignored) {}
             }
@@ -104,7 +118,9 @@ final class PluginPatches {
             java.util.TreeSet<String> names = new java.util.TreeSet<String>();
             for (Method m : ms) {
                 Class<?> rt = m.getReturnType();
-                if (rt == android.graphics.Point.class || rt == android.graphics.Rect.class) names.add(m.getName());
+                boolean outParam = false;
+                for (Class<?> pt : m.getParameterTypes()) if (pt == android.graphics.Point.class || pt == android.graphics.Rect.class) outParam = true;
+                if (rt == android.graphics.Point.class || rt == android.graphics.Rect.class || (rt == void.class && outParam)) names.add(m.getName());
             }
             for (String n : names) sb.append(' ').append(n).append(" x").append(hookAll(plugin, c, n, h, out));
         } else {

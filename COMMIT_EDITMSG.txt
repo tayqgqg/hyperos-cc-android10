@@ -1,1 +1,1 @@
-Probe v0.25: shim WindowMetrics/Choreographer$VsyncCallback, hook WindowUtils by signature, render after 1.8s idle, render3 with forced rest state
+Probe v0.26: drop Choreographer shims (made miuix pick API33 provider), WindowUtils void out-param, idle guards, keep part B report

@@ -529,10 +529,30 @@ final class Stage4 {
         } catch (Throwable t) { bout.line("guard failed: " + cls + "#" + method + ": " + t); }
     }
 
+    /** Idle handler queueIdle(): swallow the exception and return false (remove the handler). */
+    private static void guardIdle(ClassLoader plugin, final Contract.Sink bout, final String cls) {
+        try {
+            XposedHelpers.findAndHookMethod(cls, plugin, "queueIdle", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (param.hasThrowable()) {
+                            bout.line("GUARD idle swallowed in " + cls + "#queueIdle: " + chain(param.getThrowable()));
+                            param.setResult(Boolean.FALSE);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            });
+            bout.line("guard ok: " + cls + "#queueIdle");
+        } catch (Throwable t) { bout.line("guard failed: " + cls + "#queueIdle: " + t); }
+    }
+
     private static void installGuards(ClassLoader plugin, Contract.Sink bout) {
         // v0.16 log: Network.getNetId() does not exist on Android 10 (ConnectivityThread); unregisterReceiver of an unregistered receiver (PluginBg).
         guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onAvailable", "android.net.Network");
         guard(plugin, bout, "miui.systemui.broadcast.UserBroadcastDispatcher$RegisterReceiverRunnable", "run");
+        // v0.25 log: secondary panels (media, volume) initialise from a MessageQueue idle handler on the main thread; an exception there kills SystemUI.
+        guardIdle(plugin, bout, "miui.systemui.controlcenter.panel.secondary.volume.a");
+        guardIdle(plugin, bout, "miui.systemui.controlcenter.panel.secondary.media.a");
         // v0.18 log: UserTrackerImpl.setUserIdInternal calls Context.createContextAsUser (API 30) -> NoSuchMethodError in the Dagger graph of the main panel.
         PluginPatches.install(plugin, bout);
     }

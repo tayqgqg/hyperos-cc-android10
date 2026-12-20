@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
-    static final String VERSION = "0.25";
+    static final String VERSION = "0.26";
     static final int KEEP_REPORTS = 6;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
@@ -246,7 +246,9 @@ final class Probe {
     /** Each run gets its own file (hypercc_probe_<stamp>.txt); hypercc_probe.txt is always a copy of the latest. Keeps the newest KEEP_REPORTS. */
     private void write(Context ctx) {
         File dir = ctx.getFilesDir();
-        File[] targets = { new File(dir, "hypercc_probe_" + RUN_STAMP + ".txt"), new File(dir, "hypercc_probe.txt") };
+        // v0.25: SystemUI restarted after the part B crash and the next (skipped) run overwrote hypercc_probe.txt. A run without part B now writes hypercc_probe_noB.txt.
+        boolean hasB = out.indexOf("part B: onCreate on main thread") >= 0;
+        File[] targets = { new File(dir, "hypercc_probe_" + RUN_STAMP + ".txt"), new File(dir, hasB ? "hypercc_probe.txt" : "hypercc_probe_noB.txt") };
         for (File t : targets) {
             try { FileWriter w = new FileWriter(t); w.write(out.toString()); w.close(); }
             catch (Throwable e) { Log.w(TAG, "cannot write " + t + ": " + e); }
