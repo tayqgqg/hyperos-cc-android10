@@ -6,7 +6,10 @@ import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.Handler;
+import android.os.Build;
 import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -32,6 +35,79 @@ final class Stage4 {
 
     Stage4(Contract.Sink out, Runnable flush) { this.out = out; this.flush = flush; }
 
+    /**
+     * Pins the AssetManager's "sdk version" qualifier. The platform sets it to 29, so plugin entries that exist only in a
+     * values-vNN variant resolve by name (getResourceName ignores configuration) but fail in getValue with NotFoundException.
+     */
+    static final class ResSdk {
+        static volatile int sdk = 0; // 0 = leave what the platform set
+        private static Method m; private static boolean searched;
+        static synchronized Method find(Contract.Sink out) {
+            if (searched) return m;
+            searched = true;
+            for (Method k : AssetManager.class.getDeclaredMethods()) {
+                Class<?>[] p = k.getParameterTypes();
+                if (k.getName().equals("setConfiguration") && p.length == 18 && p[2] == String.class && p[17] == int.class) { k.setAccessible(true); m = k; }
+            }
+            if (out != null) {
+                if (m != null) out.line("RES AssetManager.setConfiguration found (18 args)");
+                else {
+                    out.line("RES AssetManager.setConfiguration NOT found; declared variants:");
+                    for (Method k : AssetManager.class.getDeclaredMethods()) if (k.getName().toLowerCase().contains("configuration")) out.line("      " + k);
+                }
+            }
+            return m;
+        }
+        static void apply(AssetManager am, Configuration c, DisplayMetrics dm) { applyWith(am, c, dm, sdk); }
+        static boolean applyWith(AssetManager am, Configuration c, DisplayMetrics dm, int s) {
+            if (s <= 0) return false;
+            Method set = find(null);
+            if (set == null) return false;
+            try {
+                int kh = c.keyboardHidden;
+                if (kh == Configuration.KEYBOARDHIDDEN_NO && c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_YES) kh = Configuration.KEYBOARDHIDDEN_SOFT;
+                int w, h;
+                if (dm.widthPixels >= dm.heightPixels) { w = dm.widthPixels; h = dm.heightPixels; } else { w = dm.heightPixels; h = dm.widthPixels; }
+                String tag = c.getLocales().isEmpty() ? "" : c.getLocales().get(0).toLanguageTag();
+                int x = tag.indexOf("-x-"); if (x >= 0) tag = tag.substring(0, x);
+                set.invoke(am, c.mcc, c.mnc, tag, c.orientation, c.touchscreen, c.densityDpi, c.keyboard, kh, c.navigation, w, h,
+                        c.smallestScreenWidthDp, c.screenWidthDp, c.screenHeightDp, c.screenLayout, c.uiMode, c.colorMode, s);
+                return true;
+            } catch (Throwable t) { return false; }
+        }
+    }
+
+    /** Resources over the plugin APK that keep the pinned sdk qualifier after every configuration update. */
+    static final class PluginResources extends Resources {
+        private final AssetManager pam;
+        PluginResources(AssetManager am, DisplayMetrics dm, Configuration cfg) {
+            super(am, dm, cfg);
+            pam = am;
+            ResSdk.apply(am, getConfiguration(), getDisplayMetrics());
+        }
+        @Override public void updateConfiguration(Configuration config, DisplayMetrics metrics) {
+            super.updateConfiguration(config, metrics);
+            if (pam != null) ResSdk.apply(pam, getConfiguration(), getDisplayMetrics());
+        }
+    }
+
+    static String tryValue(Resources r, int id) {
+        try { TypedValue tv = new TypedValue(); r.getValue(id, tv, true); return "OK type=0x" + Integer.toHexString(tv.type) + " data=0x" + Integer.toHexString(tv.data); }
+        catch (Throwable t) { return "FAIL " + t.getClass().getSimpleName(); }
+    }
+
+    /** Entries that have a name vs entries whose value resolves under the current configuration. */
+    static String census(Resources r, int type, int max) {
+        int named = 0, ok = 0;
+        TypedValue tv = new TypedValue();
+        for (int e = 0; e < max; e++) {
+            int id = 0x7f000000 | (type << 16) | e;
+            try { r.getResourceName(id); named++; } catch (Throwable ex) { continue; }
+            try { r.getValue(id, tv, true); ok++; } catch (Throwable ex) { }
+        }
+        return named + " named, " + ok + " resolve";
+    }
+
     /** Application wrapper around a PluginContext: instanceof Application, but classes and resources come from the plugin. */
     static final class PluginApp extends android.app.Application {
         void attach(Context base) { attachBaseContext(base); }
@@ -56,7 +132,7 @@ final class Stage4 {
             return app;
         }
         @Override public Context createConfigurationContext(Configuration overrideConfiguration) {
-            Resources r = new Resources(am, res.getDisplayMetrics(), new Configuration(res.getConfiguration()));
+            Resources r = new PluginResources(am, res.getDisplayMetrics(), new Configuration(res.getConfiguration()));
             try { r.updateConfiguration(overrideConfiguration, r.getDisplayMetrics()); } catch (Throwable ignored) {}
             return new PluginContext(getBaseContext(), cl, r, am);
         }
@@ -90,7 +166,8 @@ final class Stage4 {
                 Object cookie = add.invoke(am, pluginPath);
                 out.line("RES addAssetPath cookie=" + cookie);
                 Resources base = sysui.getResources();
-                res = new Resources(am, base.getDisplayMetrics(), new Configuration(base.getConfiguration()));
+                res = new PluginResources(am, base.getDisplayMetrics(), new Configuration(base.getConfiguration()));
+                out.line("RES base config: " + base.getConfiguration() + " sdk=" + Build.VERSION.SDK_INT);
                 int found = 0;
                 for (int type = 1; type <= 40 && found < 14; type++) {
                     int id = 0x7f000000 | (type << 16);
@@ -98,16 +175,45 @@ final class Stage4 {
                     catch (Resources.NotFoundException ignored) {}
                 }
                 out.line("RES probe types found=" + found);
-                int dimenCount = 0;
-                while (dimenCount < 20000) {
-                    try { res.getResourceName(0x7f070000 | dimenCount); dimenCount++; } catch (Resources.NotFoundException e) { break; }
-                }
-                out.line("RES dimen entries in plugin resources: " + dimenCount);
                 int probeId = 0x7f070b3d;
                 String inPlugin, inSysui;
                 try { inPlugin = res.getResourceName(probeId); } catch (Throwable t) { inPlugin = "NOT FOUND"; }
                 try { inSysui = sysui.getResources().getResourceName(probeId); } catch (Throwable t) { inSysui = "NOT FOUND"; }
                 out.line("RES id 0x" + Integer.toHexString(probeId) + ": plugin=" + inPlugin + " sysui=" + inSysui);
+                // getResourceName ignores configuration; getValue does not. Test which sdk qualifier makes the probe id resolve.
+                ResSdk.find(out);
+                int mySdk = Build.VERSION.SDK_INT;
+                String baseRes = tryValue(res, probeId);
+                out.line("RES getValue probe @sdk" + mySdk + " (platform): " + baseRes);
+                out.line("RES census @sdk" + mySdk + " dimen: " + census(res, 7, 0x2000) + " | drawable: " + census(res, 8, 0x2000) + " | layout: " + census(res, 13, 0x2000));
+                int firstOk = 0; boolean ok34 = false;
+                for (int sv = 30; sv <= 35; sv++) {
+                    if (!ResSdk.applyWith(am, res.getConfiguration(), res.getDisplayMetrics(), sv)) break;
+                    String r = tryValue(res, probeId);
+                    out.line("RES getValue probe @sdk" + sv + ": " + r);
+                    if (r.startsWith("OK")) { if (firstOk == 0) firstOk = sv; if (sv == 34) ok34 = true; }
+                }
+                ResSdk.applyWith(am, res.getConfiguration(), res.getDisplayMetrics(), mySdk);
+                if (firstOk == 0 && !baseRes.startsWith("OK")) {
+                    // Not an sdk qualifier: try other hard filters at sdk 34.
+                    Configuration v = new Configuration(res.getConfiguration()); v.smallestScreenWidthDp = 720; v.screenWidthDp = 1024; v.screenHeightDp = 720;
+                    ResSdk.applyWith(am, v, res.getDisplayMetrics(), 34); out.line("RES variant tablet @sdk34: " + tryValue(res, probeId));
+                    v = new Configuration(res.getConfiguration()); v.orientation = Configuration.ORIENTATION_LANDSCAPE;
+                    ResSdk.applyWith(am, v, res.getDisplayMetrics(), 34); out.line("RES variant landscape @sdk34: " + tryValue(res, probeId));
+                    v = new Configuration(res.getConfiguration()); v.uiMode = (v.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_YES;
+                    ResSdk.applyWith(am, v, res.getDisplayMetrics(), 34); out.line("RES variant night @sdk34: " + tryValue(res, probeId));
+                    ResSdk.applyWith(am, res.getConfiguration(), res.getDisplayMetrics(), mySdk);
+                }
+                int chosen = 0;
+                File ov = new File(filesDir, "hypercc_ressdk");
+                if (ov.exists()) { try { chosen = Integer.parseInt(readSmall(ov).trim()); out.line("RES sdk override from file: " + chosen); } catch (Throwable t) { out.line("RES bad override file"); } }
+                else if (!baseRes.startsWith("OK")) chosen = ok34 ? 34 : firstOk;
+                if (chosen > 0) {
+                    ResSdk.sdk = chosen;
+                    ResSdk.apply(am, res.getConfiguration(), res.getDisplayMetrics());
+                    out.line("RES pinned sdk=" + chosen + " probe now: " + tryValue(res, probeId));
+                    out.line("RES census @sdk" + chosen + " dimen: " + census(res, 7, 0x2000) + " | drawable: " + census(res, 8, 0x2000) + " | layout: " + census(res, 13, 0x2000));
+                } else out.line("RES sdk not pinned");
             } catch (Throwable t) { out.line("RES FAILED: " + chain(t)); flush.run(); return; }
 
             // ---- A2: instantiate ----
@@ -159,12 +265,15 @@ final class Stage4 {
             // ---- B: onCreate -> getControlCenterContent -> onDestroy ----
             final PluginContext pctx = new PluginContext(sysui, plugin, res, am);
             final CountDownLatch done = new CountDownLatch(1);
+            final boolean[] created = { false };
+            final Resources pluginRes = res;
             new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override public void run() {
                     try {
                         Method onCreate = findMethod(inst.getClass(), "onCreate", Context.class, Context.class);
                         bout.line("B calling onCreate");
                         onCreate.invoke(inst, pctx, sysui);
+                        created[0] = true;
                         bout.line("B onCreate returned");
                         Method gcc = inst.getClass().getMethod("getControlCenterContent");
                         Object content = gcc.invoke(inst);
@@ -177,10 +286,13 @@ final class Stage4 {
                         }
                     } catch (Throwable t) {
                         bout.line("B FAILED: " + chain(t));
+                        diagNotFound(t, bout, pluginRes, sysui, pctx);
                     }
                     dumpDeps(plugin, bout);
-                    try { findMethod(inst.getClass(), "onDestroy").invoke(inst); bout.line("B onDestroy returned"); }
-                    catch (Throwable t) { bout.line("B onDestroy FAILED: " + chain(t)); }
+                    if (created[0]) {
+                        try { findMethod(inst.getClass(), "onDestroy").invoke(inst); bout.line("B onDestroy returned"); }
+                        catch (Throwable t) { bout.line("B onDestroy FAILED: " + chain(t)); }
+                    } else bout.line("B onDestroy skipped (onCreate did not finish)");
                     dumpDeps(plugin, bout);
                     done.countDown();
                 }
@@ -197,6 +309,28 @@ final class Stage4 {
             flush.run();
         }
     }
+
+    /** After a Resources$NotFoundException: which resource set can read that id right now? */
+    private static void diagNotFound(Throwable t, Contract.Sink bout, Resources pluginRes, Context sysui, Context pctx) {
+        try {
+            String msg = null;
+            for (Throwable c = t; c != null; c = c.getCause()) {
+                if (c instanceof InvocationTargetException) continue;
+                if (c instanceof Resources.NotFoundException) { msg = c.getMessage(); break; }
+            }
+            if (msg == null) return;
+            java.util.regex.Matcher mm = java.util.regex.Pattern.compile("#0x([0-9a-fA-F]+)").matcher(msg);
+            if (!mm.find()) return;
+            int id = (int) Long.parseLong(mm.group(1), 16);
+            bout.line("B diag id=0x" + Integer.toHexString(id) + " pinned sdk=" + ResSdk.sdk);
+            bout.line("B diag plugin res: name=" + safeName(pluginRes, id) + " value=" + tryValue(pluginRes, id));
+            bout.line("B diag pctx.getResources(): " + pctx.getResources().getClass().getName() + " value=" + tryValue(pctx.getResources(), id));
+            bout.line("B diag pctx.getApplicationContext().getResources(): value=" + tryValue(pctx.getApplicationContext().getResources(), id));
+            bout.line("B diag sysui res: name=" + safeName(sysui.getResources(), id) + " value=" + tryValue(sysui.getResources(), id));
+        } catch (Throwable x) { bout.line("B diag failed: " + x); }
+    }
+
+    private static String safeName(Resources r, int id) { try { return r.getResourceName(id); } catch (Throwable t) { return "NOT FOUND"; } }
 
     /** Logs who asks the process to die (exit / killProcess) with a stack, before it happens. */
     private static void installDeathHooks(final Contract.Sink bout) {

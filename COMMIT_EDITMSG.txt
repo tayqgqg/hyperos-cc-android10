@@ -1,7 +1,4 @@
-Probe v0.8: version-aware sentinel, per-run reports, overrides for 12 missing framework members
+Probe v0.15: pin AssetManager sdk qualifier for plugin resources, sdk matrix + census diagnostics, diag after NotFoundException, skip onDestroy after failed onCreate
 
-- Stage4: sentinel carries version+time; stale ones from other versions cleared so part B runs
-- Probe: hypercc_probe_<stamp>.txt per run (keep 6) + hypercc_probe.txt latest
-- host-overrides + OverrideLoader: child-first HapticFeedbackUtil/TypefaceUtils delegating to the real class by reflection
-- FwCheck: tag + class filter (FWO lines)
-- docs/PROBE_RESULT_9.md
+- ResSdk/PluginResources keep the pinned sdk after updateConfiguration
+- docs/PROBE_RESULT_10.md
