@@ -1,5 +1,3 @@
-Probe v0.15: pin AssetManager sdk qualifier for plugin resources, sdk matrix + census diagnostics, diag after NotFoundException, skip onDestroy after failed onCreate
+Probe v0.16: call PluginBase.onCreate(sysuiCtx, pluginCtx) like AOSP (was swapped); hypercc_noswap flag
 
-- ResSdk/PluginResources keep the pinned sdk after updateConfiguration
-- fix: KEYBOARDHIDDEN_SOFT is hidden, use literal 3
-- docs/PROBE_RESULT_10.md
+- docs/PROBE_RESULT_11.md

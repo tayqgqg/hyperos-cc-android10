@@ -266,13 +266,14 @@ final class Stage4 {
             final PluginContext pctx = new PluginContext(sysui, plugin, res, am);
             final CountDownLatch done = new CountDownLatch(1);
             final boolean[] created = { false };
+            final boolean noSwap = new File(filesDir, "hypercc_noswap").exists();
             final Resources pluginRes = res;
             new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override public void run() {
                     try {
                         Method onCreate = findMethod(inst.getClass(), "onCreate", Context.class, Context.class);
-                        bout.line("B calling onCreate");
-                        onCreate.invoke(inst, pctx, sysui);
+                        bout.line("B calling onCreate, arg order " + (noSwap ? "(plugin, sysui)" : "(sysui, plugin) like AOSP Plugin.onCreate"));
+                        if (noSwap) onCreate.invoke(inst, pctx, sysui); else onCreate.invoke(inst, sysui, pctx);
                         created[0] = true;
                         bout.line("B onCreate returned");
                         Method gcc = inst.getClass().getMethod("getControlCenterContent");
