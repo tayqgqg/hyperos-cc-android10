@@ -1,1 +1,1 @@
-Probe v0.31: act as host for ControlCenterHeader.setLayoutParams (header height 302 -> first Space), keeps v0.30 scroll renders
+Probe v0.32: force RecyclerView relayout after header height (items stayed at y=2064), render5/6

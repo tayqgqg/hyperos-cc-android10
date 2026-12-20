@@ -437,23 +437,36 @@ final class Stage4 {
             bout.line("B render4: content bottom=" + ext[0] + " bitmap height=" + th);
             drawTo(v, w, th, new File(filesDir, "hypercc_render4.png"), bout);
         } catch (Throwable t) { bout.line("B render4 FAILED: " + chain(t)); }
-        // v0.30: v0.29 showed the first Space is MATCH_PARENT by design and the layout manager is the plugin's own com.kashi.ios.IosLayout, so the list is
-        // meant to be scrolled (content sits below a full-height spacer). Collapsing the Space did not move the items. Scroll the recycler instead.
+        // v0.32: v0.31 log: the header consumer worked (Space is now 825x302) but IosLayout did not re-position the other items (still y=2064..).
+        // Force a real RecyclerView layout pass with several strategies, log the item tops after each, and render once they moved.
         try {
             android.view.View rv5 = findByName(v, "MainPanelRecyclerView", 0);
             if (rv5 instanceof android.view.ViewGroup) {
                 android.view.ViewGroup g5 = (android.view.ViewGroup) rv5;
                 scrollInfo(g5, "initial", bout);
-                try { g5.scrollBy(0, 100000); } catch (Throwable t) { bout.line("B scrollBy FAILED: " + chain(t)); }
-                scrollInfo(g5, "after scrollBy(0,100000)", bout);
-                layoutAt(v, w, h);
-                scrollInfo(g5, "after relayout", bout);
+                String[] steps = { "forceLayout", "lm.requestLayout", "adapter.notifyDataSetChanged", "detach/attach", "adapter.notifyItemChanged(0)" };
+                for (int k = 0; k < steps.length; k++) {
+                    if (g5.getChildCount() > 1 && g5.getChildAt(1).getTop() < h) break;
+                    try {
+                        Object lm = g5.getClass().getMethod("getLayoutManager").invoke(g5);
+                        Object ad = g5.getClass().getMethod("getAdapter").invoke(g5);
+                        switch (k) {
+                            case 0: g5.forceLayout(); break;
+                            case 1: if (lm != null) lm.getClass().getMethod("requestLayout").invoke(lm); g5.requestLayout(); break;
+                            case 2: if (ad != null) ad.getClass().getMethod("notifyDataSetChanged").invoke(ad); break;
+                            case 3: g5.getClass().getMethod("setLayoutManager", Class.forName("androidx.recyclerview.widget.RecyclerView$LayoutManager", false, g5.getClass().getClassLoader())).invoke(g5, lm); break;
+                            default: if (ad != null) ad.getClass().getMethod("notifyItemChanged", int.class).invoke(ad, 0); break;
+                        }
+                    } catch (Throwable t) { bout.line("B relayout step " + steps[k] + " FAILED: " + chain(t)); }
+                    layoutAt(v, w, h);
+                    scrollInfo(g5, "after " + steps[k], bout);
+                }
                 for (int i = 0; i < g5.getChildCount() && i < 12; i++) bout.line("B item5 " + itemInk(g5.getChildAt(i)));
                 drawTo(v, w, h, new File(filesDir, "hypercc_render5.png"), bout);
-                try { g5.getClass().getMethod("scrollToPosition", int.class).invoke(g5, 1); } catch (Throwable t) { bout.line("B scrollToPosition FAILED: " + chain(t)); }
+                int[] n5 = { 0, 0 };
+                forceRest(v, n5);
                 layoutAt(v, w, h);
-                scrollInfo(g5, "after scrollToPosition(1)", bout);
-                for (int i = 0; i < g5.getChildCount() && i < 12; i++) bout.line("B item6 " + itemInk(g5.getChildAt(i)));
+                bout.line("B render6: forced rest again: alpha reset on " + n5[0] + " views");
                 drawTo(v, w, h, new File(filesDir, "hypercc_render6.png"), bout);
             }
         } catch (Throwable t) { bout.line("B render5/6 FAILED: " + chain(t)); }

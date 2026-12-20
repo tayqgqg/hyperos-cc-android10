@@ -61,3 +61,10 @@ v0.30: no spacer hack. Logs scroll offset/range/extent, scrolls the recycler to 
 - `com.kashi.ios.IosLayout` extends `ModsCenter.NewGridLayoutManager` (modded plugin); in the normal (non-iOS) mode it behaves as the standard grid manager.
 
 v0.31: PluginDependency captures that Consumer; Stage4 calls `PluginDependency.applyHeader(302)` after getControlCenterContent and again after showPanel (302 = height of the empty header FrameLayout seen in the tree).
+
+# Probe result 27 (v0.31 run) / v0.32
+
+- `HEADER consumer captured` and `applied header height 302` both logged; the first Space is now 825x302.
+- The other items did not move (MediaPlayerPanel still @17,2064): the grid layout manager did not run a new layout pass after the Space's height changed. render5/6 are identical to v0.30's.
+
+v0.32: tries forceLayout, LayoutManager.requestLayout, adapter.notifyDataSetChanged, setLayoutManager re-attach and notifyItemChanged(0) in turn, logging item tops after each, then draws render5 and render6.
