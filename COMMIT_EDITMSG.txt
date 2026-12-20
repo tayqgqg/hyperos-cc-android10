@@ -1,7 +1,5 @@
-Probe v0.5: first execution stage, keyguard shim; record probe run 3
+Probe v0.6: DeviceLevel shim, on-device check of 24 referenced MIUI framework classes
 
-- Stage4.java: plugin Resources via addAssetPath, instantiate MiuiControlCenter; optional onCreate on main thread
-  behind a marker file, with an in-flight sentinel against crash loops and report flushed before the risky step
-- Contract: print real impl signatures and compiler bridge methods for ControlCenterContent/Plugin
-- host-shims: KeyguardManager$KeyguardLockedStateListener placeholder
-- docs/PROBE_RESULT_3.md: 1083/1087 load; 5 contracts match; 10 interfaces must be provided by the host
+- host-shims: miui.util.DeviceLevel (members from fwrefs)
+- Probe: print FW present/MISSING for each referenced framework class before part B
+- docs/PROBE_RESULT_7.md

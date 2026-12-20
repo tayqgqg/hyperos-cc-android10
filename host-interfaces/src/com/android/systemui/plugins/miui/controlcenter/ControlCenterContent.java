@@ -17,8 +17,10 @@ public interface ControlCenterContent {
     boolean handleKeyEvent(android.view.KeyEvent e);
     void hidePanel(boolean animate, boolean fromUser);
     void showPanel(boolean animate, boolean fromUser);
-    // getPanelBorder(): kotlin.Pair<Float,Float>  -> needs kotlin-stdlib on the host classpath (TODO)
-    // getContentView(): android.view.View subtype  -> TODO confirm return type
+    // CONFIRMED by compiler bridge methods in ControlCenterWindowViewController (probe v0.5): the interface declares these two.
+    android.view.View getContentView();
+    com.android.systemui.plugins.miui.shade.PanelExpandController getExpandController();
+    // getPanelBorder(): impl returns android.util.Pair; no bridge seen, so not confirmed as part of the interface (TODO)
 
     interface ExpandState {
     }

@@ -69,3 +69,26 @@ Pengaman: file `hypercc_inflight` dibuat sebelum bagian B dan dihapus setelah se
 (hapus `hypercc_inflight` untuk mengulang). Laporan ditulis ke disk sebelum bagian B dimulai, jadi tetap ada walau SystemUI mati.
 Urutan yang disarankan: jalankan dulu **tanpa** penanda dan kirim hasilnya, baru aktifkan bagian B.
 Setelah selesai, hapus penanda dan matikan modul probe di Vector.
+
+## v0.5.1: watchdog dan perilaku bagian B
+- Probe sekarang punya watchdog: kalau thread probe diam lebih dari 6 detik, laporan memuat baris `WATCHDOG` beserta stack thread probe dan main thread (maks 3 kali). Ini menunjukkan di mana ia macet.
+- Kalau penanda `hypercc_oncreate` ada, scan Stage 3 dilewati (kontraknya sudah tercatat) dan probe langsung ke Stage 4 bagian B.
+- Cara memastikan penanda terbaca: cari baris `part B marker present=true` di laporan.
+
+## Daftar kelas framework MIUI yang dirujuk plugin (`tools/fwrefs.py`)
+Butuh python3 saja (Termux: `pkg install python`). APK plugin tidak perlu dikirim; cukup keluaran perintahnya.
+```bash
+cd ~/hyperos-cc-android10
+python3 tools/fwrefs.py /sdcard/Download/MIUISystemUIPlugin.apk > ~/fwrefs_summary.txt
+python3 tools/fwrefs.py /sdcard/Download/MIUISystemUIPlugin.apk miui.util.DeviceLevel > ~/fw_devicelevel.txt
+cat ~/fw_devicelevel.txt
+```
+Ringkasan = satu baris per kelas (jumlah method, jumlah field, nama). Perintah kedua mencetak semua method dan field `DeviceLevel`.
+Kirim isi kedua file. Kelas yang sudah ada di MIUI 12.0.3 tidak perlu shim; yang tidak ada akan saya buatkan.
+
+## Probe v0.6
+Baris baru: `FW present|MISSING <kelas>` dan `FW missing: N/24` (sebelum bagian B). Shim `miui.util.DeviceLevel` ditambahkan.
+Untuk menulis shim kelas lain, kirim juga daftar lengkap rujukan (JSON kecil):
+```bash
+python3 tools/fwrefs.py /sdcard/Download/MIUISystemUIPlugin.apk --json ~/storage/downloads/fw_refs.json
+```

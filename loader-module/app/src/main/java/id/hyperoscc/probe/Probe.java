@@ -43,23 +43,63 @@ final class Probe {
         P + "shade.PanelExpandController", P + "shade.ShadeHeader", P + "shade.ShadeHeaderController",
         P + "shade.ShadeSwitchController", P + "statusbar.MiuiSecurityController"
     };
+    /** Framework classes the plugin references but does not define (tools/fwrefs.py summary). */
+    static final String[] FW_REFS = {
+        "com.miui.misight.MiEvent", "com.miui.misight.MiSight", "com.xiaomi.mimotion.MimotionUtils",
+        "miui.app.IFreeformCallback$Stub", "miui.app.MiuiFreeFormManager$MiuiFreeFormStackInfo", "miui.app.MiuiFreeFormManager",
+        "miui.content.pm.IPreloadedAppManager$Stub", "miui.content.pm.IPreloadedAppManager",
+        "miui.content.res.IconCustomizer", "miui.content.res.ThemeNativeUtils", "miui.content.res.ThemeResources", "miui.content.res.ThemeResourcesSystem",
+        "miui.io.IoUtils", "miui.os.Build", "miui.security.SecurityManager", "miui.securityspace.CrossUserUtils",
+        "miui.telephony.TelephonyManager", "miui.telephony.TelephonyManagerEx",
+        "miui.util.DeviceLevel", "miui.util.HapticFeedbackUtil", "miui.util.HashUtils", "miui.util.NotificationFilterHelper",
+        "miui.util.ReflectionUtils", "miui.util.TypefaceUtils"
+    };
     static final String ENTRY = "miui.systemui.controlcenter.MiuiControlCenter";
     static final String CC_PREFIX = "miui.systemui.controlcenter.";
     static final Pattern CLS = Pattern.compile("L([A-Za-z0-9_/$]+);|([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_$]+)+)");
 
     private final StringBuilder out = new StringBuilder();
+    private volatile long lastLog = System.currentTimeMillis();
+    private volatile boolean finished;
 
     static void run(Context ctx, ClassLoader host) { new Probe().go(ctx, host); }
 
     private void line(String s) {
+        lastLog = System.currentTimeMillis();
         out.append(s).append('\n');
         Log.i(TAG, s);
         try { XposedBridge.log("HyperCC| " + s); } catch (Throwable ignored) {}
     }
 
+    /** If the probe thread goes quiet for 6 s, log where it is stuck (and what the main thread is doing), then keep watching. */
+    private void startWatchdog(final Thread target, final Context ctx) {
+        Thread w = new Thread(new Runnable() {
+            @Override public void run() {
+                int dumps = 0;
+                while (!finished && dumps < 3) {
+                    try { Thread.sleep(2000); } catch (InterruptedException e) { return; }
+                    if (finished || System.currentTimeMillis() - lastLog < 6000) continue;
+                    dumps++;
+                    line("WATCHDOG: probe thread quiet for " + (System.currentTimeMillis() - lastLog) / 1000 + "s, state=" + target.getState());
+                    dumpStack("probe", target);
+                    dumpStack("main", android.os.Looper.getMainLooper().getThread());
+                    write(ctx);
+                }
+            }
+        }, "hypercc-watchdog");
+        w.setDaemon(true);
+        w.start();
+    }
+
+    private void dumpStack(String label, Thread t) {
+        StackTraceElement[] st = t.getStackTrace();
+        for (int i = 0; i < st.length && i < 14; i++) line("  " + label + " stack: " + st[i]);
+    }
+
     private void go(Context ctx, ClassLoader host) {
+        startWatchdog(Thread.currentThread(), ctx);
         try {
-            line("=== HyperCC probe stage 4 (v0.5) ===");
+            line("=== HyperCC probe stage 4 (v0.6) ===");
             line("uid=" + android.os.Process.myUid() + " device=" + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " inc=" + Build.VERSION.INCREMENTAL);
 
             String path = null;
@@ -103,11 +143,23 @@ final class Probe {
                 line("ENTRY interfaces: " + sb);
                 line("ENTRY declared methods: " + c.getDeclaredMethods().length);
             } catch (Throwable t) { line("ENTRY FAILED: " + brief(t)); }
-            new Contract(new Contract.Sink() {
-                @Override public void line(String s) { Probe.this.line(s); }
-            }).run(pcl2, bridge, names, HOST_IFACES, ENTRY);
+            // Which referenced MIUI framework classes exist on this device? (host loader = SystemUI -> boot/framework). Our shims are not visible here.
+            int missingFw = 0;
+            for (String n : FW_REFS) {
+                boolean present = exists(n, host);
+                if (!present) missingFw++;
+                line("FW " + (present ? "present " : "MISSING ") + n);
+            }
+            line("FW missing: " + missingFw + "/" + FW_REFS.length);
             final Context fctx = ctx;
             boolean wantCreate = new File(ctx.getFilesDir(), "hypercc_oncreate").exists() || new File("/sdcard/Download/hypercc_oncreate").exists();
+            if (!wantCreate) {
+                new Contract(new Contract.Sink() {
+                    @Override public void line(String s) { Probe.this.line(s); }
+                }).run(pcl2, bridge, names, HOST_IFACES, ENTRY);
+            } else {
+                line("stage 3 scan skipped (part B requested; contract already recorded)");
+            }
             line("part B marker present=" + wantCreate);
             new Stage4(new Contract.Sink() {
                 @Override public void line(String s) { Probe.this.line(s); }
@@ -115,6 +167,7 @@ final class Probe {
         } catch (Throwable t) {
             line("probe crashed: " + Log.getStackTraceString(t));
         } finally {
+            finished = true;
             line("=== end ===");
             write(ctx);
         }
