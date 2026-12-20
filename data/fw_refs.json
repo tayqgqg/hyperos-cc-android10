@@ -1,0 +1,441 @@
+{
+ "Lcom/miui/misight/MiEvent;": {
+  "fields": [],
+  "methods": [
+   [
+    "<init>",
+    "(I)V"
+   ],
+   [
+    "addInt",
+    "(Ljava/lang/String;I)Lcom/miui/misight/MiEvent;"
+   ],
+   [
+    "addStr",
+    "(Ljava/lang/String;Ljava/lang/String;)Lcom/miui/misight/MiEvent;"
+   ]
+  ]
+ },
+ "Lcom/miui/misight/MiSight;": {
+  "fields": [],
+  "methods": [
+   [
+    "sendEvent",
+    "(Lcom/miui/misight/MiEvent;)V"
+   ]
+  ]
+ },
+ "Lcom/xiaomi/mimotion/MimotionUtils;": {
+  "fields": [],
+  "methods": [
+   [
+    "isEnabled",
+    "()Z"
+   ],
+   [
+    "setEnable",
+    "(Z)V"
+   ],
+   [
+    "setPreferredRefreshRate",
+    "(Ljava/lang/Object;I)Z"
+   ]
+  ]
+ },
+ "Lmiui/app/IFreeformCallback$Stub;": {
+  "fields": [],
+  "methods": [
+   [
+    "<init>",
+    "()V"
+   ]
+  ]
+ },
+ "Lmiui/app/MiuiFreeFormManager$MiuiFreeFormStackInfo;": {
+  "fields": [
+   [
+    "displayId",
+    "I"
+   ],
+   [
+    "inPinMode",
+    "Z"
+   ],
+   [
+    "packageName",
+    "Ljava/lang/String;"
+   ],
+   [
+    "stackId",
+    "I"
+   ],
+   [
+    "userId",
+    "I"
+   ]
+  ],
+  "methods": [
+   [
+    "isInFreeFormMode",
+    "()Z"
+   ],
+   [
+    "isInMiniFreeFormMode",
+    "()Z"
+   ]
+  ]
+ },
+ "Lmiui/app/MiuiFreeFormManager;": {
+  "fields": [],
+  "methods": [
+   [
+    "getMiuiFreeformVersion",
+    "()I"
+   ],
+   [
+    "registerFreeformCallback",
+    "(Lmiui/app/IFreeformCallback;)V"
+   ],
+   [
+    "unregisterFreeformCallback",
+    "(Lmiui/app/IFreeformCallback;)V"
+   ]
+  ]
+ },
+ "Lmiui/content/pm/IPreloadedAppManager$Stub;": {
+  "fields": [],
+  "methods": [
+   [
+    "asInterface",
+    "(Landroid/os/IBinder;)Lmiui/content/pm/IPreloadedAppManager;"
+   ]
+  ]
+ },
+ "Lmiui/content/pm/IPreloadedAppManager;": {
+  "fields": [],
+  "methods": [
+   [
+    "reinstallPreloadedApp2",
+    "(Ljava/lang/String;Landroid/content/pm/IPackageInstallObserver2;I)V"
+   ]
+  ]
+ },
+ "Lmiui/content/res/IconCustomizer;": {
+  "fields": [],
+  "methods": [
+   [
+    "getAnimatingIconRelativePath",
+    "(Landroid/content/pm/PackageItemInfo;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"
+   ],
+   [
+    "getFancyIconRelativePath",
+    "(Landroid/content/pm/PackageItemInfo;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"
+   ],
+   [
+    "getMamlAdaptiveIconRelativePath",
+    "(Landroid/content/pm/PackageItemInfo;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"
+   ],
+   [
+    "isModIconEnabledForPackageName",
+    "(Ljava/lang/String;)Z"
+   ]
+  ]
+ },
+ "Lmiui/content/res/ThemeNativeUtils;": {
+  "fields": [],
+  "methods": [
+   [
+    "updateFilePermissionWithThemeContext",
+    "(Ljava/lang/String;)Z"
+   ]
+  ]
+ },
+ "Lmiui/content/res/ThemeResources;": {
+  "fields": [
+   [
+    "THEME_MAGIC_PATH",
+    "Ljava/lang/String;"
+   ]
+  ],
+  "methods": [
+   [
+    "getSystem",
+    "()Lmiui/content/res/ThemeResourcesSystem;"
+   ]
+  ]
+ },
+ "Lmiui/content/res/ThemeResourcesSystem;": {
+  "fields": [],
+  "methods": [
+   [
+    "containsAwesomeLockscreenEntry",
+    "(Ljava/lang/String;)Z"
+   ],
+   [
+    "getIconStream",
+    "(Ljava/lang/String;[J)Ljava/io/InputStream;"
+   ],
+   [
+    "hasIcon",
+    "(Ljava/lang/String;)Z"
+   ]
+  ]
+ },
+ "Lmiui/io/IoUtils;": {
+  "fields": [],
+  "methods": [
+   [
+    "closeQuietly",
+    "(Ljava/lang/AutoCloseable;)V"
+   ]
+  ]
+ },
+ "Lmiui/os/Build;": {
+  "fields": [
+   [
+    "DEVICE",
+    "Ljava/lang/String;"
+   ],
+   [
+    "IS_DEVELOPMENT_VERSION",
+    "Z"
+   ],
+   [
+    "IS_INTERNATIONAL_BUILD",
+    "Z"
+   ],
+   [
+    "IS_MIUI_LITE_VERSION",
+    "Z"
+   ],
+   [
+    "IS_TABLET",
+    "Z"
+   ]
+  ],
+  "methods": []
+ },
+ "Lmiui/security/SecurityManager;": {
+  "fields": [],
+  "methods": [
+   [
+    "checkAccessControlPassAsUser",
+    "(Ljava/lang/String;I)Z"
+   ],
+   [
+    "getApplicationAccessControlEnabledAsUser",
+    "(Ljava/lang/String;I)Z"
+   ],
+   [
+    "getWakeUpTime",
+    "(Ljava/lang/String;)J"
+   ]
+  ]
+ },
+ "Lmiui/securityspace/CrossUserUtils;": {
+  "fields": [],
+  "methods": [
+   [
+    "checkUidPermission",
+    "(Landroid/content/Context;Ljava/lang/String;)Z"
+   ]
+  ]
+ },
+ "Lmiui/telephony/TelephonyManager;": {
+  "fields": [
+   [
+    "EXTRA_STATE_IDLE",
+    "Ljava/lang/String;"
+   ],
+   [
+    "EXTRA_STATE_OFFHOOK",
+    "Ljava/lang/String;"
+   ]
+  ],
+  "methods": []
+ },
+ "Lmiui/telephony/TelephonyManagerEx;": {
+  "fields": [],
+  "methods": [
+   [
+    "getDefault",
+    "()Lmiui/telephony/TelephonyManagerEx;"
+   ],
+   [
+    "isFiveGCapable",
+    "()Z"
+   ],
+   [
+    "isUserFiveGEnabled",
+    "()Z"
+   ],
+   [
+    "setUserFiveGEnabled",
+    "(Z)V"
+   ]
+  ]
+ },
+ "Lmiui/util/DeviceLevel;": {
+  "fields": [
+   [
+    "IS_MIUI_LITE_VERSION",
+    "Z"
+   ],
+   [
+    "IS_MIUI_MIDDLE_VERSION",
+    "Z"
+   ]
+  ],
+  "methods": [
+   [
+    "getMiuiLiteVersion",
+    "()I"
+   ]
+  ]
+ },
+ "Lmiui/util/HapticFeedbackUtil;": {
+  "fields": [],
+  "methods": [
+   [
+    "<init>",
+    "(Landroid/content/Context;Z)V"
+   ],
+   [
+    "isSupportExtHapticFeedback",
+    "(I)Z"
+   ],
+   [
+    "isSupportLinearMotorVibrate",
+    "()Z"
+   ],
+   [
+    "isSupportLinearMotorVibrate",
+    "(I)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(I)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(IDLjava/lang/String;)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(II)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(IIZ)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(IZ)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(Landroid/net/Uri;)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(Landroid/net/Uri;Z)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(Landroid/os/VibrationAttributes;I)Z"
+   ],
+   [
+    "performExtHapticFeedback",
+    "(Landroid/os/VibrationAttributes;IZ)Z"
+   ],
+   [
+    "performHapticFeedback",
+    "(IDLjava/lang/String;)Z"
+   ],
+   [
+    "performHapticFeedback",
+    "(IZ)Z"
+   ],
+   [
+    "performHapticFeedback",
+    "(IZI)Z"
+   ],
+   [
+    "performHapticFeedback",
+    "(Landroid/os/VibrationAttributes;IDLjava/lang/String;)Z"
+   ],
+   [
+    "performHapticFeedback",
+    "(Landroid/os/VibrationAttributes;IZ)Z"
+   ],
+   [
+    "performHapticFeedback",
+    "(Landroid/os/VibrationAttributes;IZI)Z"
+   ],
+   [
+    "performHapticFeedback",
+    "(Ljava/lang/String;Z)Z"
+   ],
+   [
+    "release",
+    "()V"
+   ],
+   [
+    "stop",
+    "()V"
+   ]
+  ]
+ },
+ "Lmiui/util/HashUtils;": {
+  "fields": [],
+  "methods": [
+   [
+    "getHash",
+    "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"
+   ]
+  ]
+ },
+ "Lmiui/util/NotificationFilterHelper;": {
+  "fields": [],
+  "methods": [
+   [
+    "getSharedPreferences",
+    "(Landroid/content/Context;)Landroid/content/SharedPreferences;"
+   ]
+  ]
+ },
+ "Lmiui/util/ReflectionUtils;": {
+  "fields": [],
+  "methods": [
+   [
+    "callMethod",
+    "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;[Ljava/lang/Object;)Ljava/lang/Object;"
+   ],
+   [
+    "findClass",
+    "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;"
+   ],
+   [
+    "getObjectField",
+    "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;"
+   ],
+   [
+    "newInstance",
+    "(Ljava/lang/Class;[Ljava/lang/Object;)Ljava/lang/Object;"
+   ],
+   [
+    "setObjectField",
+    "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Object;)V"
+   ]
+  ]
+ },
+ "Lmiui/util/TypefaceUtils;": {
+  "fields": [],
+  "methods": [
+   [
+    "getContext",
+    "()Landroid/content/Context;"
+   ]
+  ]
+ }
+}

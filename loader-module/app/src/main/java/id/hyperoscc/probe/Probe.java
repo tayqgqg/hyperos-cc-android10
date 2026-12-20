@@ -99,7 +99,7 @@ final class Probe {
     private void go(Context ctx, ClassLoader host) {
         startWatchdog(Thread.currentThread(), ctx);
         try {
-            line("=== HyperCC probe stage 4 (v0.6) ===");
+            line("=== HyperCC probe stage 4 (v0.7) ===");
             line("uid=" + android.os.Process.myUid() + " device=" + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " inc=" + Build.VERSION.INCREMENTAL);
 
             String path = null;
@@ -151,6 +151,9 @@ final class Probe {
                 line("FW " + (present ? "present " : "MISSING ") + n);
             }
             line("FW missing: " + missingFw + "/" + FW_REFS.length);
+            new FwCheck(new Contract.Sink() {
+                @Override public void line(String s) { Probe.this.line(s); }
+            }).run(host);
             final Context fctx = ctx;
             boolean wantCreate = new File(ctx.getFilesDir(), "hypercc_oncreate").exists() || new File("/sdcard/Download/hypercc_oncreate").exists();
             if (!wantCreate) {

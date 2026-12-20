@@ -92,3 +92,9 @@ Untuk menulis shim kelas lain, kirim juga daftar lengkap rujukan (JSON kecil):
 ```bash
 python3 tools/fwrefs.py /sdcard/Download/MIUISystemUIPlugin.apk --json ~/storage/downloads/fw_refs.json
 ```
+
+## Probe v0.7
+Baris baru `FWM ...` dan `FWM members checked ...`. Jika bagian B tidak jalan dengan pesan `previous attempt did not finish`:
+```bash
+su -c "rm /data/user_de/0/com.android.systemui/files/hypercc_inflight"
+```
