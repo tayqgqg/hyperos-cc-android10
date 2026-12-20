@@ -1,1 +1,1 @@
-Probe v0.38: force the overlay content root visible after addView (root becomes GONE on attach, so the window never got a surface)
+Probe v0.39 live: fix empty sliders (FrameCallbackProvider16 instead of the API 33 provider), MiuiQSHost bridge to SystemUI's QSTileHost for tiles, live mode with status-bar swipe trigger

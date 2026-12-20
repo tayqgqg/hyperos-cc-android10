@@ -61,6 +61,9 @@ public class PluginDependency {
     }
 
     private static Object proxy(final Class<?> c) {
+        if (c.getName().endsWith(".qs.MiuiQSHost")) {
+            try { return qsHostBridge(c); } catch (Throwable t) { log("QSHOST bridge construction failed, using no-op proxy: " + root(t)); }
+        }
         ClassLoader cl = c.getClassLoader();
         if (cl == null) cl = PluginDependency.class.getClassLoader();
         return Proxy.newProxyInstance(cl, new Class<?>[] { c }, new InvocationHandler() {
@@ -83,6 +86,122 @@ public class PluginDependency {
                 }
                 if (firstTime(key)) log("CALL " + c.getSimpleName() + "." + m.getName() + " (" + m.getParameterTypes().length + " args) -> " + m.getReturnType().getSimpleName() + " default");
                 return defaultFor(m.getReturnType(), key);
+            }
+        });
+    }
+
+
+    // ---------------------------------------------------------------- v0.39: MiuiQSHost -> SystemUI's own QSTileHost
+
+    private static Object realQsHost;
+    private static boolean qsHostSearched;
+
+    /** SystemUIApplication.getComponent(StatusBar.class), then the StatusBar field typed QSTileHost. Null when not (yet) available. */
+    private static synchronized Object findQsHost() {
+        if (realQsHost != null) return realQsHost;
+        try {
+            ClassLoader host = PluginDependency.class.getClassLoader().getParent();
+            Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+            Class<?> sb = Class.forName("com.android.systemui.statusbar.phone.StatusBar", false, host);
+            Object bar = app.getClass().getMethod("getComponent", Class.class).invoke(app, sb);
+            if (bar == null) { if (!qsHostSearched) log("QSHOST StatusBar component not available yet"); qsHostSearched = true; return null; }
+            for (Class<?> k = bar.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                    if (f.getType().getName().equals("com.android.systemui.qs.QSTileHost")) {
+                        f.setAccessible(true);
+                        Object v = f.get(bar);
+                        if (v != null) { realQsHost = v; log("QSHOST found QSTileHost via StatusBar." + f.getName() + " -> " + v.getClass().getName()); return v; }
+                    }
+                }
+            }
+            if (!qsHostSearched) log("QSHOST StatusBar has no non-null QSTileHost field yet");
+        } catch (Throwable t) { if (!qsHostSearched) log("QSHOST lookup failed: " + root(t)); }
+        qsHostSearched = true;
+        return null;
+    }
+
+    private static final java.util.Map<Object, Object> QS_CB = new java.util.IdentityHashMap<Object, Object>();
+
+    private static Method findByNameAndArgs(Class<?> c, String name, Object[] args) {
+        int n = args == null ? 0 : args.length;
+        for (Method m : c.getMethods()) {
+            if (!m.getName().equals(name) || m.getParameterTypes().length != n) continue;
+            Class<?>[] p = m.getParameterTypes();
+            boolean ok = true;
+            for (int i = 0; i < n && ok; i++) {
+                if (args[i] == null) ok = !p[i].isPrimitive();
+                else if (p[i].isPrimitive()) ok = true;
+                else ok = p[i].isInstance(args[i]);
+            }
+            if (ok) return m;
+        }
+        return null;
+    }
+
+    /** QSHost.Callback (host class) that forwards onTilesChanged() to the plugin's MiuiQSHost.Callback of the same method name. */
+    private static Object callbackAdapter(final Object pluginCb, Class<?> hostCbIface) {
+        return Proxy.newProxyInstance(hostCbIface.getClassLoader(), new Class<?>[] { hostCbIface }, new InvocationHandler() {
+            @Override public Object invoke(Object self, Method m, Object[] args) {
+                if (m.getDeclaringClass() == Object.class) {
+                    String n = m.getName();
+                    if (n.equals("hashCode")) return System.identityHashCode(self);
+                    if (n.equals("equals")) return self == args[0];
+                    return "QSHostCallbackAdapter";
+                }
+                try {
+                    Method t = findByNameAndArgs(pluginCb.getClass(), m.getName(), args);
+                    if (t != null) { t.setAccessible(true); t.invoke(pluginCb, args); }
+                    else if (firstTime("qscb." + m.getName())) log("QSHOST callback: plugin callback has no " + m.getName());
+                } catch (Throwable x) { log("QSHOST callback " + m.getName() + " FAILED: " + root(x)); }
+                return null;
+            }
+        });
+    }
+
+    private static Object qsHostBridge(final Class<?> c) {
+        ClassLoader cl = c.getClassLoader();
+        if (cl == null) cl = PluginDependency.class.getClassLoader();
+        log("QSHOST bridge installed (delegates to SystemUI's QSTileHost when it can be found)");
+        return Proxy.newProxyInstance(cl, new Class<?>[] { c }, new InvocationHandler() {
+            @Override public Object invoke(Object self, Method m, Object[] args) {
+                if (m.getDeclaringClass() == Object.class) {
+                    String n = m.getName();
+                    if (n.equals("hashCode")) return System.identityHashCode(self);
+                    if (n.equals("equals")) return self == args[0];
+                    return "QSHostBridge";
+                }
+                String name = m.getName();
+                Object real = findQsHost();
+                try {
+                    if (real != null) {
+                        if ((name.equals("addCallback") || name.equals("removeCallback")) && args != null && args.length == 1 && args[0] != null) {
+                            Class<?> hostCb = Class.forName("com.android.systemui.qs.QSHost$Callback", false, real.getClass().getClassLoader());
+                            Object ad;
+                            synchronized (QS_CB) {
+                                ad = QS_CB.get(args[0]);
+                                if (name.equals("addCallback")) { if (ad == null) { ad = callbackAdapter(args[0], hostCb); QS_CB.put(args[0], ad); } }
+                                else QS_CB.remove(args[0]);
+                            }
+                            if (ad != null) {
+                                real.getClass().getMethod(name, hostCb).invoke(real, ad);
+                                if (firstTime("qs." + name)) log("QSHOST " + name + " -> real QSTileHost");
+                                return null;
+                            }
+                        } else {
+                            Method t = findByNameAndArgs(real.getClass(), name, args);
+                            if (t != null) {
+                                t.setAccessible(true);
+                                Object r = t.invoke(real, args);
+                                if (firstTime("qs." + name)) log("QSHOST " + name + " -> real QSTileHost: " + (r instanceof java.util.Collection ? "Collection size " + ((java.util.Collection<?>) r).size() : String.valueOf(r)));
+                                return r;
+                            }
+                        }
+                    }
+                } catch (Throwable t) { log("QSHOST " + name + " delegate FAILED: " + root(t)); }
+                if (name.equals("getQsFactories")) return new java.util.ArrayList<Object>();
+                if (name.equals("getTiles")) return new java.util.ArrayList<Object>();
+                if (firstTime("qs.fallback." + name)) log("QSHOST " + name + " -> default (no real host)");
+                return defaultFor(m.getReturnType(), "qs." + name);
             }
         });
     }

@@ -255,7 +255,18 @@ final class Stage4 {
 
             try { DexRefs.fields(pluginPath, "Lcom/android/systemui/plugins/miui/controlcenter/ControlCenterContent$", 40, out); } catch (Throwable ignored) {}
             try { DexRefs.methods(pluginPath, "Lcom/android/systemui/plugins/", plugin, out); } catch (Throwable ignored) {}
-            if (!wantCreate) { out.line("part B skipped (marker hypercc_oncreate not present)"); return; }
+            if (!wantCreate) { out.line("part B skipped (marker hypercc_oncreate / hypercc_live not present)"); return; }
+            final boolean live = new File(filesDir, "hypercc_live").exists();
+            if (live) {
+                File ls = new File(filesDir, "hypercc_live_inflight");
+                if (ls.exists()) {
+                    out.line("LIVE skipped: previous live start did not survive 20 s (sentinel age " + (System.currentTimeMillis() - ls.lastModified()) / 1000 + "s). Deleted it; the next SystemUI start tries again. Remove hypercc_live to stop.");
+                    ls.delete();
+                    return;
+                }
+                try { FileWriter lw = new FileWriter(ls); lw.write("v" + Probe.VERSION + " " + System.currentTimeMillis()); lw.close(); } catch (Throwable t) { out.line("LIVE cannot write sentinel, skipping: " + t); return; }
+                out.line("LIVE mode requested (hypercc_live present)");
+            }
             File inflight = new File(filesDir, "hypercc_inflight");
             if (inflight.exists()) {
                 String content = readSmall(inflight);
@@ -288,7 +299,7 @@ final class Stage4 {
                 }
             });
             // One shot: without this, a crash after part B (v0.21: leaked frame callbacks) restarted SystemUI over and over while the marker stayed.
-            if (!new File(filesDir, "hypercc_repeat").exists()) {
+            if (!live && !new File(filesDir, "hypercc_repeat").exists()) {
                 boolean d1 = new File(filesDir, "hypercc_oncreate").delete(), d2 = new File("/sdcard/Download/hypercc_oncreate").delete();
                 bout.line("part B marker removed (one shot; create hypercc_repeat to keep running): " + d1 + "/" + d2);
             }
@@ -297,7 +308,7 @@ final class Stage4 {
 
             installDeathHooks(bout);
             if (!new File(filesDir, "hypercc_noguard").exists()) installGuards(plugin, bout);
-            try { PluginPatches.iosGate(plugin, new File(filesDir, "hypercc_noios").exists(), bout); } catch (Throwable t) { bout.line("PATCH iosGate failed: " + t); }
+            try { PluginPatches.iosGate(plugin, live ? !new File(filesDir, "hypercc_ios").exists() : new File(filesDir, "hypercc_noios").exists(), bout); } catch (Throwable t) { bout.line("PATCH iosGate failed: " + t); }
             if (!new File(filesDir, "hypercc_nomainguard").exists()) installMainGuard(bout);
             final java.util.concurrent.atomic.AtomicBoolean stopSampler = new java.util.concurrent.atomic.AtomicBoolean(false);
             startSampler(new File(filesDir, "hypercc_mainstack.txt"), stopSampler);
@@ -308,6 +319,7 @@ final class Stage4 {
             final boolean noSwap = new File(filesDir, "hypercc_noswap").exists();
             final Resources pluginRes = res;
             final Object[] contentRef = { null };
+            final boolean[] liveStarted = { false };
             final java.util.concurrent.atomic.AtomicBoolean tailRan = new java.util.concurrent.atomic.AtomicBoolean(false);
             // Runs once, after the (possibly delayed) render: expand state, deps, onDestroy, release the waiting thread.
             final Runnable tail = new Runnable() {
@@ -345,7 +357,14 @@ final class Stage4 {
                             try {
                                 Object v = content.getClass().getMethod("getContentView").invoke(content);
                                 bout.line("B getContentView -> " + (v == null ? "null" : v.getClass().getName()));
-                                if (v instanceof android.view.View && !new File(filesDir, "hypercc_norender").exists()) {
+                                if (live && v instanceof android.view.View) {
+                                    deferred = true;
+                                    bout.line("B live: keeping the plugin alive (no render, no onDestroy)");
+                                    try { layoutAt((android.view.View) v, sysui.getResources().getDisplayMetrics().widthPixels, sysui.getResources().getDisplayMetrics().heightPixels); } catch (Throwable ignored) { }
+                                    Live.start(sysui, filesDir, bout, content, (android.view.View) v, plugin);
+                                    liveStarted[0] = true;
+                                    done.countDown();
+                                } else if (v instanceof android.view.View && !new File(filesDir, "hypercc_norender").exists()) {
                                     deferred = true; // describeAndRender always calls tail exactly once, now or after the animation delay
                                     describeAndRender((android.view.View) v, content, sysui, filesDir, bout, tail);
                                 }
@@ -364,8 +383,9 @@ final class Stage4 {
             try { finished = done.await(25, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
             bout.line(finished ? "part B finished" : "part B TIMED OUT (main thread still busy)");
             stopSampler.set(true);
-            Thread.setDefaultUncaughtExceptionHandler(prevHandler);
+            if (!liveStarted[0]) Thread.setDefaultUncaughtExceptionHandler(prevHandler); // live mode keeps the guard handler for good
             if (finished) inflight.delete();
+            if (live && !liveStarted[0]) { new File(filesDir, "hypercc_live_inflight").delete(); bout.line("LIVE did not start; sentinel removed"); }
         } catch (Throwable t) {
             out.line("stage 4 crashed: " + chain(t));
         } finally {

@@ -114,3 +114,18 @@ v0.37: overlay diagnostics inside SystemUI (isShown, window visibility, ViewRoot
 - The overlay tree at +3 s shows the content root `ControlCenterWindowViewImpl vis=8` (GONE); before `addView` it was vis=0. So the plugin hides its own root while attaching (the window is never shown, hence no dimming and no panel). Not a window-type problem.
 
 v0.38: after addView the root is forced to VISIBLE with alpha 1 at +50/400/1000/2000/2800 ms; each time it was not already visible is logged (`B overlay force visible`).
+
+# Probe result 34 (v0.38 run) / v0.39 "live"
+
+- v0.38 works: after `addView` the root is forced VISIBLE and the panel shows over home (screenshot 06:28:24): media card, brightness and volume sliders, Edit. `B overlay force visible: root vis=8 -> VISIBLE`, `isShown=true`, `windowVisibility=0`, `mHasSurface=true`. SystemUI stayed alive.
+- Sliders are empty (white): `SeekBar.setProgressDrawable` -> `SeekBarBackGroundShapeDrawable.startUnPressedAnim` -> `AnimationHandler.isCurrentThread` -> `getProvider` loads `FrameCallbackProvider33` -> `NoClassDefFoundError Choreographer$VsyncCallback` (MAINGUARD swallowed #1). The drawable setup is aborted, so no progress layer.
+- No tile grid: `MiuiQSHost` was a no-op proxy (`getTiles` -> empty list).
+- The panel was only a test overlay (marker `hypercc_window`, 40 s, no gesture).
+
+v0.39:
+- `PluginPatches.patchAnimationProvider`: hooks `getProvider` / `recreateProvider` of both bundled `AnimationHandler` copies (`miuix.animation.physics`, `miuix.overscroller.internal.dynamicanimation.animation`) and installs `FrameCallbackProvider16` (plain `Choreographer.FrameCallback`). No API 33 class is touched, animations really tick. The old "skip postFrameCallback" patch only runs if this one fails.
+- `PluginDependency.qsHostBridge`: `MiuiQSHost` is now a proxy that delegates every call (`getTiles`, `addCallback`, `removeCallback`, `createTile`, `changeTiles`, `indexOf`, `getQsStockTiles`, `getQsDefaultTiles`) to SystemUI's own `QSTileHost` (found through `SystemUIApplication.getComponent(StatusBar)` and the StatusBar field of type `QSTileHost`). `QSHost.Callback.onTilesChanged` is forwarded to the plugin's callback of the same name. Log lines `QSHOST ...`.
+- `Live` (marker `hypercc_live`): the plugin is kept alive (no onDestroy). Swipe down on the right half of the status bar (thin transparent `TYPE_STATUS_BAR_PANEL` trigger window), or `touch hypercc_open`, adds the content view to a real window and calls `showPanel(true,true)`. Back key, plugin COLLAPSED, or `touch hypercc_hide` close it. `hypercc_notrigger` disables the trigger window. Stock grid layout is used (iOS pager off) unless `hypercc_ios` exists.
+- Crash-loop guard for live mode: `hypercc_live_inflight` is written before start and cleared after 20 s of survival; if it is still there at the next start, live is skipped once.
+- Pass 1 of the class scan is skipped in live mode (faster start).
+- Not compiled locally (no Android SDK offline); CI compiles it.

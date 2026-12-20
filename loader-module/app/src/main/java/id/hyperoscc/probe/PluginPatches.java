@@ -38,13 +38,63 @@ final class PluginPatches {
         catch (Throwable t) { out.line("PATCH UserTrackerImpl failed: " + t); }
         try { patchWindowUtils(plugin, out); }
         catch (Throwable t) { out.line("PATCH WindowUtils failed: " + t); }
-        try { patchFrameProvider(plugin, out); }
-        catch (Throwable t) { out.line("PATCH FrameCallbackProvider failed: " + t); }
+        boolean provOk = false;
+        try { provOk = patchAnimationProvider(plugin, out); }
+        catch (Throwable t) { out.line("PATCH AnimationProvider failed: " + t); }
+        if (!provOk) {
+            try { patchFrameProvider(plugin, out); }
+            catch (Throwable t) { out.line("PATCH FrameCallbackProvider failed: " + t); }
+        }
         try { guardControllerTree(plugin, out); }
         catch (Throwable t) { out.line("PATCH controller tree guard failed: " + t); }
     }
 
     // ---------------------------------------------------------------- miuix animation frame provider
+
+    /**
+     * v0.39. v0.38 log: the sliders were empty because miuix AnimationHandler.getProvider() picks FrameCallbackProvider33, whose interface
+     * Choreographer$VsyncCallback (API 33) does not exist on Android 10: NoClassDefFoundError inside SeekBar.setProgressDrawable, which aborts
+     * the drawable setup. Instead of skipping frames (v0.27) or shimming the class (v0.25, NoSuchMethodError on postVsyncCallback) hand the
+     * handler a FrameCallbackProvider16 (plain Choreographer.FrameCallback), so animations really tick. Done for both bundled copies of the handler.
+     */
+    private static boolean patchAnimationProvider(ClassLoader plugin, final Contract.Sink out) {
+        String[] handlers = {
+            "miuix.animation.physics.AnimationHandler",
+            "miuix.overscroller.internal.dynamicanimation.animation.AnimationHandler"
+        };
+        boolean any = false;
+        for (final String hn : handlers) {
+            try {
+                final Class<?> hc = plugin.loadClass(hn);
+                final Class<?> p16 = plugin.loadClass(hn + "$FrameCallbackProvider16");
+                final Class<?> disp = plugin.loadClass(hn + "$AnimationCallbackDispatcher");
+                final Field fProv = hc.getDeclaredField("mProvider"); fProv.setAccessible(true);
+                final Field fDisp = hc.getDeclaredField("mCallbackDispatcher"); fDisp.setAccessible(true);
+                final Constructor<?> k = p16.getDeclaredConstructor(disp); k.setAccessible(true);
+                XC_MethodHook h = new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        try {
+                            Object self = param.thisObject;
+                            Object cur = fProv.get(self);
+                            boolean recreate = param.method.getName().equals("recreateProvider");
+                            if (cur == null || (recreate && !p16.isInstance(cur))) {
+                                cur = k.newInstance(fDisp.get(self));
+                                fProv.set(self, cur);
+                                if (providerLogs++ < 4) out.line("PATCH " + hn.substring(hn.lastIndexOf('.') + 1) + " provider -> FrameCallbackProvider16 (" + param.method.getName() + ")");
+                            }
+                            param.setResult(recreate ? null : cur);
+                        } catch (Throwable t) { if (providerLogs++ < 8) out.line("PATCH provider hook FAILED: " + t); }
+                    }
+                };
+                int n = hookAll(plugin, hc, "getProvider", h, out) + hookAll(plugin, hc, "recreateProvider", h, out);
+                out.line("PATCH " + hn + ": provider hooks x" + n);
+                if (n > 0) any = true;
+            } catch (Throwable t) { out.line("PATCH provider for " + hn + " not applied: " + t); }
+        }
+        return any;
+    }
+
+    private static int providerLogs = 0;
 
     private static int frameSkips = 0;
 

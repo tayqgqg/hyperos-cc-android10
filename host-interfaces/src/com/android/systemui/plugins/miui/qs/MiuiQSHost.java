@@ -10,6 +10,9 @@ public interface MiuiQSHost {
     default java.util.ArrayList getQsFactories() { return null; }
     default java.util.Collection getTiles() { return null; }
     default int indexOf(java.lang.String p0) { return 0; }
+    // v0.39: the real QSTileHost has these; the plugin's MiuiQSHostCompat looks up getQsStockTiles by reflection.
+    default java.lang.String getQsStockTiles() { return null; }
+    default java.lang.String getQsDefaultTiles() { return null; }
     default void removeCallback(com.android.systemui.plugins.miui.qs.MiuiQSHost.Callback p0) {}
     interface Callback {
     }

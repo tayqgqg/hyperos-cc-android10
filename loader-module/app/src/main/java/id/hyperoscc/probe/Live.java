@@ -1,0 +1,246 @@
+package id.hyperoscc.probe;
+
+import android.content.Context;
+import android.graphics.PixelFormat;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import java.io.File;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+
+/**
+ * v0.39 "live" mode (marker file hypercc_live): the plugin content is NOT destroyed after the probe. It is added to a real window on demand:
+ * - a swipe down on the right half of the status bar (a thin transparent trigger window) opens it,
+ * - the file hypercc_open (touch it as root) opens it too, hypercc_hide closes it (safety hatch),
+ * - back key, or the plugin reporting COLLAPSED, closes it.
+ * Everything runs on the main thread, every call is wrapped so a failure is logged and never takes SystemUI down.
+ */
+final class Live {
+    private final Context sysui;
+    private final File filesDir;
+    private final Contract.Sink out;
+    private final Object content;
+    private final View view;
+    private final ClassLoader plugin;
+    private final WindowManager wm;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private boolean shown;
+    private boolean added;
+    private View trigger;
+    private int opens;
+
+    private Live(Context sysui, File filesDir, Contract.Sink out, Object content, View view, ClassLoader plugin) {
+        this.sysui = sysui; this.filesDir = filesDir; this.out = out; this.content = content; this.view = view; this.plugin = plugin;
+        this.wm = (WindowManager) sysui.getSystemService(Context.WINDOW_SERVICE);
+    }
+
+    /** Main thread only. Never throws. */
+    static void start(Context sysui, File filesDir, Contract.Sink out, Object content, View view, ClassLoader plugin) {
+        try {
+            Live l = new Live(sysui, filesDir, out, content, view, plugin);
+            l.init();
+        } catch (Throwable t) { out.line("LIVE start FAILED: " + Stage4.chain(t)); }
+    }
+
+    private void init() {
+        out.line("LIVE init: content=" + content.getClass().getName() + " view=" + view.getClass().getName());
+        try { view.setBackgroundColor(0x66000000); } catch (Throwable ignored) { }
+        view.setFocusableInTouchMode(true);
+        view.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int keyCode, KeyEvent e) {
+                if (keyCode == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP) { hide("back key"); return true; }
+                return keyCode == KeyEvent.KEYCODE_BACK;
+            }
+        });
+        listenCollapse();
+        if (!new File(filesDir, "hypercc_notrigger").exists()) addTrigger();
+        else out.line("LIVE trigger window disabled (hypercc_notrigger)");
+        poll();
+        // The process survived the first seconds: forget the crash-loop sentinel.
+        h.postDelayed(new Runnable() {
+            @Override public void run() { new File(filesDir, "hypercc_live_inflight").delete(); out.line("LIVE survived 20s, sentinel cleared"); }
+        }, 20000);
+        out.line("LIVE ready: swipe down on the right half of the status bar, or: su -c \"touch " + filesDir + "/hypercc_open\"");
+    }
+
+    // ------------------------------------------------------------------ open / close
+
+    private void show(String why) {
+        if (shown) return;
+        try {
+            android.app.KeyguardManager km = (android.app.KeyguardManager) sysui.getSystemService(Context.KEYGUARD_SERVICE);
+            if (km != null && km.isKeyguardLocked() && !new File(filesDir, "hypercc_open").exists()) { out.line("LIVE open ignored (keyguard locked)"); return; }
+        } catch (Throwable ignored) { }
+        shown = true;
+        opens++;
+        out.line("LIVE show #" + opens + " (" + why + ")");
+        try {
+            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                    | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
+            lp.setTitle("HyperCCPanel");
+            wm.addView(view, lp);
+            added = true;
+            try { view.requestFocus(); } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+            out.line("LIVE addView FAILED: " + Stage4.chain(t));
+            shown = false;
+            return;
+        }
+        // The plugin hides its own root while attaching (v0.37 log: vis=8); show again and ask it to animate in.
+        for (long d : new long[] { 0, 60, 200, 500, 1200 }) {
+            h.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (!shown) return;
+                    try {
+                        view.setVisibility(View.VISIBLE);
+                        view.setAlpha(1f);
+                    } catch (Throwable ignored) { }
+                }
+            }, d);
+        }
+        h.postDelayed(new Runnable() {
+            @Override public void run() { if (shown) call("showPanel", true, true); }
+        }, 80);
+        final int n = opens;
+        h.postDelayed(new Runnable() {
+            @Override public void run() { if (shown && n == opens) report(); }
+        }, 3000);
+    }
+
+    private void hide(String why) {
+        if (!shown) return;
+        out.line("LIVE hide (" + why + ")");
+        shown = false;
+        call("hidePanel", true, true);
+        h.postDelayed(new Runnable() { @Override public void run() { if (!shown) removeNow(); } }, 450);
+    }
+
+    private void removeNow() {
+        if (!added) return;
+        try { wm.removeViewImmediate(view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
+        added = false;
+    }
+
+    private void call(String name, boolean a, boolean b) {
+        try { content.getClass().getMethod(name, boolean.class, boolean.class).invoke(content, a, b); }
+        catch (Throwable t) { out.line("LIVE " + name + " FAILED: " + Stage4.chain(t)); }
+    }
+
+    // ------------------------------------------------------------------ plugin -> us: collapsed
+
+    private void listenCollapse() {
+        try {
+            final Class<?> li = plugin.loadClass("com.android.systemui.plugins.miui.controlcenter.ControlCenterContent$OnExpandChangedListener");
+            Object proxy = Proxy.newProxyInstance(li.getClassLoader(), new Class<?>[] { li }, new InvocationHandler() {
+                @Override public Object invoke(Object self, Method m, Object[] args) {
+                    if (m.getDeclaringClass() == Object.class) {
+                        String n = m.getName();
+                        if (n.equals("hashCode")) return System.identityHashCode(self);
+                        if (n.equals("equals")) return self == args[0];
+                        return "LiveExpandListener";
+                    }
+                    try {
+                        if (m.getName().equals("onExpandStateChanged") && args != null && args.length == 1 && String.valueOf(args[0]).equals("COLLAPSED") && shown) {
+                            h.post(new Runnable() { @Override public void run() { if (shown) { shown = false; removeNow(); out.line("LIVE closed by plugin (COLLAPSED)"); } } });
+                        }
+                    } catch (Throwable ignored) { }
+                    return null;
+                }
+            });
+            content.getClass().getMethod("addOnExpandStateChangedListener", li).invoke(content, proxy);
+            out.line("LIVE expand listener registered");
+        } catch (Throwable t) { out.line("LIVE expand listener not registered: " + Stage4.chain(t)); }
+    }
+
+    // ------------------------------------------------------------------ trigger window
+
+    private void addTrigger() {
+        try {
+            int sbh = 0;
+            try {
+                int id = sysui.getResources().getIdentifier("status_bar_height", "dimen", "android");
+                if (id > 0) sbh = sysui.getResources().getDimensionPixelSize(id);
+            } catch (Throwable ignored) { }
+            if (sbh <= 0) sbh = (int) (24 * sysui.getResources().getDisplayMetrics().density);
+            int sw = sysui.getResources().getDisplayMetrics().widthPixels;
+            final int slop = ViewConfiguration.get(sysui).getScaledTouchSlop();
+            trigger = new View(sysui);
+            trigger.setOnTouchListener(new View.OnTouchListener() {
+                float downX, downY; boolean fired;
+                @Override public boolean onTouch(View v, MotionEvent e) {
+                    try {
+                        switch (e.getActionMasked()) {
+                            case MotionEvent.ACTION_DOWN: downX = e.getRawX(); downY = e.getRawY(); fired = false; return true;
+                            case MotionEvent.ACTION_MOVE:
+                                if (!fired) {
+                                    float dy = e.getRawY() - downY, dx = Math.abs(e.getRawX() - downX);
+                                    if (dy > slop * 2 && dy > dx) { fired = true; show("swipe"); }
+                                }
+                                return true;
+                            default: return true;
+                        }
+                    } catch (Throwable t) { out.line("LIVE trigger touch FAILED: " + Stage4.chain(t)); return false; }
+                }
+            });
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(sw / 2, sbh, 2014 /* TYPE_STATUS_BAR_PANEL */,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSPARENT);
+            lp.gravity = Gravity.TOP | Gravity.RIGHT;
+            lp.setTitle("HyperCCTrigger");
+            wm.addView(trigger, lp);
+            out.line("LIVE trigger window added: " + (sw / 2) + "x" + sbh + " top-right");
+        } catch (Throwable t) { out.line("LIVE trigger FAILED: " + Stage4.chain(t)); }
+    }
+
+    // ------------------------------------------------------------------ marker-file control
+
+    private void poll() {
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    File hide = new File(filesDir, "hypercc_hide"), open = new File(filesDir, "hypercc_open");
+                    if (hide.exists()) { hide.delete(); open.delete(); if (shown) hide("hypercc_hide file"); else removeNow(); }
+                    else if (open.exists()) { if (!shown) show("hypercc_open file"); open.delete(); }
+                } catch (Throwable ignored) { }
+                poll();
+            }
+        }, 1500);
+    }
+
+    // ------------------------------------------------------------------ diagnostics for the next iteration
+
+    private void report() {
+        try {
+            out.line("LIVE report: view " + view.getWidth() + "x" + view.getHeight() + " vis=" + view.getVisibility() + " attached=" + view.isAttachedToWindow() + " shown=" + view.isShown());
+            reportSeekBars(view, 0, new int[] { 6 });
+            try { out.line("LIVE report: getExpandState=" + content.getClass().getMethod("getExpandState").invoke(content)); } catch (Throwable ignored) { }
+            String d = (String) plugin.loadClass("com.android.systemui.plugins.PluginDependency").getMethod("dumpLog").invoke(null);
+            if (d != null) for (String l : d.split("\n")) if (l.length() > 0) out.line("LIVE deps: " + l);
+        } catch (Throwable t) { out.line("LIVE report FAILED: " + Stage4.chain(t)); }
+    }
+
+    private void reportSeekBars(View v, int depth, int[] budget) {
+        if (budget[0] <= 0 || depth > 12) return;
+        try {
+            if (v instanceof android.widget.ProgressBar) {
+                android.widget.ProgressBar pb = (android.widget.ProgressBar) v;
+                out.line("LIVE slider " + v.getClass().getSimpleName() + " progress=" + pb.getProgress() + "/" + pb.getMax() + " " + v.getWidth() + "x" + v.getHeight() + " vis=" + v.getVisibility());
+                budget[0]--;
+            }
+        } catch (Throwable ignored) { }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) reportSeekBars(g.getChildAt(i), depth + 1, budget);
+        }
+    }
+}

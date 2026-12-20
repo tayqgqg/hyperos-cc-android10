@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
-    static final String VERSION = "0.38";
+    static final String VERSION = "0.39";
     static final int KEEP_REPORTS = 6;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
@@ -64,6 +64,7 @@ final class Probe {
     private final StringBuilder out = new StringBuilder();
     private volatile long lastLog = System.currentTimeMillis();
     private volatile boolean finished;
+    private volatile boolean reportAnnounced;
 
     static void run(Context ctx, ClassLoader host) { new Probe().go(ctx, host); }
 
@@ -123,9 +124,12 @@ final class Probe {
             line("control-center classes in plugin: " + names.size());
 
             // ---- pass 1: baseline ----
-            line("##### PASS 1: plugin -> SystemUI only #####");
-            hostIfaces("pass1", host);
-            pass(new PathClassLoader(path, null, host), names, 12);
+            final boolean liveMode = new File(ctx.getFilesDir(), "hypercc_live").exists();
+            if (!liveMode) {
+                line("##### PASS 1: plugin -> SystemUI only #####");
+                hostIfaces("pass1", host);
+                pass(new PathClassLoader(path, null, host), names, 12);
+            } else line("pass 1 skipped (live mode)");
 
             // ---- pass 2: with generated host interfaces ----
             line("##### PASS 2: plugin -> bridge(module APK) -> SystemUI #####");
@@ -166,7 +170,7 @@ final class Probe {
                 @Override public void line(String s) { Probe.this.line(s); }
             }, "FWO").run(over, over.names());
             final Context fctx = ctx;
-            boolean wantCreate = new File(ctx.getFilesDir(), "hypercc_oncreate").exists() || new File("/sdcard/Download/hypercc_oncreate").exists();
+            boolean wantCreate = liveMode || new File(ctx.getFilesDir(), "hypercc_oncreate").exists() || new File("/sdcard/Download/hypercc_oncreate").exists();
             if (!wantCreate) {
                 new Contract(new Contract.Sink() {
                     @Override public void line(String s) { Probe.this.line(s); }
@@ -265,7 +269,7 @@ final class Probe {
                     for (int i = 0; i < all.length - KEEP_REPORTS; i++) all[i].delete();
                 }
             } catch (Throwable ignored) {}
-            line("report written: " + targets[0] + " (latest copy: " + targets[1].getName() + ")");
+            if (!reportAnnounced) { reportAnnounced = true; line("report written: " + targets[0] + " (latest copy: " + targets[1].getName() + ")"); }
         }
     }
 }
