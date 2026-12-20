@@ -41,3 +41,12 @@ Belum dikompilasi di sini (tidak ada javac/Android SDK); CI `probe-apk` yang per
   Terbukti sebelum itu: Dagger (`DaggerPluginComponent`) dan `AutoDensityControllerImpl` berjalan dengan child-first loader.
 - v0.12: override `com.android.systemui.plugins.PluginDependency` (host-overrides). Urutan: `Dependency.get(cls)` milik SystemUI, lalu proxy no-op yang mencatat
   tiap method yang dipanggil (hanya interface), lalu exception. Laporan memuat baris `deps: DEP ...` dan `deps: CALL ...`.
+
+## Hasil v0.12 dan v0.13
+- v0.12: dependency berjalan. `StatusBarStateController` dan `VolumeDialogController` dilayani `Dependency.get` milik SystemUI (impl asli);
+  8 interface HyperOS (`MiuiQSHost`, `MiuiSecurityController`, `BrightnessControllerBase`, `ControlCenterHeader`, `ControlCenterSecondary`,
+  `ShadeHeaderController`, `IUserTracker`, `PluginDumpManager`) tidak ada di host sehingga diberi proxy no-op. Belum ada panggilan ke proxy yang tercatat.
+- Gagal di `BlurUtilsExt.updateResource`: `Resources$NotFoundException: Resource ID #0x7f070b3d` (dimen). Dugaan: sebagian kode plugin memakai resource SystemUI
+  (lewat `applicationContext` / `createConfigurationContext` yang diteruskan ke base context).
+- v0.13: `PluginContext.getApplicationContext()` mengembalikan dirinya, `createConfigurationContext`/`createDisplayContext` mempertahankan resource plugin;
+  diagnostik `RES dimen entries ...` dan `RES id 0x7f070b3d: plugin=... sysui=...`; stack exception pertama 18 frame.

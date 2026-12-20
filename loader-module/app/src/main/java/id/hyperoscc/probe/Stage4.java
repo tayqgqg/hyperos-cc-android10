@@ -39,6 +39,16 @@ final class Stage4 {
         @Override public ClassLoader getClassLoader() { return cl; }
         @Override public Resources getResources() { return res; }
         @Override public AssetManager getAssets() { return am; }
+        /** Plugin code often goes through applicationContext / createConfigurationContext; without these it would read SystemUI's resources (ids do not match). */
+        @Override public Context getApplicationContext() { return this; }
+        @Override public Context createConfigurationContext(Configuration overrideConfiguration) {
+            Resources r = new Resources(am, res.getDisplayMetrics(), new Configuration(res.getConfiguration()));
+            try { r.updateConfiguration(overrideConfiguration, r.getDisplayMetrics()); } catch (Throwable ignored) {}
+            return new PluginContext(getBaseContext(), cl, r, am);
+        }
+        @Override public Context createDisplayContext(android.view.Display display) {
+            return new PluginContext(getBaseContext().createDisplayContext(display), cl, res, am);
+        }
         @Override public synchronized Resources.Theme getTheme() {
             if (theme == null) { theme = res.newTheme(); try { theme.applyStyle(android.R.style.Theme_DeviceDefault, true); } catch (Throwable ignored) {} }
             return theme;
@@ -74,6 +84,16 @@ final class Stage4 {
                     catch (Resources.NotFoundException ignored) {}
                 }
                 out.line("RES probe types found=" + found);
+                int dimenCount = 0;
+                while (dimenCount < 20000) {
+                    try { res.getResourceName(0x7f070000 | dimenCount); dimenCount++; } catch (Resources.NotFoundException e) { break; }
+                }
+                out.line("RES dimen entries in plugin resources: " + dimenCount);
+                int probeId = 0x7f070b3d;
+                String inPlugin, inSysui;
+                try { inPlugin = res.getResourceName(probeId); } catch (Throwable t) { inPlugin = "NOT FOUND"; }
+                try { inSysui = sysui.getResources().getResourceName(probeId); } catch (Throwable t) { inSysui = "NOT FOUND"; }
+                out.line("RES id 0x" + Integer.toHexString(probeId) + ": plugin=" + inPlugin + " sysui=" + inSysui);
             } catch (Throwable t) { out.line("RES FAILED: " + chain(t)); flush.run(); return; }
 
             // ---- A2: instantiate ----
@@ -248,7 +268,7 @@ final class Stage4 {
             if (m != null) { int i = m.indexOf('\n'); if (i >= 0) m = m.substring(0, i); if (m.length() > 200) m = m.substring(0, 200); }
             sb.append(depth == 0 ? "" : "\n      caused by ").append(t.getClass().getName()).append(": ").append(m);
             StackTraceElement[] st = t.getStackTrace();
-            for (int i = 0; i < st.length && i < 6; i++) sb.append("\n        at ").append(st[i]);
+            for (int i = 0; i < st.length && i < (depth == 0 ? 18 : 6); i++) sb.append("\n        at ").append(st[i]);
             t = t.getCause(); depth++;
         }
         return sb.toString();
