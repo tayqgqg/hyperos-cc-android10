@@ -36,6 +36,36 @@ final class PluginPatches {
     static void install(ClassLoader plugin, final Contract.Sink out) {
         try { patchUserTracker(plugin, out); }
         catch (Throwable t) { out.line("PATCH UserTrackerImpl failed: " + t); }
+        try { guardControllerTree(plugin, out); }
+        catch (Throwable t) { out.line("PATCH controller tree guard failed: " + t); }
+    }
+
+    // ---------------------------------------------------------------- controller tree
+
+    private static final java.util.Set<String> REPORTED = new java.util.HashSet<String>();
+
+    /**
+     * ControlCenterViewController.dispatchCreate runs onCreate of every child controller. One child that hits a missing API
+     * (v0.19 log: DeviceCenterEntryController -> KeyguardManager.addKeyguardLockedStateListener, API 33) aborted the whole inflate.
+     * Swallow it per controller instead, and report each failing class once (with its members), so one run lists all of them.
+     */
+    private static void guardControllerTree(final ClassLoader plugin, final Contract.Sink out) throws Throwable {
+        Class<?> c = plugin.loadClass("miui.systemui.controlcenter.utils.ControlCenterViewController");
+        XC_MethodHook h = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    if (!param.hasThrowable()) return;
+                    Throwable t = param.getThrowable();
+                    String who = param.thisObject == null ? "?" : param.thisObject.getClass().getName();
+                    out.line("GUARD controller swallowed in " + who + ".dispatchCreate: " + Stage4.chain(t));
+                    boolean first;
+                    synchronized (REPORTED) { first = REPORTED.add(who); }
+                    if (first) { dumpMembers(param.thisObject.getClass(), out, "B diag class"); }
+                    param.setResult(null);
+                } catch (Throwable ignored) {}
+            }
+        };
+        out.line("PATCH hooked ControlCenterViewController.dispatchCreate x" + hookAll(plugin, c, "dispatchCreate", h, out));
     }
 
     // ---------------------------------------------------------------- UserTrackerImpl
