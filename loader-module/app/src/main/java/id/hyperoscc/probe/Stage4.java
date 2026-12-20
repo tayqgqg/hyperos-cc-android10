@@ -144,8 +144,10 @@ final class Stage4 {
                     } catch (Throwable t) {
                         bout.line("B FAILED: " + chain(t));
                     }
+                    dumpDeps(plugin, bout);
                     try { findMethod(inst.getClass(), "onDestroy").invoke(inst); bout.line("B onDestroy returned"); }
                     catch (Throwable t) { bout.line("B onDestroy FAILED: " + chain(t)); }
+                    dumpDeps(plugin, bout);
                     done.countDown();
                 }
             });
@@ -210,6 +212,16 @@ final class Stage4 {
         }, "hypercc-sampler");
         th.setDaemon(true);
         th.start();
+    }
+
+    /** Reads the decisions recorded by our PluginDependency override (DEP / CALL lines) through the plugin's own loader. */
+    private static void dumpDeps(ClassLoader plugin, Contract.Sink bout) {
+        try {
+            Class<?> c = plugin.loadClass("com.android.systemui.plugins.PluginDependency");
+            String s = (String) c.getMethod("dumpLog").invoke(null);
+            if (s == null || s.length() == 0) { bout.line("deps: (none requested)"); return; }
+            for (String l : s.split("\n")) if (l.length() > 0) bout.line("deps: " + l);
+        } catch (Throwable t) { bout.line("deps: log unavailable: " + t); }
     }
 
     private static String readSmall(File f) {

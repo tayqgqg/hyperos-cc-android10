@@ -12,7 +12,7 @@ import java.util.Set;
  * Holder's parent is the host loader so shim code can still reach the real framework class and android.* classes.
  */
 final class OverrideLoader extends ClassLoader {
-    static final String[] NAMES = { "miui.util.HapticFeedbackUtil", "miui.util.TypefaceUtils" };
+    static final String[] NAMES = { "miui.util.HapticFeedbackUtil", "miui.util.TypefaceUtils", "com.android.systemui.plugins.PluginDependency" };
 
     private static final class Holder extends PathClassLoader {
         Holder(String path, ClassLoader parent) { super(path, parent); }

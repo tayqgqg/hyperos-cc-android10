@@ -33,3 +33,11 @@ Belum dikompilasi di sini (tidak ada javac/Android SDK); CI `probe-apk` yang per
   `DEATH CALL killProcess(own pid)` hanyalah penangan uncaught bawaan Android, bukan plugin.
 - v0.11: `ChildFirstLoader` (kelas milik plugin menang atas kelas host; `java.`, `android.`, `com.android.systemui.plugins.` tetap parent-first).
   Risiko: kelas ganda lintas batas (mis. androidx) bisa memunculkan `ClassCastException`/`IllegalAccessError`; laporan berikutnya akan menunjukkan.
+
+## Hasil v0.11 dan v0.12
+- v0.11: SystemUI tidak lagi mati. `onCreate` plugin berjalan sampai `ControlCenterPluginInstance.onPluginConnected`, lalu
+  `IllegalArgumentException: ... does not depend on interface ...StatusBarStateController` dari `PluginDependency.get`.
+  Penyebab: `PluginDependency` milik SystemUI hanya melayani plugin yang terdaftar di PluginManager-nya sendiri; instance kita tidak terdaftar.
+  Terbukti sebelum itu: Dagger (`DaggerPluginComponent`) dan `AutoDensityControllerImpl` berjalan dengan child-first loader.
+- v0.12: override `com.android.systemui.plugins.PluginDependency` (host-overrides). Urutan: `Dependency.get(cls)` milik SystemUI, lalu proxy no-op yang mencatat
+  tiap method yang dipanggil (hanya interface), lalu exception. Laporan memuat baris `deps: DEP ...` dan `deps: CALL ...`.
