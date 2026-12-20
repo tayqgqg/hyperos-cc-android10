@@ -79,7 +79,6 @@ final class PluginPatches {
     /** miuix.core.util.WindowUtils calls getMaximumWindowMetrics; on failure return the display size instead (Point/Rect results). */
     private static void patchWindowUtils(final ClassLoader plugin, final Contract.Sink out) throws Throwable {
         Class<?> c = plugin.loadClass("miuix.core.util.WindowUtils");
-        dumpMembers(c, out, "PATCH members");
         XC_MethodHook h = new XC_MethodHook() {
             @Override protected void afterHookedMethod(MethodHookParam param) {
                 try {
@@ -97,13 +96,35 @@ final class PluginPatches {
                 } catch (Throwable ignored) {}
             }
         };
-        java.util.TreeSet<String> names = new java.util.TreeSet<String>();
-        for (Method m : c.getDeclaredMethods()) {
-            Class<?> rt = m.getReturnType();
-            if (rt == android.graphics.Point.class || rt == android.graphics.Rect.class) names.add(m.getName());
-        }
+        Method[] ms = null;
+        try { ms = c.getDeclaredMethods(); }
+        catch (Throwable t) { out.line("PATCH WindowUtils getDeclaredMethods failed (" + t + "), hooking known names by signature"); }
         StringBuilder sb = new StringBuilder("PATCH hooked WindowUtils:");
-        for (String n : names) sb.append(' ').append(n).append(" x").append(hookAll(plugin, c, n, h, out));
+        if (ms != null) {
+            java.util.TreeSet<String> names = new java.util.TreeSet<String>();
+            for (Method m : ms) {
+                Class<?> rt = m.getReturnType();
+                if (rt == android.graphics.Point.class || rt == android.graphics.Rect.class) names.add(m.getName());
+            }
+            for (String n : names) sb.append(' ').append(n).append(" x").append(hookAll(plugin, c, n, h, out));
+        } else {
+            // v0.24 log: getDeclaredMethods threw NoClassDefFoundError(WindowMetrics), so nothing was hooked. Look the methods up by exact signature instead.
+            String[] names = { "getScreenSize", "getWindowSize", "getRealSize", "getDisplaySize", "getAppSize", "getMaxScreenSize" };
+            Class<?>[][] sigs = { { Context.class }, {}, { Context.class, boolean.class }, { Context.class, int.class }, { android.view.View.class } };
+            for (String n : names) {
+                int cnt = 0;
+                for (Class<?>[] sg : sigs) {
+                    try {
+                        Object[] a = new Object[sg.length + 1];
+                        System.arraycopy(sg, 0, a, 0, sg.length);
+                        a[sg.length] = h;
+                        XposedHelpers.findAndHookMethod(c.getName(), plugin, n, a);
+                        cnt++;
+                    } catch (Throwable ignored) {}
+                }
+                sb.append(' ').append(n).append(" x").append(cnt);
+            }
+        }
         out.line(sb.toString());
     }
 

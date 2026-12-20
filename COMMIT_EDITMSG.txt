@@ -1,1 +1,1 @@
-Probe v0.24: WindowUtils getMaximumWindowMetrics fallback, guard all dispatch*, always write render2
+Probe v0.25: shim WindowMetrics/Choreographer$VsyncCallback, hook WindowUtils by signature, render after 1.8s idle, render3 with forced rest state

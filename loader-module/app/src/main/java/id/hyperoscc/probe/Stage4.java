@@ -305,8 +305,28 @@ final class Stage4 {
             final boolean[] created = { false };
             final boolean noSwap = new File(filesDir, "hypercc_noswap").exists();
             final Resources pluginRes = res;
+            final Object[] contentRef = { null };
+            final java.util.concurrent.atomic.AtomicBoolean tailRan = new java.util.concurrent.atomic.AtomicBoolean(false);
+            // Runs once, after the (possibly delayed) render: expand state, deps, onDestroy, release the waiting thread.
+            final Runnable tail = new Runnable() {
+                @Override public void run() {
+                    if (!tailRan.compareAndSet(false, true)) return;
+                    if (contentRef[0] != null) {
+                        try { Object st = contentRef[0].getClass().getMethod("getExpandState").invoke(contentRef[0]); bout.line("B getExpandState -> " + (st == null ? "null" : st.getClass().getName() + " = " + st)); }
+                        catch (Throwable t) { bout.line("B getExpandState FAILED: " + chain(t)); }
+                    }
+                    dumpDeps(plugin, bout);
+                    if (created[0]) {
+                        try { findMethod(inst.getClass(), "onDestroy").invoke(inst); bout.line("B onDestroy returned"); }
+                        catch (Throwable t) { bout.line("B onDestroy FAILED: " + chain(t)); }
+                    } else bout.line("B onDestroy skipped (onCreate did not finish)");
+                    dumpDeps(plugin, bout);
+                    done.countDown();
+                }
+            };
             new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override public void run() {
+                    boolean deferred = false;
                     try {
                         Method onCreate = findMethod(inst.getClass(), "onCreate", Context.class, Context.class);
                         bout.line("B calling onCreate, arg order " + (noSwap ? "(plugin, sysui)" : "(sysui, plugin) like AOSP Plugin.onCreate"));
@@ -316,29 +336,25 @@ final class Stage4 {
                         bout.line("B inflater cache purged: " + purgeInflaterCache(plugin) + " entries");
                         Method gcc = inst.getClass().getMethod("getControlCenterContent");
                         Object content = gcc.invoke(inst);
+                        contentRef[0] = content;
                         bout.line("B getControlCenterContent -> " + (content == null ? "null" : content.getClass().getName()));
                         if (content != null) {
                             try {
                                 Object v = content.getClass().getMethod("getContentView").invoke(content);
                                 bout.line("B getContentView -> " + (v == null ? "null" : v.getClass().getName()));
-                                if (v instanceof android.view.View && !new File(filesDir, "hypercc_norender").exists()) describeAndRender((android.view.View) v, content, sysui, filesDir, bout);
+                                if (v instanceof android.view.View && !new File(filesDir, "hypercc_norender").exists()) {
+                                    deferred = true; // describeAndRender always calls tail exactly once, now or after the animation delay
+                                    describeAndRender((android.view.View) v, content, sysui, filesDir, bout, tail);
+                                }
                             }
                             catch (Throwable t) { bout.line("B getContentView FAILED: " + chain(t)); }
-                            try { Object st = content.getClass().getMethod("getExpandState").invoke(content); bout.line("B getExpandState -> " + (st == null ? "null" : st.getClass().getName() + " = " + st)); }
-                            catch (Throwable t) { bout.line("B getExpandState FAILED: " + chain(t)); }
                         }
                     } catch (Throwable t) {
                         bout.line("B FAILED: " + chain(t));
                         diagNotFound(t, bout, pluginRes, sysui, pctx);
                         PluginPatches.diagFailure(t, plugin, bout);
                     }
-                    dumpDeps(plugin, bout);
-                    if (created[0]) {
-                        try { findMethod(inst.getClass(), "onDestroy").invoke(inst); bout.line("B onDestroy returned"); }
-                        catch (Throwable t) { bout.line("B onDestroy FAILED: " + chain(t)); }
-                    } else bout.line("B onDestroy skipped (onCreate did not finish)");
-                    dumpDeps(plugin, bout);
-                    done.countDown();
+                    if (!deferred) tail.run();
                 }
             });
             boolean finished = false;
@@ -354,14 +370,22 @@ final class Stage4 {
         }
     }
 
-    /** Lays the plugin's root view out at screen size (not attached to any window), lists its tree and draws it to hypercc_render.png. */
-    private static void describeAndRender(android.view.View v, Object content, Context sysui, File filesDir, Contract.Sink bout) {
+    /**
+     * Lays the plugin's root view out at screen size (not attached to any window), lists its tree and draws it to hypercc_render.png.
+     * v0.25: after showPanel the main thread is released for RENDER_DELAY_MS so the panel's own animators (SpreadRowsAnimator) can run
+     * (v0.24: every item still had alpha 0 because the probe drew in the same main-thread message that started them), then
+     * hypercc_render2.png is drawn as is and hypercc_render3.png after forcing alpha/translation/scale of every visible view to rest values.
+     * Always calls {@code after} exactly once.
+     */
+    static final long RENDER_DELAY_MS = 1800;
+
+    private static void describeAndRender(final android.view.View v, Object content, Context sysui, final File filesDir, final Contract.Sink bout, final Runnable after) {
+        boolean scheduled = false;
         try {
             DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
-            int w = dm.widthPixels, h = dm.heightPixels;
+            final int w = dm.widthPixels, h = dm.heightPixels;
             bout.line("B view: " + v.getClass().getName() + " visibility=" + v.getVisibility() + " alpha=" + v.getAlpha() + " attached=" + v.isAttachedToWindow() + " screen=" + w + "x" + h);
-            v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
-            v.layout(0, 0, w, h);
+            layoutAt(v, w, h);
             bout.line("B view measured " + v.getMeasuredWidth() + "x" + v.getMeasuredHeight());
             int[] budget = { 70 };
             tree(v, 0, 5, budget, bout);
@@ -371,14 +395,51 @@ final class Stage4 {
                     content.getClass().getMethod("showPanel", boolean.class, boolean.class).invoke(content, Boolean.FALSE, Boolean.FALSE);
                     bout.line("B showPanel(false,false) returned");
                 } catch (Throwable t) { bout.line("B showPanel FAILED (rendering anyway): " + chain(t)); }
-                try {
-                    v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
-                    v.layout(0, 0, w, h);
-                    tree(v, 0, 3, new int[] { 25 }, bout);
-                    drawTo(v, w, h, new File(filesDir, "hypercc_render2.png"), bout);
-                } catch (Throwable t) { bout.line("B render2 FAILED: " + chain(t)); }
+                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                    @Override public void run() {
+                        try { renderAfterPanel(v, w, h, filesDir, bout); }
+                        catch (Throwable t) { bout.line("B render2 FAILED: " + chain(t)); }
+                        after.run();
+                    }
+                }, RENDER_DELAY_MS);
+                scheduled = true;
             }
         } catch (Throwable t) { bout.line("B render FAILED: " + chain(t)); }
+        if (!scheduled) after.run();
+    }
+
+    private static void layoutAt(android.view.View v, int w, int h) {
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+    }
+
+    private static void renderAfterPanel(android.view.View v, int w, int h, File filesDir, Contract.Sink bout) throws Throwable {
+        bout.line("B render2 after " + RENDER_DELAY_MS + "ms of main-thread idle");
+        layoutAt(v, w, h);
+        tree(v, 0, 6, new int[] { 60 }, bout);
+        drawTo(v, w, h, new File(filesDir, "hypercc_render2.png"), bout);
+        int[] n = { 0, 0 };
+        forceRest(v, n);
+        bout.line("B forced rest state: alpha reset on " + n[0] + " views, translation/scale reset on " + n[1] + " views");
+        layoutAt(v, w, h);
+        tree(v, 0, 6, new int[] { 60 }, bout);
+        drawTo(v, w, h, new File(filesDir, "hypercc_render3.png"), bout);
+    }
+
+    /** Puts every visible view at rest (alpha 1, no translation, scale 1) so a panel whose enter animation never ran can still be drawn. */
+    private static void forceRest(android.view.View v, int[] n) {
+        try {
+            if (v.getVisibility() == android.view.View.VISIBLE) {
+                if (v.getAlpha() < 1f) { v.setAlpha(1f); n[0]++; }
+                if (v.getTranslationX() != 0f || v.getTranslationY() != 0f || v.getScaleX() != 1f || v.getScaleY() != 1f) {
+                    v.setTranslationX(0f); v.setTranslationY(0f); v.setScaleX(1f); v.setScaleY(1f); n[1]++;
+                }
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) forceRest(g.getChildAt(i), n);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private static long drawTo(android.view.View v, int w, int h, File png, Contract.Sink bout) throws Throwable {
@@ -404,6 +465,9 @@ final class Stage4 {
         for (int i = 0; i < depth; i++) sb.append("  ");
         sb.append(v.getClass().getSimpleName()).append(" vis=").append(v.getVisibility()).append(" ").append(v.getWidth()).append("x").append(v.getHeight());
         if (v.getAlpha() != 1f) sb.append(" a=").append(v.getAlpha());
+        sb.append(" @").append(v.getLeft()).append(',').append(v.getTop());
+        if (v.getTranslationX() != 0f || v.getTranslationY() != 0f) sb.append(" t=").append(v.getTranslationX()).append(',').append(v.getTranslationY());
+        if (v.getScaleX() != 1f || v.getScaleY() != 1f) sb.append(" s=").append(v.getScaleX()).append(',').append(v.getScaleY());
         if (v instanceof android.view.ViewGroup) sb.append(" children=").append(((android.view.ViewGroup) v).getChildCount());
         bout.line("B tree " + sb);
         if (depth >= maxDepth || !(v instanceof android.view.ViewGroup)) return;
