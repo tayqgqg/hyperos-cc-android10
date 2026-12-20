@@ -65,7 +65,7 @@ final class Stage4 {
             if (set == null) return false;
             try {
                 int kh = c.keyboardHidden;
-                if (kh == Configuration.KEYBOARDHIDDEN_NO && c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_YES) kh = Configuration.KEYBOARDHIDDEN_SOFT;
+                if (kh == Configuration.KEYBOARDHIDDEN_NO && c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_YES) kh = 3; // KEYBOARDHIDDEN_SOFT (hidden constant)
                 int w, h;
                 if (dm.widthPixels >= dm.heightPixels) { w = dm.widthPixels; h = dm.heightPixels; } else { w = dm.heightPixels; h = dm.widthPixels; }
                 String tag = c.getLocales().isEmpty() ? "" : c.getLocales().get(0).toLanguageTag();
