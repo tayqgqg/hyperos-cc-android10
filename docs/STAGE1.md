@@ -53,3 +53,19 @@ Bagian baru di laporan setelah `ENTRY declared methods`:
 - `public methods not in stub`: method publik implementer yang belum ada di stub (bahan melengkapi kontrak)
 - `NESTED ExpandState`: bentuk sebenarnya (enum atau kelas)
 Tidak ada yang dijalankan atau diinstansiasi; murni refleksi.
+
+## Probe v0.5 (Stage 4: eksekusi pertama)
+Bagian A (selalu jalan): membuat `Resources` dari APK plugin (`addAssetPath`), mencetak beberapa nama resource, lalu menginstansiasi `MiuiControlCenter` (hanya konstruktor).
+Baris laporan: `RES ...`, `INSTANCE ok` atau `INSTANCE FAILED` beserta rantai exception.
+
+Bagian B (opsional, **hanya kalau Anda membuat file penanda**): memanggil `onCreate(pluginCtx, sysuiCtx)` di main thread, lalu `getControlCenterContent()`, `getContentView()`,
+`getExpandState()`, lalu `onDestroy()`. Tidak ada yang dipasang ke window. Aktifkan dengan salah satu:
+```bash
+su -c "touch /data/user_de/0/com.android.systemui/files/hypercc_oncreate"
+# atau tanpa root: buat file kosong /sdcard/Download/hypercc_oncreate
+su -c "killall com.android.systemui"
+```
+Pengaman: file `hypercc_inflight` dibuat sebelum bagian B dan dihapus setelah selesai. Kalau SystemUI crash di tengah, percobaan berikutnya otomatis melewati bagian B
+(hapus `hypercc_inflight` untuk mengulang). Laporan ditulis ke disk sebelum bagian B dimulai, jadi tetap ada walau SystemUI mati.
+Urutan yang disarankan: jalankan dulu **tanpa** penanda dan kirim hasilnya, baru aktifkan bagian B.
+Setelah selesai, hapus penanda dan matikan modul probe di Vector.

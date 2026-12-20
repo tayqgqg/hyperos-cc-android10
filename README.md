@@ -10,7 +10,7 @@ Upaya membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5
 - `tools/` skrip audit (`run_audit.sh`), ekstraktor referensi dex, pembuat stub
 - `data/` hasil audit mentah (`framework_result.tsv`, `host_surface.json`; `plugin_refs.json` dibuat ulang oleh skrip)
 - `host-interfaces/` stub interface `com.android.systemui.plugins.miui.*` yang dibutuhkan plugin (`build.sh` untuk cek kompilasi)
-- `host-shims/` placeholder kelas framework yang tidak ada di Android 10 (`VpnManager`, `MiEvent`)
+- `host-shims/` placeholder kelas framework yang tidak ada di Android 10 (`VpnManager`, `MiEvent`, `KeyguardLockedStateListener`)
 - `loader-module/` modul Vector Stage 1 (probe) dan `magisk/` pembuat modul payload plugin; lihat `docs/STAGE1.md`
 - `.github/workflows/ci.yml` CI: kompilasi stub; audit ulang bila APK ada di `inputs/`
 

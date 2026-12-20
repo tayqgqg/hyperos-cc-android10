@@ -59,7 +59,7 @@ final class Probe {
 
     private void go(Context ctx, ClassLoader host) {
         try {
-            line("=== HyperCC probe stage 3 (v0.4) ===");
+            line("=== HyperCC probe stage 4 (v0.5) ===");
             line("uid=" + android.os.Process.myUid() + " device=" + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " inc=" + Build.VERSION.INCREMENTAL);
 
             String path = null;
@@ -106,6 +106,12 @@ final class Probe {
             new Contract(new Contract.Sink() {
                 @Override public void line(String s) { Probe.this.line(s); }
             }).run(pcl2, bridge, names, HOST_IFACES, ENTRY);
+            final Context fctx = ctx;
+            boolean wantCreate = new File(ctx.getFilesDir(), "hypercc_oncreate").exists() || new File("/sdcard/Download/hypercc_oncreate").exists();
+            line("part B marker present=" + wantCreate);
+            new Stage4(new Contract.Sink() {
+                @Override public void line(String s) { Probe.this.line(s); }
+            }, new Runnable() { @Override public void run() { write(fctx); } }).run(ctx, pcl2, path, ENTRY, wantCreate, ctx.getFilesDir());
         } catch (Throwable t) {
             line("probe crashed: " + Log.getStackTraceString(t));
         } finally {

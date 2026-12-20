@@ -30,6 +30,10 @@ final class Contract {
             List<Class<?>> loaded = loadAll(plugin, names);
             out.line("classes loaded for scan: " + loaded.size());
             for (String in : hostIfaces) scanIface(in, bridge, loaded);
+            for (Class<?> c : loaded) {
+                String n = c.getName();
+                if (n.contains("ExpandState") || n.contains("ExpandChanged")) out.line("NAMEHIT " + n + (c.isEnum() ? " [enum]" : "") + (c.isInterface() ? " [interface]" : ""));
+            }
         } catch (Throwable t) {
             out.line("contract scan crashed: " + brief(t));
         }
@@ -78,7 +82,7 @@ final class Contract {
                 + (impl.isEnum() ? " [enum]" : "") + (impl.isInterface() ? " [interface]" : ""));
             if (impl.isInterface() || Modifier.isAbstract(impl.getModifiers())) continue;
             checkImpl(iface, impl);
-            if (shortName.equals("ControlCenterContent") || shortName.equals("ControlCenterPlugin")) listPublic(iface, impl);
+            if (shortName.equals("ControlCenterContent") || shortName.equals("ControlCenterPlugin")) { listImplSigs(iface, impl); listBridges(impl); listPublic(iface, impl); }
         }
         // Nested marker types (e.g. ExpandState): is anything in the plugin an implementer, and what shape is it?
         for (Class<?> n : iface.getDeclaredClasses()) {
@@ -103,6 +107,21 @@ final class Contract {
             } else ok++;
         }
         out.line("    contract check: ok=" + ok + " missing=" + missing + " returnDiff=" + retDiff);
+    }
+
+    /** Exact signatures the implementer has for each method the stub declares (reveals real return types, e.g. getExpandState). */
+    private void listImplSigs(Class<?> iface, Class<?> impl) {
+        for (Method im : iface.getMethods()) {
+            if (!Modifier.isAbstract(im.getModifiers())) continue;
+            try { out.line("    impl sig: " + sig(impl.getMethod(im.getName(), im.getParameterTypes()))); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** Compiler-generated bridge methods prove the erased signature of the interface the class was compiled against. */
+    private void listBridges(Class<?> impl) {
+        int n = 0;
+        for (Method m : sorted(impl.getDeclaredMethods())) if (m.isBridge()) { out.line("    BRIDGE " + sig(m)); n++; }
+        out.line("    bridge methods: " + n);
     }
 
     /** Public, non-synthetic methods of the implementer that the stub does not declare: candidates the stub still lacks. */

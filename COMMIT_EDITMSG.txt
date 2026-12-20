@@ -1,6 +1,7 @@
-Probe v0.4: contract recovery by reflection, load-time shims; record probe run 2
+Probe v0.5: first execution stage, keyguard shim; record probe run 3
 
-- Contract.java: reflect on real plugin classes through the bridge (ctor/methods of entry + PluginBase,
-  implementers of each host interface, abstract-method coverage, nested ExpandState shape). No instantiation.
-- host-shims/: empty VpnManager and MiEvent so dependents load on Android 10 (real classes win where present)
-- docs/PROBE_RESULT_2.md: 17/17 interfaces, 1081/1087 classes load, MiuiControlCenter loads
+- Stage4.java: plugin Resources via addAssetPath, instantiate MiuiControlCenter; optional onCreate on main thread
+  behind a marker file, with an in-flight sentinel against crash loops and report flushed before the risky step
+- Contract: print real impl signatures and compiler bridge methods for ControlCenterContent/Plugin
+- host-shims: KeyguardManager$KeyguardLockedStateListener placeholder
+- docs/PROBE_RESULT_3.md: 1083/1087 load; 5 contracts match; 10 interfaces must be provided by the host
