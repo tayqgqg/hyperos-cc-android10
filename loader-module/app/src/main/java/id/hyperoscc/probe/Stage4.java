@@ -91,6 +91,33 @@ final class Stage4 {
         }
     }
 
+    /**
+     * LayoutInflater caches view constructors by class name in a process-wide map. LayoutInflater.verifyClassLoader accepts a constructor whose class came from an
+     * ANCESTOR loader, so SystemUI's own miuix.recyclerview.widget.RecyclerView would be handed to the plugin, whose binding code expects the plugin's copy
+     * (child-first): "X cannot be cast to X". Drop cached constructors whose class differs from what the plugin loader resolves.
+     */
+    static int purgeInflaterCache(ClassLoader cl) {
+        try {
+            java.lang.reflect.Field f = LayoutInflater.class.getDeclaredField("sConstructorMap");
+            f.setAccessible(true);
+            java.util.HashMap<?, ?> m = (java.util.HashMap<?, ?>) f.get(null);
+            int n = 0;
+            synchronized (m) {
+                java.util.Iterator<? extends java.util.Map.Entry<?, ?>> it = m.entrySet().iterator();
+                while (it.hasNext()) {
+                    java.util.Map.Entry<?, ?> e = it.next();
+                    String nm = String.valueOf(e.getKey());
+                    if (nm.indexOf('.') < 0) continue;
+                    Class<?> decl = ((Constructor<?>) e.getValue()).getDeclaringClass();
+                    Class<?> mine;
+                    try { mine = Class.forName(nm, false, cl); } catch (Throwable t) { continue; }
+                    if (mine != decl) { it.remove(); n++; }
+                }
+            }
+            return n;
+        } catch (Throwable t) { return -1; }
+    }
+
     static String tryValue(Resources r, int id) {
         try { TypedValue tv = new TypedValue(); r.getValue(id, tv, true); return "OK type=0x" + Integer.toHexString(tv.type) + " data=0x" + Integer.toHexString(tv.data); }
         catch (Throwable t) { return "FAIL " + t.getClass().getSimpleName(); }
@@ -145,6 +172,7 @@ final class Stage4 {
         }
         @Override public Object getSystemService(String name) {
             if (Context.LAYOUT_INFLATER_SERVICE.equals(name)) {
+                purgeInflaterCache(cl);
                 LayoutInflater li = (LayoutInflater) getBaseContext().getSystemService(name);
                 return li.cloneInContext(this);
             }
@@ -278,6 +306,7 @@ final class Stage4 {
                         if (noSwap) onCreate.invoke(inst, pctx, sysui); else onCreate.invoke(inst, sysui, pctx);
                         created[0] = true;
                         bout.line("B onCreate returned");
+                        bout.line("B inflater cache purged: " + purgeInflaterCache(plugin) + " entries");
                         Method gcc = inst.getClass().getMethod("getControlCenterContent");
                         Object content = gcc.invoke(inst);
                         bout.line("B getControlCenterContent -> " + (content == null ? "null" : content.getClass().getName()));

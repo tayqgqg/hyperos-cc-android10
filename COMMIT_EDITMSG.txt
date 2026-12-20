@@ -1,3 +1,3 @@
-Probe v0.17: guard plugin background-thread crashes (Network.getNetId, unregisterReceiver) so the probe can continue
+Probe v0.18: purge LayoutInflater constructor cache for classes duplicated between SystemUI and plugin
 
-- docs/PROBE_RESULT_12.md
+- docs/PROBE_RESULT_13.md
