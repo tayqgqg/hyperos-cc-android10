@@ -107,3 +107,10 @@ v0.36: overlay stays 40 s; overlay lines carry `t=` epoch millis.
 - v0.36 run (stamp 20261221-061652): overlay added 06:17:00 and removed ~40 s later; render4 shows the correct stock layout (media player, brightness and volume sliders, Edit). The user saw no dimming on screen during the overlay. The `dumpsys window` taken from Termux did not mention HyperCCProbe (it may have been taken after the overlay was removed; the same run log was sent again).
 
 v0.37: overlay diagnostics inside SystemUI (isShown, window visibility, ViewRootImpl surface/added state, `dumpsys window windows` filtered for HyperCCProbe, logged at +3 s). Marker `hypercc_apptype` switches the overlay window type from TYPE_STATUS_BAR_PANEL (2014) to TYPE_APPLICATION_OVERLAY (2038).
+
+# Probe result 33 (v0.37 runs) / v0.38
+
+- Both window types (STATUS_BAR_PANEL 2014 and APPLICATION_OVERLAY 2038) behave the same: the window is registered (`Window #4 HyperCCProbe`, owner uid 1000) but `mViewVisibility=0x8`, `mHasSurface=false`, `mDrawState=NO_SURFACE`, `isVisible=false`. `ViewRootImpl`: `mAppVisible=true`, `mSurface` invalid, `windowVisibility=8`.
+- The overlay tree at +3 s shows the content root `ControlCenterWindowViewImpl vis=8` (GONE); before `addView` it was vis=0. So the plugin hides its own root while attaching (the window is never shown, hence no dimming and no panel). Not a window-type problem.
+
+v0.38: after addView the root is forced to VISIBLE with alpha 1 at +50/400/1000/2000/2800 ms; each time it was not already visible is logged (`B overlay force visible`).

@@ -1,1 +1,1 @@
-Probe v0.37: overlay diagnostics (view root state, in-process dumpsys window) and marker hypercc_apptype to use TYPE_APPLICATION_OVERLAY
+Probe v0.38: force the overlay content root visible after addView (root becomes GONE on attach, so the window never got a surface)

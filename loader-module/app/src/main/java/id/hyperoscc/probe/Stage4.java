@@ -550,6 +550,20 @@ final class Stage4 {
             return;
         }
         final Handler hh = new Handler(Looper.getMainLooper());
+        // v0.37 log: the content root is vis=8 (GONE) once attached (windowVisibility=8, mHasSurface=false, NO_SURFACE), although it was vis=0 before addView.
+        // Something in the plugin hides it on attach; keep forcing it visible during the first seconds.
+        for (long d : new long[] { 50, 400, 1000, 2000, 2800 }) {
+            hh.postDelayed(new Runnable() {
+                @Override public void run() {
+                    try {
+                        int was = v.getVisibility();
+                        if (was != android.view.View.VISIBLE || v.getAlpha() < 1f) bout.line("B overlay force visible: root vis=" + was + " alpha=" + v.getAlpha() + " -> VISIBLE/1");
+                        v.setVisibility(android.view.View.VISIBLE);
+                        v.setAlpha(1f);
+                    } catch (Throwable t) { bout.line("B overlay force visible FAILED: " + chain(t)); }
+                }
+            }, d);
+        }
         hh.postDelayed(new Runnable() {
             @Override public void run() {
                 try {
