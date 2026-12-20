@@ -17,3 +17,11 @@
 3. **Laporan** disimpan per run: `hypercc_probe_<yyyyMMdd-HHmmss>.txt` (6 terbaru disimpan) dan `hypercc_probe.txt` = salinan terbaru.
 
 Belum dikompilasi di sini (tidak ada javac/Android SDK); CI `probe-apk` yang pertama kali menguji.
+
+## Hasil run v0.8 dan v0.9
+- Run `214536`: berhenti tepat setelah `part B: onCreate on main thread (sentinel set)`; tidak ada tombstone/ANR, logcat tidak bisa dibaca lewat Termux su. Baris setelah itu hanya ada di memori (laporan baru ditulis di akhir), jadi tidak diketahui sejauh mana `onCreate` berjalan.
+- v0.9: setiap baris bagian B langsung ditulis ke disk, ada `B calling onCreate`, dan exception yang tidak tertangkap dicatat (`UNCAUGHT on thread ...`) sebelum SystemUI mati.
+
+## Vector log 21:45 (v0.8) dan v0.10
+- Proses SystemUI (pid 31327) mati dalam <0,8 s setelah `part B: onCreate on main thread`, tanpa satu pun baris `B ...` dan tanpa `B FAILED` (try/catch Throwable tidak terpicu). Proses baru (pid 31496) muncul 21:45:38.99. Bukan exception Java biasa: kandidatnya crash native, `System.exit/killProcess` oleh plugin, atau exception di thread lain. dmesg tidak mencakup detik itu.
+- v0.10: hook `Runtime.exit/halt` dan `Process.killProcess` (log stack sebelum mati) dan sampler stack main thread tiap 40 ms ke `hypercc_mainstack.txt` (6 sampel terakhir).

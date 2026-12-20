@@ -8,6 +8,8 @@ import android.content.res.Resources;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XposedHelpers;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
@@ -103,9 +105,23 @@ final class Stage4 {
                 fw.write("v" + Probe.VERSION + " " + System.currentTimeMillis());
                 fw.close();
             } catch (Throwable t) { out.line("cannot create sentinel, skipping part B: " + chain(t)); return; }
-            out.line("part B: onCreate on main thread (sentinel set)");
+            // From here on every line is flushed to disk at once (the process may die at any moment), and an uncaught exception is recorded before SystemUI goes down.
+            final Contract.Sink bout = new Contract.Sink() {
+                @Override public void line(String s) { out.line(s); flush.run(); }
+            };
+            final Thread.UncaughtExceptionHandler prevHandler = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+                @Override public void uncaughtException(Thread t, Throwable e) {
+                    try { bout.line("UNCAUGHT on thread \"" + t.getName() + "\": " + chain(e)); } catch (Throwable ignored) {}
+                    if (prevHandler != null) prevHandler.uncaughtException(t, e);
+                }
+            });
+            bout.line("part B: onCreate on main thread (sentinel set)");
             flush.run();
 
+            installDeathHooks(bout);
+            final java.util.concurrent.atomic.AtomicBoolean stopSampler = new java.util.concurrent.atomic.AtomicBoolean(false);
+            startSampler(new File(filesDir, "hypercc_mainstack.txt"), stopSampler);
             // ---- B: onCreate -> getControlCenterContent -> onDestroy ----
             final PluginContext pctx = new PluginContext(sysui, plugin, res, am);
             final CountDownLatch done = new CountDownLatch(1);
@@ -113,34 +129,87 @@ final class Stage4 {
                 @Override public void run() {
                     try {
                         Method onCreate = findMethod(inst.getClass(), "onCreate", Context.class, Context.class);
+                        bout.line("B calling onCreate");
                         onCreate.invoke(inst, pctx, sysui);
-                        out.line("B onCreate returned");
+                        bout.line("B onCreate returned");
                         Method gcc = inst.getClass().getMethod("getControlCenterContent");
                         Object content = gcc.invoke(inst);
-                        out.line("B getControlCenterContent -> " + (content == null ? "null" : content.getClass().getName()));
+                        bout.line("B getControlCenterContent -> " + (content == null ? "null" : content.getClass().getName()));
                         if (content != null) {
-                            try { Object v = content.getClass().getMethod("getContentView").invoke(content); out.line("B getContentView -> " + (v == null ? "null" : v.getClass().getName())); }
-                            catch (Throwable t) { out.line("B getContentView FAILED: " + chain(t)); }
-                            try { Object st = content.getClass().getMethod("getExpandState").invoke(content); out.line("B getExpandState -> " + (st == null ? "null" : st.getClass().getName() + " = " + st)); }
-                            catch (Throwable t) { out.line("B getExpandState FAILED: " + chain(t)); }
+                            try { Object v = content.getClass().getMethod("getContentView").invoke(content); bout.line("B getContentView -> " + (v == null ? "null" : v.getClass().getName())); }
+                            catch (Throwable t) { bout.line("B getContentView FAILED: " + chain(t)); }
+                            try { Object st = content.getClass().getMethod("getExpandState").invoke(content); bout.line("B getExpandState -> " + (st == null ? "null" : st.getClass().getName() + " = " + st)); }
+                            catch (Throwable t) { bout.line("B getExpandState FAILED: " + chain(t)); }
                         }
                     } catch (Throwable t) {
-                        out.line("B FAILED: " + chain(t));
+                        bout.line("B FAILED: " + chain(t));
                     }
-                    try { findMethod(inst.getClass(), "onDestroy").invoke(inst); out.line("B onDestroy returned"); }
-                    catch (Throwable t) { out.line("B onDestroy FAILED: " + chain(t)); }
+                    try { findMethod(inst.getClass(), "onDestroy").invoke(inst); bout.line("B onDestroy returned"); }
+                    catch (Throwable t) { bout.line("B onDestroy FAILED: " + chain(t)); }
                     done.countDown();
                 }
             });
             boolean finished = false;
             try { finished = done.await(25, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
-            out.line(finished ? "part B finished" : "part B TIMED OUT (main thread still busy)");
+            bout.line(finished ? "part B finished" : "part B TIMED OUT (main thread still busy)");
+            stopSampler.set(true);
+            Thread.setDefaultUncaughtExceptionHandler(prevHandler);
             if (finished) inflight.delete();
         } catch (Throwable t) {
             out.line("stage 4 crashed: " + chain(t));
         } finally {
             flush.run();
         }
+    }
+
+    /** Logs who asks the process to die (exit / killProcess) with a stack, before it happens. */
+    private static void installDeathHooks(final Contract.Sink bout) {
+        XC_MethodHook h = new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                try {
+                    StringBuilder sb = new StringBuilder("DEATH CALL args=" + java.util.Arrays.toString(param.args) + " on " + Thread.currentThread().getName());
+                    StackTraceElement[] st = new Throwable().getStackTrace();
+                    for (int i = 0; i < st.length && i < 25; i++) sb.append("\n        at ").append(st[i]);
+                    bout.line(sb.toString());
+                } catch (Throwable ignored) {}
+            }
+        };
+        try { XposedHelpers.findAndHookMethod("java.lang.Runtime", null, "exit", int.class, h); bout.line("hook Runtime.exit ok"); }
+        catch (Throwable t) { bout.line("hook Runtime.exit failed: " + t); }
+        try { XposedHelpers.findAndHookMethod("java.lang.Runtime", null, "halt", int.class, h); bout.line("hook Runtime.halt ok"); }
+        catch (Throwable t) { bout.line("hook Runtime.halt failed: " + t); }
+        try { XposedHelpers.findAndHookMethod("android.os.Process", null, "killProcess", int.class, h); bout.line("hook Process.killProcess ok"); }
+        catch (Throwable t) { bout.line("hook Process.killProcess failed: " + t); }
+    }
+
+    /** Samples the main thread's stack every 40 ms and keeps the last 6 distinct ones on disk; after a native crash the file shows where the main thread was. */
+    private static void startSampler(final File file, final java.util.concurrent.atomic.AtomicBoolean stop) {
+        Thread th = new Thread(new Runnable() {
+            @Override public void run() {
+                java.util.LinkedList<String> keep = new java.util.LinkedList<String>();
+                String last = "";
+                Thread main = Looper.getMainLooper().getThread();
+                while (!stop.get()) {
+                    try {
+                        StackTraceElement[] st = main.getStackTrace();
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < st.length && i < 30; i++) sb.append("   at ").append(st[i]).append('\n');
+                        String cur = sb.toString();
+                        if (!cur.equals(last)) {
+                            last = cur;
+                            keep.addLast("--- t=" + System.currentTimeMillis() + " state=" + main.getState() + "\n" + cur);
+                            while (keep.size() > 6) keep.removeFirst();
+                            StringBuilder all = new StringBuilder();
+                            for (String k : keep) all.append(k);
+                            FileWriter w = new FileWriter(file); w.write(all.toString()); w.close();
+                        }
+                        Thread.sleep(40);
+                    } catch (Throwable ignored) {}
+                }
+            }
+        }, "hypercc-sampler");
+        th.setDaemon(true);
+        th.start();
     }
 
     private static String readSmall(File f) {
