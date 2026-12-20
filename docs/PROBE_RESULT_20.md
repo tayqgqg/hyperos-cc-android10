@@ -38,3 +38,11 @@ v0.27: build.gradle excludes `android/view/Choreographer*` from the shim sources
 - Layout: MainPanelRecyclerView (825x2047) holds a Space of 825x2047 at y=0, then MediaPlayerPanel @17,2064, ToggleSliderView @17,2477 and @17,2890, a LinearLayout @0,3322. Every item is below the visible area and the ancestors clip, so nothing is drawn.
 
 v0.28: render4 draws the full content height (up to 4096 px) with clipping disabled; `B item` lines report how many pixels each recycler child paints on its own.
+
+# Probe result 24 (v0.28 run) / v0.29
+
+- render4 shows the real UI: MediaPlayerPanel, two ToggleSliderViews (brightness, volume) and the Edit button all paint (ink 99%). Nothing is wrong with drawing; the content simply sits below the screen.
+- Cause: the first recycler item is an INVISIBLE `Space` of 825x2047 (the recycler's own height), so every real item starts at y=2064. Still unknown whether the plugin sizes it from a host value (getCombinedHeaderHeight returns the default 0, ControlCenterHeader/ShadeSwitchController are no-op proxies) or from a layout manager flag.
+- No tile grid appears: MiuiQSHost is a no-op proxy (getTiles -> empty), so the quick-settings tiles have nothing to show. Next step after the spacer.
+
+v0.29: logs the recycler layout manager/adapter and the Space's LayoutParams, then collapses oversize Spaces to 120px and writes `hypercc_render5.png` (screen size) plus `B item5` ink lines.

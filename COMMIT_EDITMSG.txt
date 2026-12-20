@@ -1,1 +1,1 @@
-Probe v0.28: render4 full-height unclipped, per-item ink report
+Probe v0.29: collapse oversize first Space, render5 at screen size, recycler layout manager/adapter dump

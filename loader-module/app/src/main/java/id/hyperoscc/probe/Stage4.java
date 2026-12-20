@@ -435,6 +435,28 @@ final class Stage4 {
             bout.line("B render4: content bottom=" + ext[0] + " bitmap height=" + th);
             drawTo(v, w, th, new File(filesDir, "hypercc_render4.png"), bout);
         } catch (Throwable t) { bout.line("B render4 FAILED: " + chain(t)); }
+        // v0.29: the first Space is as tall as the recycler itself (2047), so the real items start below the screen. Report why, then
+        // collapse every oversize Space and render again at screen size (render5) to see the panel as it would look in the viewport.
+        try {
+            android.view.View rv5 = findByName(v, "MainPanelRecyclerView", 0);
+            if (rv5 instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g5 = (android.view.ViewGroup) rv5;
+                androidx_dump(g5, bout);
+                int fixed = 0;
+                for (int i = 0; i < g5.getChildCount(); i++) {
+                    android.view.View c = g5.getChildAt(i);
+                    if (c.getClass().getSimpleName().equals("Space") && c.getHeight() >= g5.getHeight() * 9 / 10) {
+                        android.view.ViewGroup.LayoutParams lp = c.getLayoutParams();
+                        bout.line("B space[" + i + "] lp=" + (lp == null ? "null" : lp.getClass().getSimpleName() + " h=" + lp.height + " w=" + lp.width) + " tag=" + c.getTag() + " minH=" + c.getMinimumHeight());
+                        if (lp != null) { lp.height = 120; c.setLayoutParams(lp); fixed++; }
+                    }
+                }
+                bout.line("B v0.29: collapsed " + fixed + " oversize Space(s) to 120px");
+                layoutAt(v, w, h);
+                for (int i = 0; i < g5.getChildCount() && i < 12; i++) bout.line("B item5 " + itemInk(g5.getChildAt(i)));
+                drawTo(v, w, h, new File(filesDir, "hypercc_render5.png"), bout);
+            }
+        } catch (Throwable t) { bout.line("B render5 FAILED: " + chain(t)); }
         try {
             android.view.View rv = findByName(v, "MainPanelRecyclerView", 0);
             if (rv instanceof android.view.ViewGroup) {
@@ -442,6 +464,20 @@ final class Stage4 {
                 for (int i = 0; i < g.getChildCount() && i < 12; i++) bout.line("B item " + itemInk(g.getChildAt(i)));
             } else bout.line("B item: MainPanelRecyclerView not found");
         } catch (Throwable t) { bout.line("B item FAILED: " + chain(t)); }
+    }
+
+
+    /** Logs the recycler's layout manager and adapter class so the source of the 2047px spacer can be traced. */
+    private static void androidx_dump(android.view.ViewGroup rv, Contract.Sink bout) {
+        try {
+            Object lm = rv.getClass().getMethod("getLayoutManager").invoke(rv);
+            Object ad = rv.getClass().getMethod("getAdapter").invoke(rv);
+            bout.line("B rv layoutManager=" + (lm == null ? "null" : lm.getClass().getName()) + " adapter=" + (ad == null ? "null" : ad.getClass().getName()));
+            if (ad != null) bout.line("B rv itemCount=" + ad.getClass().getMethod("getItemCount").invoke(ad));
+            if (lm != null) for (String m : new String[] { "getStackFromEnd", "getReverseLayout", "getOrientation" }) {
+                try { bout.line("B rv lm." + m + "=" + lm.getClass().getMethod(m).invoke(lm)); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable t) { bout.line("B rv dump FAILED: " + chain(t)); }
     }
 
     private static void maxBottom(android.view.View v, int offX, int offY, int[] ext) {
