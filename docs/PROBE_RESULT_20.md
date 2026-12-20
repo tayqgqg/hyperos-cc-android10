@@ -101,3 +101,9 @@ v0.35:
 - The user's screenshot (06:12:34, 4 s after the run stamp 06:12:30) showed only the home screen: the 12 s overlay most likely had not started yet. The log has no timestamps for the overlay.
 
 v0.36: overlay stays 40 s; overlay lines carry `t=` epoch millis.
+
+# Probe result 32 (v0.36 run) / v0.37
+
+- v0.36 run (stamp 20261221-061652): overlay added 06:17:00 and removed ~40 s later; render4 shows the correct stock layout (media player, brightness and volume sliders, Edit). The user saw no dimming on screen during the overlay. The `dumpsys window` taken from Termux did not mention HyperCCProbe (it may have been taken after the overlay was removed; the same run log was sent again).
+
+v0.37: overlay diagnostics inside SystemUI (isShown, window visibility, ViewRootImpl surface/added state, `dumpsys window windows` filtered for HyperCCProbe, logged at +3 s). Marker `hypercc_apptype` switches the overlay window type from TYPE_STATUS_BAR_PANEL (2014) to TYPE_APPLICATION_OVERLAY (2038).

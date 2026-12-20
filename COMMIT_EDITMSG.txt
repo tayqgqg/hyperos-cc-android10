@@ -1,1 +1,1 @@
-Probe v0.36: keep the real-window overlay for 40 s and timestamp it (v0.35 showed the stock layout works with the iOS gate off: media player at y=319)
+Probe v0.37: overlay diagnostics (view root state, in-process dumpsys window) and marker hypercc_apptype to use TYPE_APPLICATION_OVERLAY

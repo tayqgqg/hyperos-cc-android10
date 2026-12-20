@@ -536,7 +536,7 @@ final class Stage4 {
         final android.view.WindowManager wm;
         try {
             wm = (android.view.WindowManager) sysui.getSystemService(Context.WINDOW_SERVICE);
-            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(-1, -1, new File(sysui.getFilesDir(), "hypercc_apptype").exists() ? 2038 /* TYPE_APPLICATION_OVERLAY */ : 2014 /* TYPE_STATUS_BAR_PANEL */,
                 android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, android.graphics.PixelFormat.TRANSLUCENT);
             lp.setTitle("HyperCCProbe");
@@ -554,6 +554,27 @@ final class Stage4 {
             @Override public void run() {
                 try {
                     bout.line("B overlay +3s t=" + System.currentTimeMillis() + " " + v.getWidth() + "x" + v.getHeight() + " attached=" + v.isAttachedToWindow() + " alpha=" + v.getAlpha());
+                    try {
+                        int[] loc = new int[2]; v.getLocationOnScreen(loc);
+                        bout.line("B overlay diag: isShown=" + v.isShown() + " windowVisibility=" + v.getWindowVisibility() + " hw=" + v.isHardwareAccelerated() + " loc=" + loc[0] + "," + loc[1] + " lp=" + v.getLayoutParams());
+                        Object vr = v.getClass().getMethod("getViewRootImpl").invoke(v);
+                        bout.line("B overlay diag: viewRoot=" + vr);
+                        if (vr != null) for (String fn : new String[] { "mSurface", "mAdded", "mFirst", "mWillDrawSoon", "mWindowAttributesChanged", "mAppVisible", "mStopped", "mReportNextDraw" }) {
+                            try { java.lang.reflect.Field f = vr.getClass().getDeclaredField(fn); f.setAccessible(true); Object fv = f.get(vr); bout.line("B overlay diag: " + fn + "=" + fv); } catch (Throwable ignored) { }
+                        }
+                    } catch (Throwable t) { bout.line("B overlay diag FAILED: " + chain(t)); }
+                    new Thread(new Runnable() { @Override public void run() {
+                        try {
+                            Process p = Runtime.getRuntime().exec(new String[] { "dumpsys", "window", "windows" });
+                            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+                            String ln; int left = 0, seen = 0;
+                            while ((ln = br.readLine()) != null) {
+                                if (ln.contains("HyperCCProbe")) { left = 22; seen++; }
+                                if (left-- > 0) bout.line("B overlay dumpsys: " + ln.trim());
+                            }
+                            bout.line("B overlay dumpsys: HyperCCProbe mentioned " + seen + " time(s)");
+                        } catch (Throwable t) { bout.line("B overlay dumpsys FAILED: " + t); }
+                    } }, "hypercc-dumpsys").start();
                     tree(v, 0, 6, new int[] { 60 }, bout);
                     android.view.View rv = findByName(v, "MainPanelRecyclerView", 0);
                     if (rv instanceof android.view.ViewGroup) {
