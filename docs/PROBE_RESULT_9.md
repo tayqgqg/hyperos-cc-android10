@@ -25,3 +25,11 @@ Belum dikompilasi di sini (tidak ada javac/Android SDK); CI `probe-apk` yang per
 ## Vector log 21:45 (v0.8) dan v0.10
 - Proses SystemUI (pid 31327) mati dalam <0,8 s setelah `part B: onCreate on main thread`, tanpa satu pun baris `B ...` dan tanpa `B FAILED` (try/catch Throwable tidak terpicu). Proses baru (pid 31496) muncul 21:45:38.99. Bukan exception Java biasa: kandidatnya crash native, `System.exit/killProcess` oleh plugin, atau exception di thread lain. dmesg tidak mencakup detik itu.
 - v0.10: hook `Runtime.exit/halt` dan `Process.killProcess` (log stack sebelum mati) dan sampler stack main thread tiap 40 ms ke `hypercc_mainstack.txt` (6 sampel terakhir).
+
+## Hasil v0.10 dan v0.11
+- v0.10 menangkap penyebab crash: `NoSuchMethodError: No static method getInt(String,int)` pada `miuix.core.util.SystemProperties`
+  (versi lama milik MiuiSystemUI) dipanggil dari `miuix.os.DeviceHelper.<clinit>` <- `DensityConfigManager.init` <-
+  `AutoDensityControllerImpl.onCreate` <- `MiuiControlCenter.onCreate`. Plugin membawa miuix sendiri, tetapi loader parent-first mengambil kelas SystemUI.
+  `DEATH CALL killProcess(own pid)` hanyalah penangan uncaught bawaan Android, bukan plugin.
+- v0.11: `ChildFirstLoader` (kelas milik plugin menang atas kelas host; `java.`, `android.`, `com.android.systemui.plugins.` tetap parent-first).
+  Risiko: kelas ganda lintas batas (mis. androidx) bisa memunculkan `ClassCastException`/`IllegalAccessError`; laporan berikutnya akan menunjukkan.

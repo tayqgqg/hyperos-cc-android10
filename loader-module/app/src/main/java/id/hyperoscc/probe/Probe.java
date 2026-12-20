@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
-    static final String VERSION = "0.10";
+    static final String VERSION = "0.11";
     static final int KEEP_REPORTS = 6;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
@@ -139,7 +139,8 @@ final class Probe {
                 bridge = over;
             } catch (Throwable t) { line("cannot build bridge loader: " + brief(t)); return; }
             hostIfaces("pass2", bridge);
-            PathClassLoader pcl2 = new PathClassLoader(path, null, bridge);
+            line("plugin loader: child-first (plugin's own bundled libraries win over SystemUI's)");
+            PathClassLoader pcl2 = new ChildFirstLoader(path, bridge);
             pass(pcl2, names, 25);
             try {
                 Class<?> c = pcl2.loadClass(ENTRY);
