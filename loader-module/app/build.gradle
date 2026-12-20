@@ -2,10 +2,15 @@ plugins { id 'com.android.application' }
 android {
     namespace 'id.hyperoscc.probe'
     compileSdk 34
-    defaultConfig { applicationId 'id.hyperoscc.probe'; minSdk 29; targetSdk 29; versionCode 40; versionName '0.39-live' }
+    defaultConfig { applicationId 'id.hyperoscc.probe'; minSdk 29; targetSdk 29; versionCode 41; versionName '0.39.1-live' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     // Stage 2: ship the generated host interfaces inside the module so the plugin classloader can resolve them.
     sourceSets { main { java.srcDirs += ['../../host-interfaces/src', '../../host-shims/src', '../../host-overrides/src']; java.exclude 'android/view/Choreographer*' } }
     buildTypes { release { minifyEnabled false } }
 }
 dependencies { compileOnly project(':xposed-stub'); compileOnly project(':host-compile-stubs') }
+
+// v0.39.1: javac 17 crashed with an internal NPE (TransTypes) and Gradle lost the real diagnostics. Stop after flow analysis so the error list is printed.
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-XDshould-stop.ifError=FLOW', '-Xmaxerrs', '200']
+}

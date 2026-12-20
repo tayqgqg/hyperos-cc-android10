@@ -1,1 +1,1 @@
-Probe v0.39 live: fix empty sliders (FrameCallbackProvider16 instead of the API 33 provider), MiuiQSHost bridge to SystemUI's QSTileHost for tiles, live mode with status-bar swipe trigger
+Probe v0.39.1: make javac report diagnostics (-XDshould-stop.ifError=FLOW) after the v0.39 CI build crashed javac with an internal NPE
