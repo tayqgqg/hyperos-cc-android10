@@ -22,8 +22,9 @@ public interface ControlCenterContent {
     com.android.systemui.plugins.miui.shade.PanelExpandController getExpandController();
     // getPanelBorder(): impl returns android.util.Pair; no bridge seen, so not confirmed as part of the interface (TODO)
 
-    interface ExpandState {
-    }
+    // v0.21: the plugin reads static fields of this type (NoSuchFieldError ExpandState.COLLAPSED), so it is an enum on the host.
+    // COLLAPSED is confirmed by the v0.20 log; the other names are guesses until the DEXREF lines of the v0.21 report list the real ones.
+    enum ExpandState { COLLAPSED, EXPANDED, EXPANDING, COLLAPSING }
     interface OnExpandChangedListener {
         void onBlurRatioChanged(float p0);
         void onExpandProgressChanged(float p0);

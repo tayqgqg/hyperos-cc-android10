@@ -253,6 +253,7 @@ final class Stage4 {
                 out.line("INSTANCE ok: " + inst.getClass().getName());
             } catch (Throwable t) { out.line("INSTANCE FAILED: " + chain(t)); flush.run(); return; }
 
+            try { DexRefs.fields(pluginPath, "Lcom/android/systemui/plugins/miui/controlcenter/ControlCenterContent$", 40, out); } catch (Throwable ignored) {}
             if (!wantCreate) { out.line("part B skipped (marker hypercc_oncreate not present)"); return; }
             File inflight = new File(filesDir, "hypercc_inflight");
             if (inflight.exists()) {
@@ -311,7 +312,11 @@ final class Stage4 {
                         Object content = gcc.invoke(inst);
                         bout.line("B getControlCenterContent -> " + (content == null ? "null" : content.getClass().getName()));
                         if (content != null) {
-                            try { Object v = content.getClass().getMethod("getContentView").invoke(content); bout.line("B getContentView -> " + (v == null ? "null" : v.getClass().getName())); }
+                            try {
+                                Object v = content.getClass().getMethod("getContentView").invoke(content);
+                                bout.line("B getContentView -> " + (v == null ? "null" : v.getClass().getName()));
+                                if (v instanceof android.view.View && !new File(filesDir, "hypercc_norender").exists()) describeAndRender((android.view.View) v, sysui, filesDir, bout);
+                            }
                             catch (Throwable t) { bout.line("B getContentView FAILED: " + chain(t)); }
                             try { Object st = content.getClass().getMethod("getExpandState").invoke(content); bout.line("B getExpandState -> " + (st == null ? "null" : st.getClass().getName() + " = " + st)); }
                             catch (Throwable t) { bout.line("B getExpandState FAILED: " + chain(t)); }
@@ -341,6 +346,46 @@ final class Stage4 {
         } finally {
             flush.run();
         }
+    }
+
+    /** Lays the plugin's root view out at screen size (not attached to any window), lists its tree and draws it to hypercc_render.png. */
+    private static void describeAndRender(android.view.View v, Context sysui, File filesDir, Contract.Sink bout) {
+        try {
+            DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
+            int w = dm.widthPixels, h = dm.heightPixels;
+            bout.line("B view: " + v.getClass().getName() + " visibility=" + v.getVisibility() + " alpha=" + v.getAlpha() + " attached=" + v.isAttachedToWindow() + " screen=" + w + "x" + h);
+            v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
+            v.layout(0, 0, w, h);
+            bout.line("B view measured " + v.getMeasuredWidth() + "x" + v.getMeasuredHeight());
+            int[] budget = { 70 };
+            tree(v, 0, 5, budget, bout);
+            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
+            cv.drawColor(0xFF303030);
+            v.draw(cv);
+            int[] px = new int[w * h];
+            bmp.getPixels(px, 0, w, 0, 0, w, h);
+            int diff = 0;
+            for (int p : px) if (p != 0xFF303030) diff++;
+            bout.line("B render: " + (100L * diff / px.length) + "% of pixels differ from the background");
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(new File(filesDir, "hypercc_render.png"));
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo);
+            fo.close();
+            bout.line("B render saved: hypercc_render.png");
+        } catch (Throwable t) { bout.line("B render FAILED: " + chain(t)); }
+    }
+
+    private static void tree(android.view.View v, int depth, int maxDepth, int[] budget, Contract.Sink bout) {
+        if (budget[0]-- <= 0) return;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < depth; i++) sb.append("  ");
+        sb.append(v.getClass().getSimpleName()).append(" vis=").append(v.getVisibility()).append(" ").append(v.getWidth()).append("x").append(v.getHeight());
+        if (v.getAlpha() != 1f) sb.append(" a=").append(v.getAlpha());
+        if (v instanceof android.view.ViewGroup) sb.append(" children=").append(((android.view.ViewGroup) v).getChildCount());
+        bout.line("B tree " + sb);
+        if (depth >= maxDepth || !(v instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup g = (android.view.ViewGroup) v;
+        for (int i = 0; i < g.getChildCount() && i < 8; i++) tree(g.getChildAt(i), depth + 1, maxDepth, budget, bout);
     }
 
     /** After a Resources$NotFoundException: which resource set can read that id right now? */

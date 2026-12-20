@@ -1,3 +1,3 @@
-Probe v0.20: swallow per-controller onCreate failures (KeyguardManager.addKeyguardLockedStateListener is API 33)
+Probe v0.21: ExpandState enum, safer no-op proxies, DEXREF scan, render plugin view to PNG
 
-- docs/PROBE_RESULT_15.md
+- docs/PROBE_RESULT_16.md

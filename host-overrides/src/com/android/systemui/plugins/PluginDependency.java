@@ -73,9 +73,35 @@ public class PluginDependency {
                 }
                 String key = c.getName() + "." + m.getName() + m.getParameterTypes().length;
                 if (firstTime(key)) log("CALL " + c.getSimpleName() + "." + m.getName() + " (" + m.getParameterTypes().length + " args) -> " + m.getReturnType().getSimpleName() + " default");
-                return defaultFor(m.getReturnType());
+                return defaultFor(m.getReturnType(), key);
             }
         });
+    }
+
+    private static final java.util.Map<String, Object> VIEWS = new java.util.HashMap<String, Object>();
+
+    /** v0.20 log: MiuiQSHost.getTiles() -> null made QSListController throw; getSecondaryContainerParent() -> null made SecondaryContainerController throw. */
+    private static synchronized Object defaultFor(Class<?> t, String key) {
+        if (!t.isPrimitive()) {
+            if (t == java.util.ArrayList.class || t == java.util.List.class || t == java.util.Collection.class || t == Iterable.class) return new java.util.ArrayList<Object>();
+            if (t == java.util.Set.class || t == java.util.HashSet.class) return new java.util.HashSet<Object>();
+            if (t == java.util.Map.class || t == java.util.HashMap.class) return new java.util.HashMap<Object, Object>();
+            if (t == java.util.Optional.class) return java.util.Optional.empty();
+            if (android.view.View.class.isAssignableFrom(t) && !java.lang.reflect.Modifier.isAbstract(t.getModifiers())) {
+                Object v = VIEWS.get(key);
+                if (v == null) {
+                    try {
+                        Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+                        v = t.getConstructor(android.content.Context.class).newInstance(app);
+                        VIEWS.put(key, v);
+                        log("CALL " + key + " -> new " + t.getSimpleName() + " (cached)");
+                    } catch (Throwable x) { log("CALL " + key + " -> cannot create " + t.getSimpleName() + ": " + x); }
+                }
+                return v;
+            }
+            return null;
+        }
+        return defaultFor(t);
     }
 
     private static Object defaultFor(Class<?> t) {

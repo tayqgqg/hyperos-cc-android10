@@ -57,7 +57,7 @@ final class PluginPatches {
                     if (!param.hasThrowable()) return;
                     Throwable t = param.getThrowable();
                     String who = param.thisObject == null ? "?" : param.thisObject.getClass().getName();
-                    out.line("GUARD controller swallowed in " + who + ".dispatchCreate: " + Stage4.chain(t));
+                    out.line("GUARD controller swallowed in " + who + ".dispatch*: " + Stage4.chain(t));
                     boolean first;
                     synchronized (REPORTED) { first = REPORTED.add(who); }
                     if (first) { dumpMembers(param.thisObject.getClass(), out, "B diag class"); }
@@ -65,7 +65,8 @@ final class PluginPatches {
                 } catch (Throwable ignored) {}
             }
         };
-        out.line("PATCH hooked ControlCenterViewController.dispatchCreate x" + hookAll(plugin, c, "dispatchCreate", h, out));
+        out.line("PATCH hooked ControlCenterViewController.dispatchCreate x" + hookAll(plugin, c, "dispatchCreate", h, out)
+                + ", dispatchDestroy x" + hookAll(plugin, c, "dispatchDestroy", h, out));
     }
 
     // ---------------------------------------------------------------- UserTrackerImpl
