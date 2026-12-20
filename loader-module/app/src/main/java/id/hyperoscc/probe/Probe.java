@@ -5,6 +5,7 @@ import android.os.Build;
 import android.util.Log;
 import dalvik.system.DexFile;
 import dalvik.system.PathClassLoader;
+import de.robv.android.xposed.XposedBridge;
 import java.io.File;
 import java.io.FileWriter;
 import java.util.ArrayList;
@@ -22,6 +23,8 @@ final class Probe {
     static final String TAG = "HyperCC";
     static final String[] PLUGIN_PATHS = {
         "/system/etc/hyperos_cc/MIUISystemUIPlugin.apk",
+        "/sdcard/Download/MIUISystemUIPlugin.apk",
+        "/storage/emulated/0/Download/MIUISystemUIPlugin.apk",
         "/data/local/tmp/MIUISystemUIPlugin.apk"
     };
     static final String P = "com.android.systemui.plugins.miui.";
@@ -47,11 +50,13 @@ final class Probe {
     private void line(String s) {
         out.append(s).append('\n');
         Log.i(TAG, s);
+        try { XposedBridge.log("HyperCC| " + s); } catch (Throwable ignored) {}
     }
 
     private void go(Context ctx, ClassLoader host) {
         try {
-            line("=== HyperCC probe stage 1 ===");
+            line("=== HyperCC probe stage 1 (v0.2) ===");
+            line("uid=" + android.os.Process.myUid() + " pid=" + android.os.Process.myPid());
             line("device=" + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " incremental=" + Build.VERSION.INCREMENTAL);
 
             int present = 0;

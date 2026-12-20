@@ -1,7 +1,5 @@
-Add Stage 1 probe (Vector module) and Magisk plugin payload builder
+Probe v0.2: report through Vector log, log hook lifecycle, add /sdcard plugin path
 
-- loader-module: read-only Vector module that loads MIUISystemUIPlugin into
-  com.android.systemui and logs unresolved classes (HyperCC tag + report file)
-- magisk/make_plugin_module.sh: systemless payload module for the plugin APK
-- CI job probe-apk builds the debug APK
-- docs/STAGE1.md with Termux steps
+- Mirror every probe line to XposedBridge.log (readable in Vector > Logs, no logcat/root needed)
+- Log handleLoadPackage per process, hook installed, onCreate fired
+- Also look for the plugin APK in /sdcard/Download so the Magisk payload module is optional

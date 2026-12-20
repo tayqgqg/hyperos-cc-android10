@@ -13,12 +13,15 @@ public class HookEntry implements IXposedHookLoadPackage {
 
     @Override
     public void handleLoadPackage(final XC_LoadPackage.LoadPackageParam lp) {
-        if (!"com.android.systemui".equals(lp.packageName) || !"com.android.systemui".equals(lp.processName)) return;
+        if (!"com.android.systemui".equals(lp.packageName)) return;
+        XposedBridge.log("HyperCC: handleLoadPackage proc=" + lp.processName + " first=" + lp.isFirstApplication);
+        if (!"com.android.systemui".equals(lp.processName)) return;
         try {
             XposedHelpers.findAndHookMethod("com.android.systemui.SystemUIApplication", lp.classLoader, "onCreate",
                 new XC_MethodHook() {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
+                        XposedBridge.log("HyperCC: SystemUIApplication.onCreate fired");
                         if (started) return;
                         started = true;
                         final Context ctx = (Context) param.thisObject;
@@ -33,6 +36,7 @@ public class HookEntry implements IXposedHookLoadPackage {
                         t.start();
                     }
                 });
+            XposedBridge.log("HyperCC: hook on SystemUIApplication.onCreate installed");
         } catch (Throwable t) {
             XposedBridge.log("HyperCC: hook failed: " + t);
         }

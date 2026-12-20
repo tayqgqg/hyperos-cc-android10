@@ -25,6 +25,12 @@ su -c "logcat -d -s HyperCC" >> ~/hypercc_probe.txt
 ```
 5. Kirim isi `hypercc_probe.txt` ke saya.
 
+## Membaca laporan tanpa logcat (v0.2)
+Mulai v0.2 setiap baris probe juga ditulis lewat log Vector. Buka **Vector > Logs**, cari baris berawalan `HyperCC|`
+(ada juga `HyperCC: ...` untuk tahap hook). Pakai kotak pencarian "HyperCC" lalu salin atau ekspor/simpan lognya dan kirim.
+Lokasi APK plugin yang dicoba (berurutan): `/system/etc/hyperos_cc/`, `/sdcard/Download/`, `/data/local/tmp/`.
+Jadi modul Magisk payload boleh dilewati: cukup taruh `MIUISystemUIPlugin.apk` di folder Download HP.
+
 ## Keamanan
 - Probe berjalan di thread latar, menunggu 10 detik setelah SystemUI start, dibungkus try/catch dan tidak mengubah UI.
 - Kalau SystemUI tetap bermasalah: matikan modul HyperCC Probe di Vector, atau matikan modul payload di Magisk. Kalau tidak bisa masuk sistem, hapus `/data/adb/modules/hypercc_plugin_payload` lewat TWRP.
