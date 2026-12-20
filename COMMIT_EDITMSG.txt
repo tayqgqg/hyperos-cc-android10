@@ -1,0 +1,7 @@
+Add Stage 1 probe (Vector module) and Magisk plugin payload builder
+
+- loader-module: read-only Vector module that loads MIUISystemUIPlugin into
+  com.android.systemui and logs unresolved classes (HyperCC tag + report file)
+- magisk/make_plugin_module.sh: systemless payload module for the plugin APK
+- CI job probe-apk builds the debug APK
+- docs/STAGE1.md with Termux steps

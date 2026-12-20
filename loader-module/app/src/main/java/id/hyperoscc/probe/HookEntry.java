@@ -1,0 +1,40 @@
+package id.hyperoscc.probe;
+
+import android.content.Context;
+import de.robv.android.xposed.IXposedHookLoadPackage;
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
+import de.robv.android.xposed.callbacks.XC_LoadPackage;
+
+/** Stage 1: read-only. Runs the probe once, in the main SystemUI process, in a background thread. */
+public class HookEntry implements IXposedHookLoadPackage {
+    private static volatile boolean started;
+
+    @Override
+    public void handleLoadPackage(final XC_LoadPackage.LoadPackageParam lp) {
+        if (!"com.android.systemui".equals(lp.packageName) || !"com.android.systemui".equals(lp.processName)) return;
+        try {
+            XposedHelpers.findAndHookMethod("com.android.systemui.SystemUIApplication", lp.classLoader, "onCreate",
+                new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        if (started) return;
+                        started = true;
+                        final Context ctx = (Context) param.thisObject;
+                        final ClassLoader host = lp.classLoader;
+                        Thread t = new Thread(new Runnable() {
+                            @Override public void run() {
+                                try { Thread.sleep(10000); } catch (InterruptedException ignored) {}
+                                Probe.run(ctx, host);
+                            }
+                        }, "hypercc-probe");
+                        t.setDaemon(true);
+                        t.start();
+                    }
+                });
+        } catch (Throwable t) {
+            XposedBridge.log("HyperCC: hook failed: " + t);
+        }
+    }
+}

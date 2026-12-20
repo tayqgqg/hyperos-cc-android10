@@ -1,0 +1,35 @@
+# Stage 1: probe (hanya membaca, tidak mengubah UI)
+
+Tujuan: memuat plugin HyperOS **asli** ke proses SystemUI Poco F1 dan mencatat persis apa yang gagal di-resolve.
+Hasilnya menentukan isi fase berikutnya (host bridge dan shim API). Belum ada control center baru yang tampil.
+
+## Komponen
+1. `loader-module/` modul Vector/LSPosed (scope: `com.android.systemui`). Dibuild oleh GitHub Actions (job `probe-apk`, artifact `hypercc-probe-debug`).
+2. `magisk/make_plugin_module.sh` membuat modul Magisk systemless yang hanya menaruh `MIUISystemUIPlugin.apk` di
+   `/system/etc/hyperos_cc/` (label SELinux `system_file`, bisa dibaca SystemUI). Tidak menginstal aplikasi apa pun.
+
+## Langkah (Termux)
+```bash
+pkg install zip -y
+cd ~/hyperos-cc-android10
+cp /sdcard/Download/MIUISystemUIPlugin.apk inputs/      # APK plugin asli
+./magisk/make_plugin_module.sh                          # hasil: build/HyperCC-plugin-payload.zip
+```
+1. Flash `build/HyperCC-plugin-payload.zip` lewat Magisk > Modules > Install from storage. Reboot.
+2. Ambil APK probe dari GitHub: tab Actions > run terbaru > Artifacts > `hypercc-probe-debug`. Pasang APK-nya.
+3. Di Vector: aktifkan modul **HyperCC Probe** (scope `com.android.systemui` sudah otomatis). Reboot, atau restart SystemUI dengan `su -c "killall com.android.systemui"`.
+4. Tunggu sekitar 30 detik, lalu ambil laporan:
+```bash
+su -c "cat /data/user/0/com.android.systemui/files/hypercc_probe.txt" > ~/hypercc_probe.txt
+su -c "logcat -d -s HyperCC" >> ~/hypercc_probe.txt
+```
+5. Kirim isi `hypercc_probe.txt` ke saya.
+
+## Keamanan
+- Probe berjalan di thread latar, menunggu 10 detik setelah SystemUI start, dibungkus try/catch dan tidak mengubah UI.
+- Kalau SystemUI tetap bermasalah: matikan modul HyperCC Probe di Vector, atau matikan modul payload di Magisk. Kalau tidak bisa masuk sistem, hapus `/data/adb/modules/hypercc_plugin_payload` lewat TWRP.
+
+## Yang belum diverifikasi
+Saya tidak bisa menjalankan Gradle/Android SDK di sini, jadi **build APK belum pernah dijalankan**. Kode Java-nya lolos `javac` terhadap android.jar API 29,
+tapi konfigurasi Gradle baru teruji saat CI jalan. Kalau job `probe-apk` merah, kirim lognya.
+Belum pasti pula apakah SELinux mengizinkan SystemUI membaca `/system/etc/hyperos_cc/`; probe akan melaporkannya.

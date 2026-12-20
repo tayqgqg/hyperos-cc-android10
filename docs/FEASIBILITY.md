@@ -56,7 +56,7 @@ Jalur yang tidak melewati kedua pemeriksaan itu: modul **LSPosed** yang di-scope
 3. meng-hook `ControlPanelWindowManager`/`ControlPanelController` agar menampilkan view dari `ControlCenterPlugin.getControlCenterContent()`;
 4. menyediakan shim untuk ~463 API baru yang benar-benar dijalankan.
 
-Root Magisk yang kamu punya cukup untuk ini (LSPosed jalan di atas Zygisk/Riru). Risiko utama: SystemUI crash-loop.
+Target: Poco F1 (beryllium), MIUI 12, Android 10, Magisk + Zygisk Next + Vector. Risiko utama: SystemUI crash-loop.
 Pemulihan: nonaktifkan modul dari Magisk safe mode, atau hapus lewat recovery.
 
 ## 5. Status pekerjaan
@@ -66,7 +66,8 @@ Pemulihan: nonaktifkan modul dari Magisk safe mode, atau hapus lewat recovery.
 | 0. Audit kelayakan | selesai, reproducible (`tools/run_audit.sh`) |
 | 1. Stub 16 interface host (`host-interfaces/`) | selesai sebagian: 58 signature dari referensi dex, terkompilasi |
 | 2. Lengkapi kontrak interface yang *diimplementasi* plugin dari bytecode | `ControlCenterPlugin` dan `ControlCenterContent` sudah diisi tapi **INFERRED**; sisanya belum |
-| 3. Host bridge (17 interface di atas MIUI 11) | belum |
+| 3a. Stage 1 probe (modul Vector, baca-saja): `loader-module/`, `docs/STAGE1.md` | kode selesai dan lolos javac; build Gradle belum pernah dijalankan |
+| 3b. Host bridge (17 interface di atas MIUI 11) | belum, ditentukan oleh hasil probe |
 | 4. Loader LSPosed + hook window control center | belum |
 | 5. Shim API baru | belum |
 | 6. Uji di perangkat, logcat, perbaikan | belum, butuh perangkat |

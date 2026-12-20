@@ -1,0 +1,6 @@
+id=hypercc_plugin_payload
+name=HyperCC plugin payload
+version=0.1
+versionCode=1
+author=you
+description=Places MIUISystemUIPlugin.apk at /system/etc/hyperos_cc/ (systemless, read-only data for the HyperCC Vector module). Does not install or change any app.
