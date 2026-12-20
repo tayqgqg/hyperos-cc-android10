@@ -370,11 +370,13 @@ final class Stage4 {
                 try {
                     content.getClass().getMethod("showPanel", boolean.class, boolean.class).invoke(content, Boolean.FALSE, Boolean.FALSE);
                     bout.line("B showPanel(false,false) returned");
+                } catch (Throwable t) { bout.line("B showPanel FAILED (rendering anyway): " + chain(t)); }
+                try {
                     v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
                     v.layout(0, 0, w, h);
                     tree(v, 0, 3, new int[] { 25 }, bout);
                     drawTo(v, w, h, new File(filesDir, "hypercc_render2.png"), bout);
-                } catch (Throwable t) { bout.line("B showPanel render FAILED: " + chain(t)); }
+                } catch (Throwable t) { bout.line("B render2 FAILED: " + chain(t)); }
             }
         } catch (Throwable t) { bout.line("B render FAILED: " + chain(t)); }
     }

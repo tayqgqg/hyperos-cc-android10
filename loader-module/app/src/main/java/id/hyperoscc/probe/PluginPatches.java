@@ -36,6 +36,8 @@ final class PluginPatches {
     static void install(ClassLoader plugin, final Contract.Sink out) {
         try { patchUserTracker(plugin, out); }
         catch (Throwable t) { out.line("PATCH UserTrackerImpl failed: " + t); }
+        try { patchWindowUtils(plugin, out); }
+        catch (Throwable t) { out.line("PATCH WindowUtils failed: " + t); }
         try { guardControllerTree(plugin, out); }
         catch (Throwable t) { out.line("PATCH controller tree guard failed: " + t); }
     }
@@ -65,8 +67,44 @@ final class PluginPatches {
                 } catch (Throwable ignored) {}
             }
         };
-        out.line("PATCH hooked ControlCenterViewController.dispatchCreate x" + hookAll(plugin, c, "dispatchCreate", h, out)
-                + ", dispatchDestroy x" + hookAll(plugin, c, "dispatchDestroy", h, out));
+        java.util.TreeSet<String> names = new java.util.TreeSet<String>();
+        for (Method m : c.getDeclaredMethods()) if (m.getName().startsWith("dispatch")) names.add(m.getName());
+        StringBuilder sb = new StringBuilder("PATCH hooked ControlCenterViewController:");
+        for (String n : names) sb.append(' ').append(n).append(" x").append(hookAll(plugin, c, n, h, out));
+        out.line(sb.toString());
+    }
+
+    // ---------------------------------------------------------------- miuix WindowUtils (WindowManager.getMaximumWindowMetrics is API 30)
+
+    /** miuix.core.util.WindowUtils calls getMaximumWindowMetrics; on failure return the display size instead (Point/Rect results). */
+    private static void patchWindowUtils(final ClassLoader plugin, final Contract.Sink out) throws Throwable {
+        Class<?> c = plugin.loadClass("miuix.core.util.WindowUtils");
+        dumpMembers(c, out, "PATCH members");
+        XC_MethodHook h = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    if (!param.hasThrowable()) return;
+                    Throwable t = param.getThrowable();
+                    if (!(t instanceof LinkageError)) return;
+                    Class<?> rt = ((Method) param.method).getReturnType();
+                    android.util.DisplayMetrics dm = ((Context) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null)).getResources().getDisplayMetrics();
+                    Object r = null;
+                    if (rt == android.graphics.Point.class) r = new android.graphics.Point(dm.widthPixels, dm.heightPixels);
+                    else if (rt == android.graphics.Rect.class) r = new android.graphics.Rect(0, 0, dm.widthPixels, dm.heightPixels);
+                    else { out.line("PATCH WindowUtils " + param.method + " failed, return type " + rt.getName() + " not handled: " + t); return; }
+                    out.line("PATCH WindowUtils " + ((Method) param.method).getName() + " -> display size " + dm.widthPixels + "x" + dm.heightPixels);
+                    param.setResult(r);
+                } catch (Throwable ignored) {}
+            }
+        };
+        java.util.TreeSet<String> names = new java.util.TreeSet<String>();
+        for (Method m : c.getDeclaredMethods()) {
+            Class<?> rt = m.getReturnType();
+            if (rt == android.graphics.Point.class || rt == android.graphics.Rect.class) names.add(m.getName());
+        }
+        StringBuilder sb = new StringBuilder("PATCH hooked WindowUtils:");
+        for (String n : names) sb.append(' ').append(n).append(" x").append(hookAll(plugin, c, n, h, out));
+        out.line(sb.toString());
     }
 
     // ---------------------------------------------------------------- UserTrackerImpl

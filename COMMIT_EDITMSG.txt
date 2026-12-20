@@ -1,1 +1,1 @@
-Probe v0.23: static transitionTo$default stub (ICCE), STUBCHK audit of all plugin->host method refs
+Probe v0.24: WindowUtils getMaximumWindowMetrics fallback, guard all dispatch*, always write render2
