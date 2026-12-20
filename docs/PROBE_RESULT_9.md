@@ -50,3 +50,9 @@ Belum dikompilasi di sini (tidak ada javac/Android SDK); CI `probe-apk` yang per
   (lewat `applicationContext` / `createConfigurationContext` yang diteruskan ke base context).
 - v0.13: `PluginContext.getApplicationContext()` mengembalikan dirinya, `createConfigurationContext`/`createDisplayContext` mempertahankan resource plugin;
   diagnostik `RES dimen entries ...` dan `RES id 0x7f070b3d: plugin=... sysui=...`; stack exception pertama 18 frame.
+
+## Hasil v0.13 dan v0.14
+- Diagnostik resource: id `0x7f070b3d` = `dimen/secondary_max_blur_radius` **ada** di resource plugin (142 entri dimen), **tidak ada** di SystemUI. Jadi `BlurUtilsExt` salah baca resource host; v0.13 memperbaikinya dan `onCreate` melewati titik itu.
+- v0.13 mati: `ClassCastException: PluginContext cannot be cast to android.app.Application` di `com.xiaomi.onetrack.api.c.b` (OneTrack bawaan plugin, dari `EventTracker`).
+  Penyebab: `getApplicationContext()` mengembalikan `this`. (Run 222620 hanya melaporkan "sentinel found": itu run kedua setelah SystemUI mati.)
+- v0.14: `getApplicationContext()` mengembalikan `PluginApp extends Application` yang dibungkus `PluginContext` (resource plugin, `instanceof Application`).

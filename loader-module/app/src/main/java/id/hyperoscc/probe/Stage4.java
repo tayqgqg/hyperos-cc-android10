@@ -32,6 +32,12 @@ final class Stage4 {
 
     Stage4(Contract.Sink out, Runnable flush) { this.out = out; this.flush = flush; }
 
+    /** Application wrapper around a PluginContext: instanceof Application, but classes and resources come from the plugin. */
+    static final class PluginApp extends android.app.Application {
+        void attach(Context base) { attachBaseContext(base); }
+        @Override public Context getApplicationContext() { return this; }
+    }
+
     /** Context that resolves classes and resources from the plugin APK, like AOSP's PluginContextWrapper. */
     static final class PluginContext extends ContextWrapper {
         private final ClassLoader cl; private final Resources res; private final AssetManager am; private Resources.Theme theme;
@@ -40,7 +46,15 @@ final class Stage4 {
         @Override public Resources getResources() { return res; }
         @Override public AssetManager getAssets() { return am; }
         /** Plugin code often goes through applicationContext / createConfigurationContext; without these it would read SystemUI's resources (ids do not match). */
-        @Override public Context getApplicationContext() { return this; }
+        private PluginApp app;
+        /** Must be a real android.app.Application (bundled OneTrack casts it) whose resources are the plugin's. */
+        @Override public synchronized Context getApplicationContext() {
+            if (app == null) {
+                try { PluginApp a = new PluginApp(); a.attach(this); app = a; }
+                catch (Throwable t) { return getBaseContext().getApplicationContext(); }
+            }
+            return app;
+        }
         @Override public Context createConfigurationContext(Configuration overrideConfiguration) {
             Resources r = new Resources(am, res.getDisplayMetrics(), new Configuration(res.getConfiguration()));
             try { r.updateConfiguration(overrideConfiguration, r.getDisplayMetrics()); } catch (Throwable ignored) {}
