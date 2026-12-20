@@ -94,3 +94,10 @@ v0.35:
 - The overlay root gets a 40% black background so a visible overlay with nothing in it is distinguishable from "no overlay".
 - At +3 s the overlay also dumps the layout manager fields (`B overlay layoutManager fields:` followed by `B lm.*`), to see whether NewGridLayoutManager ran (mAvail > 0, mItemTops filled).
 - Expected with `hypercc_noios`: MediaPlayerPanel near y=320 (302 header + margin). If it is still at height+17, the offset comes from NewGridLayoutManager itself and the `B overlay lm` dump says which field drives it.
+
+# Probe result 31 (v0.35 run) / v0.36
+
+- With `hypercc_noios`: `Ios.active()` original=true (IosSig.sOk=true) and was forced false. IosLayout stays at all zeros, NewGridLayoutManager runs (mAvail=825 mCols=4 mItemTops=[0,302,302,302,715,818]). Items: Space 825x302, MediaPlayerPanel @17,319 379x379, two ToggleSliderView @430,319 and @636,319 (172x379), footer @0,751. The y=2064 offset came from IosLayout's iOS page layout. Renders now have 12% ink (before: 0%).
+- The user's screenshot (06:12:34, 4 s after the run stamp 06:12:30) showed only the home screen: the 12 s overlay most likely had not started yet. The log has no timestamps for the overlay.
+
+v0.36: overlay stays 40 s; overlay lines carry `t=` epoch millis.

@@ -530,7 +530,7 @@ final class Stage4 {
      * v0.34 (only when hypercc_window exists): adds the plugin's content view to a real window so it goes through the normal attach/measure/layout
      * path (every earlier render laid the detached view out by hand). Visible for OVERLAY_MS; log the layout 3 s after adding. Always removes the view.
      */
-    static final long OVERLAY_MS = 12000;
+    static final long OVERLAY_MS = 40000;
 
     private static void showOverlay(final android.view.View v, Context sysui, final Contract.Sink bout, final Runnable after) {
         final android.view.WindowManager wm;
@@ -541,7 +541,7 @@ final class Stage4 {
                     | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, android.graphics.PixelFormat.TRANSLUCENT);
             lp.setTitle("HyperCCProbe");
             try { v.setBackgroundColor(0x66000000); } catch (Throwable ignored) { }
-            bout.line("B overlay: parent=" + v.getParent() + ", adding view to window");
+            bout.line("B overlay t=" + System.currentTimeMillis() + " parent=" + v.getParent() + ", adding view to window");
             wm.addView(v, lp);
             bout.line("B overlay added attached=" + v.isAttachedToWindow());
         } catch (Throwable t) {
@@ -553,7 +553,7 @@ final class Stage4 {
         hh.postDelayed(new Runnable() {
             @Override public void run() {
                 try {
-                    bout.line("B overlay +3s: " + v.getWidth() + "x" + v.getHeight() + " attached=" + v.isAttachedToWindow() + " alpha=" + v.getAlpha());
+                    bout.line("B overlay +3s t=" + System.currentTimeMillis() + " " + v.getWidth() + "x" + v.getHeight() + " attached=" + v.isAttachedToWindow() + " alpha=" + v.getAlpha());
                     tree(v, 0, 6, new int[] { 60 }, bout);
                     android.view.View rv = findByName(v, "MainPanelRecyclerView", 0);
                     if (rv instanceof android.view.ViewGroup) {
