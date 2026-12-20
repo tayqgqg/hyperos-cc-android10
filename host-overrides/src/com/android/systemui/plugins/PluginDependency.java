@@ -77,6 +77,9 @@ public class PluginDependency {
                     // whose height becomes the first list Space (HeaderSpaceController.updateHeight). Without it the plugin keeps its (-1,-1) default.
                     headerConsumer = args[0];
                     log("HEADER consumer captured: " + (args[0] == null ? "null" : args[0].getClass().getName()));
+                    // v0.33: v0.32 showed the grid layout manager caches item tops computed while the Space was still MATCH_PARENT (2047), and no
+                    // relayout strategy refreshed them. Apply the header height right now, before the first layout pass can fill that cache.
+                    if (args[0] != null) log("HEADER early apply: " + applyHeader(HEADER_PX));
                 }
                 if (firstTime(key)) log("CALL " + c.getSimpleName() + "." + m.getName() + " (" + m.getParameterTypes().length + " args) -> " + m.getReturnType().getSimpleName() + " default");
                 return defaultFor(m.getReturnType(), key);
@@ -84,6 +87,7 @@ public class PluginDependency {
         });
     }
 
+    private static final int HEADER_PX = 302;
     private static volatile Object headerConsumer;
 
     /** Feeds the captured header consumer a FrameLayout.LayoutParams(MATCH_PARENT, heightPx). Returns a status string for the log. */

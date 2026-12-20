@@ -1,1 +1,1 @@
-Probe v0.32: force RecyclerView relayout after header height (items stayed at y=2064), render5/6
+Probe v0.33: apply header height immediately when the plugin registers its consumer (before the first RecyclerView layout caches item tops)

@@ -68,3 +68,10 @@ v0.31: PluginDependency captures that Consumer; Stage4 calls `PluginDependency.a
 - The other items did not move (MediaPlayerPanel still @17,2064): the grid layout manager did not run a new layout pass after the Space's height changed. render5/6 are identical to v0.30's.
 
 v0.32: tries forceLayout, LayoutManager.requestLayout, adapter.notifyDataSetChanged, setLayoutManager re-attach and notifyItemChanged(0) in turn, logging item tops after each, then draws render5 and render6.
+
+# Probe result 28 (v0.32 run) / v0.33
+
+- None of forceLayout, LayoutManager.requestLayout, notifyDataSetChanged, setLayoutManager and notifyItemChanged(0) moved the items (tops stay 0,2064,2477,2890,3322,3389); render5/6 blank.
+- `ModsCenter.NewGridLayoutManager` (superclass of IosLayout, a modded manager) keeps `mItemTops`/`mHeights` caches and only runs `rebuild()` when its style or orientation changes (`styleChanged()`), so tops computed while the Space was MATCH_PARENT survive later height changes. Hypothesis: the first layout happens before our header height arrives.
+
+v0.33: PluginDependency calls `applyHeader(302)` inside the proxy right when `ControlCenterHeader.setLayoutParams(consumer)` is invoked (log line `HEADER early apply`). The later applications stay as a fallback.
