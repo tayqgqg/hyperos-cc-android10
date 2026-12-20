@@ -1,1 +1,1 @@
-Probe v0.34: dump layout manager fields; optional real-window overlay (marker hypercc_window) to test the normal attach/layout path
+Probe v0.35: hook Ios.active/IosLayout.on to log the iOS-mode gate (marker hypercc_noios forces stock layout), tint the overlay, dump layout manager fields in the overlay

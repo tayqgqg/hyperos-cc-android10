@@ -297,6 +297,7 @@ final class Stage4 {
 
             installDeathHooks(bout);
             if (!new File(filesDir, "hypercc_noguard").exists()) installGuards(plugin, bout);
+            try { PluginPatches.iosGate(plugin, new File(filesDir, "hypercc_noios").exists(), bout); } catch (Throwable t) { bout.line("PATCH iosGate failed: " + t); }
             if (!new File(filesDir, "hypercc_nomainguard").exists()) installMainGuard(bout);
             final java.util.concurrent.atomic.AtomicBoolean stopSampler = new java.util.concurrent.atomic.AtomicBoolean(false);
             startSampler(new File(filesDir, "hypercc_mainstack.txt"), stopSampler);
@@ -539,6 +540,7 @@ final class Stage4 {
                 android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, android.graphics.PixelFormat.TRANSLUCENT);
             lp.setTitle("HyperCCProbe");
+            try { v.setBackgroundColor(0x66000000); } catch (Throwable ignored) { }
             bout.line("B overlay: parent=" + v.getParent() + ", adding view to window");
             wm.addView(v, lp);
             bout.line("B overlay added attached=" + v.isAttachedToWindow());
@@ -557,6 +559,7 @@ final class Stage4 {
                     if (rv instanceof android.view.ViewGroup) {
                         android.view.ViewGroup g = (android.view.ViewGroup) rv;
                         scrollInfo(g, "overlay", bout);
+                        try { bout.line("B overlay layoutManager fields:"); dumpFields(g.getClass().getMethod("getLayoutManager").invoke(g), bout); } catch (Throwable t) { bout.line("B overlay lm dump FAILED: " + chain(t)); }
                         for (int i = 0; i < g.getChildCount() && i < 12; i++) bout.line("B overlayitem " + itemInk(g.getChildAt(i)));
                     }
                 } catch (Throwable t) { bout.line("B overlay log FAILED: " + chain(t)); }

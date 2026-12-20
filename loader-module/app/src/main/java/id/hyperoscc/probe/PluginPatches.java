@@ -72,6 +72,51 @@ final class PluginPatches {
         out.line("PATCH hooked FrameCallbackProvider33.postFrameCallback x" + n);
     }
 
+    // ---------------------------------------------------------------- iOS-mode gate (v0.35)
+
+    private static int gateLogs = 0;
+
+    /**
+     * v0.34 log: MainPanelRecyclerView lays its items out with com.kashi.ios.IosLayout (modded plugin), which is always installed by MainPanelAdapter.
+     * IosLayout.onLayoutChildren runs its own page layout when IosLayout.on() is true (on() = Ios.active()), otherwise it calls the stock
+     * NewGridLayoutManager. In the v0.34 run NewGridLayoutManager stayed at mAvail=0/mItemTops=[] (never ran), and the items sit at
+     * y = recycler height + 17 (2064 detached, 2174 in a 2157px window): the iOS "second page" while the first page (the tile grid) is empty.
+     * Always logs what the gate returns (first 6 calls). With disable=true (marker hypercc_noios) both Ios.active() and IosLayout.on() return false.
+     */
+    static void iosGate(ClassLoader plugin, final boolean disable, final Contract.Sink out) {
+        final Class<?> ios;
+        try { ios = plugin.loadClass("com.kashi.ios.Ios"); }
+        catch (Throwable t) { out.line("IOS gate: Ios class not loadable: " + t); return; }
+        try {
+            Class<?> sig = plugin.loadClass("com.kashi.ios.IosSig");
+            Field f = sig.getDeclaredField("sOk");
+            f.setAccessible(true);
+            out.line("IOS gate: IosSig.sOk (before first call)=" + f.get(null));
+        } catch (Throwable t) { out.line("IOS gate: IosSig.sOk unreadable: " + t); }
+        final Class<?> sigCls;
+        Class<?> sc = null;
+        try { sc = plugin.loadClass("com.kashi.ios.IosSig"); } catch (Throwable ignored) {}
+        sigCls = sc;
+        XC_MethodHook h = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    String who = param.method.getDeclaringClass().getSimpleName() + "." + param.method.getName();
+                    Object orig = param.getResult();
+                    if (gateLogs++ < 6) {
+                        String sok = "?";
+                        try { Field f = sigCls.getDeclaredField("sOk"); f.setAccessible(true); sok = String.valueOf(f.get(null)); } catch (Throwable ignored) {}
+                        out.line("IOS gate: " + who + "() original=" + orig + " IosSig.sOk=" + sok + (disable ? " -> forced false" : " (not forced)"));
+                    }
+                    if (disable) param.setResult(Boolean.FALSE);
+                } catch (Throwable ignored) {}
+            }
+        };
+        int n = 0;
+        try { n += hookAll(plugin, ios, "active", h, out); } catch (Throwable t) { out.line("IOS gate: hook Ios.active failed: " + t); }
+        try { n += hookAll(plugin, plugin.loadClass("com.kashi.ios.IosLayout"), "on", h, out); } catch (Throwable t) { out.line("IOS gate: hook IosLayout.on failed: " + t); }
+        out.line("IOS gate: hooked " + n + " method(s), disable=" + disable);
+    }
+
     // ---------------------------------------------------------------- controller tree
 
     private static final java.util.Set<String> REPORTED = new java.util.HashSet<String>();

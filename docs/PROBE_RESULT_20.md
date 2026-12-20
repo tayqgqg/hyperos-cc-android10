@@ -82,3 +82,15 @@ v0.33: PluginDependency calls `applyHeader(302)` inside the proxy right when `Co
 - Remaining ideas: the (modded) layout manager places these items on a later page/offset (2047 = recycler height + 17 margin); or hand-driven layout of a detached view is not representative.
 
 v0.34: logs the int/boolean/int[] fields of IosLayout/NewGridLayoutManager (`B lm.*`), recycler padding/decoration count, and, if `hypercc_window` exists in the files dir, adds the content view to a real TYPE_STATUS_BAR_PANEL window for 12 s (log of the attached layout at +3 s, `B overlayitem` lines). The view is removed afterwards.
+
+# Probe result 30 (v0.34 run) / v0.35
+
+- `B lm.IosLayout: mAvail=825 mBand=106 mBorders=[0,206,413,619,825] mContent=2047 mHeader=302 mRows=8 mPages=1 mPagerOn=false mPastEnd=false` while `B lm.NewGridLayoutManager: mAvail=0 mCols=0 mItemTops=[] mUnit=0`: the stock grid manager never ran, the modded iOS page layout did all the work.
+- Overlay (real TYPE_STATUS_BAR_PANEL window) attached fine: 1080x2157, items at tops 0,2174,2587,3000,3432,3499. 2174 = window height 2157 + 17, so the offset is "recycler height + 17" (not a stale cache, not an artefact of the detached render). The first iOS page (the tile grid, which needs the QS host that is a no-op proxy here) is empty, and the media player / sliders live on the second page, below the screen. That is why nothing was visible when the overlay ran.
+- Decompiled plugin: `MainPanelAdapter.<init>` always creates `com.kashi.ios.IosLayout` (no condition). `IosLayout.onLayoutChildren` runs `layoutPages` when `IosLayout.on()` is true and otherwise calls `NewGridLayoutManager.onLayoutChildren`. `on()` is an obfuscated opaque gate around `Ios.active()`, which is `mpagerFlag() && IosSig.ok()`; `IosSig.ok()` is true when `IosSig.sOk` is set or when an int Settings value (key built from encrypted strings) equals 1.
+
+v0.35:
+- `PluginPatches.iosGate` hooks `Ios.active()` and `IosLayout.on()` before the content view is created. It always logs the original result (`IOS gate: ... original=... IosSig.sOk=...`, first 6 calls). If the marker `hypercc_noios` exists in the files dir, both return false, so IosLayout falls back to the stock NewGridLayoutManager.
+- The overlay root gets a 40% black background so a visible overlay with nothing in it is distinguishable from "no overlay".
+- At +3 s the overlay also dumps the layout manager fields (`B overlay layoutManager fields:` followed by `B lm.*`), to see whether NewGridLayoutManager ran (mAvail > 0, mItemTops filled).
+- Expected with `hypercc_noios`: MediaPlayerPanel near y=320 (302 header + margin). If it is still at height+17, the offset comes from NewGridLayoutManager itself and the `B overlay lm` dump says which field drives it.
