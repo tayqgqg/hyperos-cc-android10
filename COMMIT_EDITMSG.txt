@@ -1,1 +1,1 @@
-Probe v0.33: apply header height immediately when the plugin registers its consumer (before the first RecyclerView layout caches item tops)
+Probe v0.34: dump layout manager fields; optional real-window overlay (marker hypercc_window) to test the normal attach/layout path

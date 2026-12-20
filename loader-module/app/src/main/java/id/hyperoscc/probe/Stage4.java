@@ -381,7 +381,7 @@ final class Stage4 {
      */
     static final long RENDER_DELAY_MS = 1800;
 
-    private static void describeAndRender(final android.view.View v, Object content, Context sysui, final File filesDir, final Contract.Sink bout, final Runnable after) {
+    private static void describeAndRender(final android.view.View v, Object content, final Context sysui, final File filesDir, final Contract.Sink bout, final Runnable after) {
         boolean scheduled = false;
         try {
             DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
@@ -402,7 +402,8 @@ final class Stage4 {
                     @Override public void run() {
                         try { renderAfterPanel(v, w, h, filesDir, bout); }
                         catch (Throwable t) { bout.line("B render2 FAILED: " + chain(t)); }
-                        after.run();
+                        if (new File(filesDir, "hypercc_window").exists()) showOverlay(v, sysui, bout, after);
+                        else after.run();
                     }
                 }, RENDER_DELAY_MS);
                 scheduled = true;
@@ -444,6 +445,12 @@ final class Stage4 {
             if (rv5 instanceof android.view.ViewGroup) {
                 android.view.ViewGroup g5 = (android.view.ViewGroup) rv5;
                 scrollInfo(g5, "initial", bout);
+                try {
+                    Object lm0 = g5.getClass().getMethod("getLayoutManager").invoke(g5);
+                    dumpFields(lm0, bout);
+                    bout.line("B rv padding l/t/r/b=" + g5.getPaddingLeft() + "/" + g5.getPaddingTop() + "/" + g5.getPaddingRight() + "/" + g5.getPaddingBottom()
+                        + " itemDecorations=" + g5.getClass().getMethod("getItemDecorationCount").invoke(g5) + " clipToPadding=" + g5.getClipToPadding());
+                } catch (Throwable t) { bout.line("B lm dump FAILED: " + chain(t)); }
                 String[] steps = { "forceLayout", "lm.requestLayout", "adapter.notifyDataSetChanged", "detach/attach", "adapter.notifyItemChanged(0)" };
                 for (int k = 0; k < steps.length; k++) {
                     if (g5.getChildCount() > 1 && g5.getChildAt(1).getTop() < h) break;
@@ -493,6 +500,75 @@ final class Stage4 {
         } catch (Throwable t) { bout.line("B rv dump FAILED: " + chain(t)); }
     }
 
+
+
+    /** v0.34: dumps int/boolean/float/String/int[] fields of the layout manager's class chain (down to, excluding, GridLayoutManager) to see its cached state. */
+    private static void dumpFields(Object o, Contract.Sink bout) {
+        if (o == null) { bout.line("B lm fields: null"); return; }
+        for (Class<?> k = o.getClass(); k != null && !k.getName().startsWith("androidx.") && k != Object.class; k = k.getSuperclass()) {
+            StringBuilder sb = new StringBuilder("B lm." + k.getSimpleName() + ":");
+            for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                try {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    Class<?> t = f.getType();
+                    f.setAccessible(true);
+                    Object val = f.get(o);
+                    if (t == int.class || t == boolean.class || t == float.class || t == long.class) sb.append(' ').append(f.getName()).append('=').append(val);
+                    else if (t == int[].class && val != null) {
+                        int[] a = (int[]) val; sb.append(' ').append(f.getName()).append("=[");
+                        for (int i = 0; i < a.length && i < 12; i++) sb.append(a[i]).append(i + 1 < a.length && i < 11 ? "," : "");
+                        sb.append(a.length > 12 ? ",...(" + a.length + ")]" : "]");
+                    }
+                } catch (Throwable ignored) {}
+            }
+            bout.line(sb.toString());
+        }
+    }
+
+    /**
+     * v0.34 (only when hypercc_window exists): adds the plugin's content view to a real window so it goes through the normal attach/measure/layout
+     * path (every earlier render laid the detached view out by hand). Visible for OVERLAY_MS; log the layout 3 s after adding. Always removes the view.
+     */
+    static final long OVERLAY_MS = 12000;
+
+    private static void showOverlay(final android.view.View v, Context sysui, final Contract.Sink bout, final Runnable after) {
+        final android.view.WindowManager wm;
+        try {
+            wm = (android.view.WindowManager) sysui.getSystemService(Context.WINDOW_SERVICE);
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, android.graphics.PixelFormat.TRANSLUCENT);
+            lp.setTitle("HyperCCProbe");
+            bout.line("B overlay: parent=" + v.getParent() + ", adding view to window");
+            wm.addView(v, lp);
+            bout.line("B overlay added attached=" + v.isAttachedToWindow());
+        } catch (Throwable t) {
+            bout.line("B overlay FAILED: " + chain(t));
+            after.run();
+            return;
+        }
+        final Handler hh = new Handler(Looper.getMainLooper());
+        hh.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    bout.line("B overlay +3s: " + v.getWidth() + "x" + v.getHeight() + " attached=" + v.isAttachedToWindow() + " alpha=" + v.getAlpha());
+                    tree(v, 0, 6, new int[] { 60 }, bout);
+                    android.view.View rv = findByName(v, "MainPanelRecyclerView", 0);
+                    if (rv instanceof android.view.ViewGroup) {
+                        android.view.ViewGroup g = (android.view.ViewGroup) rv;
+                        scrollInfo(g, "overlay", bout);
+                        for (int i = 0; i < g.getChildCount() && i < 12; i++) bout.line("B overlayitem " + itemInk(g.getChildAt(i)));
+                    }
+                } catch (Throwable t) { bout.line("B overlay log FAILED: " + chain(t)); }
+            }
+        }, 3000);
+        hh.postDelayed(new Runnable() {
+            @Override public void run() {
+                try { wm.removeViewImmediate(v); bout.line("B overlay removed"); } catch (Throwable t) { bout.line("B overlay remove FAILED: " + chain(t)); }
+                after.run();
+            }
+        }, OVERLAY_MS);
+    }
 
     private static void scrollInfo(android.view.ViewGroup rv, String tag, Contract.Sink bout) {
         try {

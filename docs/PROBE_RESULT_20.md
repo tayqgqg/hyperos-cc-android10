@@ -75,3 +75,10 @@ v0.32: tries forceLayout, LayoutManager.requestLayout, adapter.notifyDataSetChan
 - `ModsCenter.NewGridLayoutManager` (superclass of IosLayout, a modded manager) keeps `mItemTops`/`mHeights` caches and only runs `rebuild()` when its style or orientation changes (`styleChanged()`), so tops computed while the Space was MATCH_PARENT survive later height changes. Hypothesis: the first layout happens before our header height arrives.
 
 v0.33: PluginDependency calls `applyHeader(302)` inside the proxy right when `ControlCenterHeader.setLayoutParams(consumer)` is invoked (log line `HEADER early apply`). The later applications stay as a fallback.
+
+# Probe result 29 (v0.33 run) / v0.34
+
+- `HEADER consumer captured` + `HEADER early apply: applied header height 302` logged, Space 825x302 from the first tree on, yet MediaPlayerPanel is still @17,2064 (tops 0,2064,2477,2890,3322,3389). The "stale cache from the MATCH_PARENT spacer" hypothesis is wrong: 2064 is not derived from the Space height.
+- Remaining ideas: the (modded) layout manager places these items on a later page/offset (2047 = recycler height + 17 margin); or hand-driven layout of a detached view is not representative.
+
+v0.34: logs the int/boolean/int[] fields of IosLayout/NewGridLayoutManager (`B lm.*`), recycler padding/decoration count, and, if `hypercc_window` exists in the files dir, adds the content view to a real TYPE_STATUS_BAR_PANEL window for 12 s (log of the attached layout at +3 s, `B overlayitem` lines). The view is removed afterwards.
