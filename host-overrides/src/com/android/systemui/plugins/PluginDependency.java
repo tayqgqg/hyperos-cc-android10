@@ -72,10 +72,29 @@ public class PluginDependency {
                     return "NoopProxy(" + c.getName() + ")";
                 }
                 String key = c.getName() + "." + m.getName() + m.getParameterTypes().length;
+                if (c.getSimpleName().equals("ControlCenterHeader") && m.getName().equals("setLayoutParams") && args != null && args.length == 1) {
+                    // v0.31: the plugin hands the host a Consumer<FrameLayout.LayoutParams>; the real host calls it with the header's layout params,
+                    // whose height becomes the first list Space (HeaderSpaceController.updateHeight). Without it the plugin keeps its (-1,-1) default.
+                    headerConsumer = args[0];
+                    log("HEADER consumer captured: " + (args[0] == null ? "null" : args[0].getClass().getName()));
+                }
                 if (firstTime(key)) log("CALL " + c.getSimpleName() + "." + m.getName() + " (" + m.getParameterTypes().length + " args) -> " + m.getReturnType().getSimpleName() + " default");
                 return defaultFor(m.getReturnType(), key);
             }
         });
+    }
+
+    private static volatile Object headerConsumer;
+
+    /** Feeds the captured header consumer a FrameLayout.LayoutParams(MATCH_PARENT, heightPx). Returns a status string for the log. */
+    @SuppressWarnings("unchecked")
+    public static String applyHeader(int heightPx) {
+        Object c = headerConsumer;
+        if (c == null) return "no header consumer captured";
+        try {
+            ((java.util.function.Consumer<android.widget.FrameLayout.LayoutParams>) c).accept(new android.widget.FrameLayout.LayoutParams(-1, heightPx));
+            return "applied header height " + heightPx;
+        } catch (Throwable t) { return "applyHeader FAILED: " + root(t); }
     }
 
     private static final java.util.Map<String, Object> VIEWS = new java.util.HashMap<String, Object>();

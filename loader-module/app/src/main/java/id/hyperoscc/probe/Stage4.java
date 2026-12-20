@@ -338,6 +338,7 @@ final class Stage4 {
                         Method gcc = inst.getClass().getMethod("getControlCenterContent");
                         Object content = gcc.invoke(inst);
                         contentRef[0] = content;
+                        bout.line("B header: " + applyHeaderHeight(plugin, 302));
                         bout.line("B getControlCenterContent -> " + (content == null ? "null" : content.getClass().getName()));
                         if (content != null) {
                             try {
@@ -395,6 +396,7 @@ final class Stage4 {
                 try {
                     content.getClass().getMethod("showPanel", boolean.class, boolean.class).invoke(content, Boolean.FALSE, Boolean.FALSE);
                     bout.line("B showPanel(false,false) returned");
+                    bout.line("B header again: " + applyHeaderHeight(content.getClass().getClassLoader(), 302));
                 } catch (Throwable t) { bout.line("B showPanel FAILED (rendering anyway): " + chain(t)); }
                 new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                     @Override public void run() {
@@ -753,6 +755,15 @@ final class Stage4 {
     }
 
     /** Reads the decisions recorded by our PluginDependency override (DEP / CALL lines) through the plugin's own loader. */
+
+    /** v0.31: plays the host's role for ControlCenterHeader.setLayoutParams(Consumer): passes the header height to the plugin (see PluginDependency.applyHeader). */
+    private static String applyHeaderHeight(ClassLoader plugin, int px) {
+        try {
+            Class<?> c = plugin.loadClass("com.android.systemui.plugins.PluginDependency");
+            return String.valueOf(c.getMethod("applyHeader", int.class).invoke(null, px));
+        } catch (Throwable t) { return "FAILED: " + chain(t); }
+    }
+
     private static void dumpDeps(ClassLoader plugin, Contract.Sink bout) {
         try {
             Class<?> c = plugin.loadClass("com.android.systemui.plugins.PluginDependency");

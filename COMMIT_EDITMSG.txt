@@ -1,1 +1,1 @@
-Probe v0.30: scroll MainPanelRecyclerView (IosLayout) instead of collapsing the Space; render5 scrolled to end, render6 scrollToPosition(1)
+Probe v0.31: act as host for ControlCenterHeader.setLayoutParams (header height 302 -> first Space), keeps v0.30 scroll renders

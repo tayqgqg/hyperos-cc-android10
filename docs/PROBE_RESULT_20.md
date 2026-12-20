@@ -53,3 +53,11 @@ v0.29: logs the recycler layout manager/adapter and the Space's LayoutParams, th
 - Collapsing the Space to 120px changed only the Space; the other items stayed at y=2064.. (IosLayout positions them itself). render5 was blank.
 
 v0.30: no spacer hack. Logs scroll offset/range/extent, scrolls the recycler to the end (render5) and to position 1 (render6), logs child tops after each.
+
+# Probe result 26 (v0.30 run) / v0.31
+
+- scrollBy/scrollToPosition did nothing (range=extent=2047, scrollY stays 0): the list is not scrollable, so the full-screen Space is not a scroll offset.
+- Decompiled MIUISystemUIPlugin.apk (classes.dex / classes6.dex): `HeaderSpaceController.HeaderSpaceViewHolder.updateHeight()` sets the first Space's height to `MainPanelHeaderController.getLayoutParams().height`. That field starts as `FrameLayout.LayoutParams(-1, -1)` (MATCH_PARENT, hence 2047). The plugin hands the host a `Consumer<FrameLayout.LayoutParams>` through `ControlCenterHeader.setLayoutParams(...)`; the host is expected to call it with the real header params, after which the plugin calls `MainPanelContentDistributor.updateHeaderSpaceHeight()`. Our ControlCenterHeader is a no-op proxy, so the consumer is never called.
+- `com.kashi.ios.IosLayout` extends `ModsCenter.NewGridLayoutManager` (modded plugin); in the normal (non-iOS) mode it behaves as the standard grid manager.
+
+v0.31: PluginDependency captures that Consumer; Stage4 calls `PluginDependency.applyHeader(302)` after getControlCenterContent and again after showPanel (302 = height of the empty header FrameLayout seen in the tree).
