@@ -38,8 +38,38 @@ final class PluginPatches {
         catch (Throwable t) { out.line("PATCH UserTrackerImpl failed: " + t); }
         try { patchWindowUtils(plugin, out); }
         catch (Throwable t) { out.line("PATCH WindowUtils failed: " + t); }
+        try { patchFrameProvider(plugin, out); }
+        catch (Throwable t) { out.line("PATCH FrameCallbackProvider failed: " + t); }
         try { guardControllerTree(plugin, out); }
         catch (Throwable t) { out.line("PATCH controller tree guard failed: " + t); }
+    }
+
+    // ---------------------------------------------------------------- miuix animation frame provider
+
+    private static int frameSkips = 0;
+
+    /**
+     * v0.25/v0.26 logs: miuix AnimationHandler$FrameCallbackProvider33.postFrameCallback calls Choreographer.postVsyncCallback (API 33) on the main
+     * thread, which killed SystemUI. Skip the call (animations simply do not tick); the main panel is drawn with forced rest state anyway.
+     */
+    private static void patchFrameProvider(ClassLoader plugin, final Contract.Sink out) throws Throwable {
+        final String cn = "miuix.animation.physics.AnimationHandler$FrameCallbackProvider33";
+        try { dumpMembers(plugin.loadClass("miuix.animation.physics.AnimationHandler"), out, "PATCH members"); } catch (Throwable t) { out.line("PATCH AnimationHandler dump: " + t); }
+        Class<?> c = plugin.loadClass(cn);
+        dumpMembers(c, out, "PATCH members");
+        XC_MethodHook h = new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                if (frameSkips++ < 3) out.line("PATCH FrameCallbackProvider33.postFrameCallback skipped (API 33 postVsyncCallback)");
+                param.setResult(null);
+            }
+        };
+        int n = 0;
+        try { n = hookAll(plugin, c, "postFrameCallback", h, out); }
+        catch (Throwable t) {
+            try { XposedHelpers.findAndHookMethod(cn, plugin, "postFrameCallback", h); n = 1; }
+            catch (Throwable t2) { out.line("PATCH FrameCallbackProvider33 hook failed: " + t + " / " + t2); }
+        }
+        out.line("PATCH hooked FrameCallbackProvider33.postFrameCallback x" + n);
     }
 
     // ---------------------------------------------------------------- controller tree

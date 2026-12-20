@@ -1,1 +1,1 @@
-Probe v0.26: drop Choreographer shims (made miuix pick API33 provider), WindowUtils void out-param, idle guards, keep part B report
+Probe v0.27: exclude Choreographer shims in gradle, skip Provider33 postFrameCallback, main-loop guard

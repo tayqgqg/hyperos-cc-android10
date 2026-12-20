@@ -297,6 +297,7 @@ final class Stage4 {
 
             installDeathHooks(bout);
             if (!new File(filesDir, "hypercc_noguard").exists()) installGuards(plugin, bout);
+            if (!new File(filesDir, "hypercc_nomainguard").exists()) installMainGuard(bout);
             final java.util.concurrent.atomic.AtomicBoolean stopSampler = new java.util.concurrent.atomic.AtomicBoolean(false);
             startSampler(new File(filesDir, "hypercc_mainstack.txt"), stopSampler);
             // ---- B: onCreate -> getControlCenterContent -> onDestroy ----
@@ -527,6 +528,44 @@ final class Stage4 {
             XposedHelpers.findAndHookMethod(cls, plugin, method, a);
             bout.line("guard ok: " + label);
         } catch (Throwable t) { bout.line("guard failed: " + cls + "#" + method + ": " + t); }
+    }
+
+    /** True if the throwable (or a cause) passed through plugin / miuix / MIUI-volume / MiPlay code. */
+    private static boolean pluginFault(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause())
+            for (StackTraceElement f : c.getStackTrace()) {
+                String n = f.getClassName();
+                if (n.startsWith("miui.systemui.") || n.startsWith("miuix.") || n.startsWith("miui.miuixbasewidget.") || n.startsWith("com.android.systemui.miui.")
+                        || n.startsWith("com.android.systemui.MiPlay")) return true;
+            }
+        return false;
+    }
+
+    /**
+     * Catch-all for the main thread: runs a nested Looper.loop() inside one message and swallows exceptions that came out of plugin code, so one
+     * failing animation/idle callback does not take SystemUI down and the rest of the report (and render2/render3) can still be written.
+     * Anything not from plugin code, or more than 300 of them, is rethrown. Disable with the file hypercc_nomainguard.
+     */
+    private static void installMainGuard(final Contract.Sink bout) {
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override public void run() {
+                bout.line("MAINGUARD nested main loop entered");
+                int swallowed = 0;
+                while (true) {
+                    try { Looper.loop(); return; }
+                    catch (Throwable t) {
+                        boolean plugin = pluginFault(t);
+                        if (!plugin || ++swallowed > 300) {
+                            bout.line("MAINGUARD rethrow (" + (plugin ? "limit reached" : "not from plugin code") + "): " + chain(t));
+                            if (t instanceof RuntimeException) throw (RuntimeException) t;
+                            if (t instanceof Error) throw (Error) t;
+                            throw new RuntimeException(t);
+                        }
+                        if (swallowed <= 25) bout.line("MAINGUARD swallowed #" + swallowed + ": " + chain(t));
+                    }
+                }
+            }
+        });
     }
 
     /** Idle handler queueIdle(): swallow the exception and return false (remove the handler). */

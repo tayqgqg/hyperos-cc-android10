@@ -22,3 +22,11 @@ v0.25:
 - mainstack: with the main thread free, the secondary panels (MiPlay detail view, volume panel) initialise from idle handlers.
 
 v0.26: Choreographer shims removed; WindowUtils hook fills out-params of void methods (and converts for *Dp); idle-handler guard for `secondary.volume.a` / `secondary.media.a`; a run that skips part B writes `hypercc_probe_noB.txt` instead of overwriting `hypercc_probe.txt`.
+
+# Probe result 22 (v0.26 run) / v0.27
+
+- Same crash as v0.25 although the Choreographer shims were gone from the zip: `unzip -o` does not delete files, so the repo still held the v0.25 shim sources and CI kept building them. The persisting crash is consistent with miuix choosing `FrameCallbackProvider33` because `Choreographer$VsyncCallback` resolves.
+- Progress: WindowUtils hooks work (`getScreenSize (void) filled 1 out-param(s) with 1080x2047`), idle guards installed, panels initialise on idle (media: `MiPlayVolumeBar` -> `SeekBarBackGroundShapeDrawable.startUnPressedAnim` -> same NoSuchMethodError; volume: `MiuiColorTransitionAnim.transition`).
+- DeviceControlPanelController: `UserStructure.<init>` calls `Context.createContextAsUser` (API 30) via ControlsControllerImpl (device controls, not needed for the main panel yet).
+
+v0.27: build.gradle excludes `android/view/Choreographer*` from the shim sources (so stale files cannot be built); skip `FrameCallbackProvider33.postFrameCallback` if it is ever used; nested main-loop guard (`MAINGUARD`) swallowing exceptions from plugin code so the run reaches render2/render3; AnimationHandler member dump.

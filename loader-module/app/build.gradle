@@ -2,10 +2,10 @@ plugins { id 'com.android.application' }
 android {
     namespace 'id.hyperoscc.probe'
     compileSdk 34
-    defaultConfig { applicationId 'id.hyperoscc.probe'; minSdk 29; targetSdk 29; versionCode 27; versionName '0.26-probe' }
+    defaultConfig { applicationId 'id.hyperoscc.probe'; minSdk 29; targetSdk 29; versionCode 28; versionName '0.27-probe' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     // Stage 2: ship the generated host interfaces inside the module so the plugin classloader can resolve them.
-    sourceSets { main { java.srcDirs += ['../../host-interfaces/src', '../../host-shims/src', '../../host-overrides/src'] } }
+    sourceSets { main { java.srcDirs += ['../../host-interfaces/src', '../../host-shims/src', '../../host-overrides/src']; java.exclude 'android/view/Choreographer*' } }
     buildTypes { release { minifyEnabled false } }
 }
 dependencies { compileOnly project(':xposed-stub'); compileOnly project(':host-compile-stubs') }
