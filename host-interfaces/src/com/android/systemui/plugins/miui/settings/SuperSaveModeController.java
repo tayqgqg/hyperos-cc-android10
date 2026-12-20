@@ -4,9 +4,9 @@ package com.android.systemui.plugins.miui.settings;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface SuperSaveModeController {
-    void addCallback(com.android.systemui.plugins.miui.settings.SuperSaveModeController.SuperSaveModeChangeListener p0);
-    boolean isActive();
-    void removeCallback(com.android.systemui.plugins.miui.settings.SuperSaveModeController.SuperSaveModeChangeListener p0);
+    default void addCallback(com.android.systemui.plugins.miui.settings.SuperSaveModeController.SuperSaveModeChangeListener p0) {}
+    default boolean isActive() { return false; }
+    default void removeCallback(com.android.systemui.plugins.miui.settings.SuperSaveModeController.SuperSaveModeChangeListener p0) {}
     interface SuperSaveModeChangeListener {
     }
 }

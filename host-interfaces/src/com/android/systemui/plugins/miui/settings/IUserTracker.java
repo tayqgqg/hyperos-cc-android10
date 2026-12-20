@@ -4,9 +4,9 @@ package com.android.systemui.plugins.miui.settings;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface IUserTracker {
-    void addCallback(com.android.systemui.plugins.miui.settings.IUserTracker.Callback p0, java.util.concurrent.Executor p1);
-    int getUserId();
-    void removeCallback(com.android.systemui.plugins.miui.settings.IUserTracker.Callback p0);
+    default void addCallback(com.android.systemui.plugins.miui.settings.IUserTracker.Callback p0, java.util.concurrent.Executor p1) {}
+    default int getUserId() { return 0; }
+    default void removeCallback(com.android.systemui.plugins.miui.settings.IUserTracker.Callback p0) {}
     interface Callback {
     }
 }

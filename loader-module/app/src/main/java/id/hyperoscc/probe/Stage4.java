@@ -286,6 +286,11 @@ final class Stage4 {
                     if (prevHandler != null) prevHandler.uncaughtException(t, e);
                 }
             });
+            // One shot: without this, a crash after part B (v0.21: leaked frame callbacks) restarted SystemUI over and over while the marker stayed.
+            if (!new File(filesDir, "hypercc_repeat").exists()) {
+                boolean d1 = new File(filesDir, "hypercc_oncreate").delete(), d2 = new File("/sdcard/Download/hypercc_oncreate").delete();
+                bout.line("part B marker removed (one shot; create hypercc_repeat to keep running): " + d1 + "/" + d2);
+            }
             bout.line("part B: onCreate on main thread (sentinel set)");
             flush.run();
 
@@ -315,7 +320,7 @@ final class Stage4 {
                             try {
                                 Object v = content.getClass().getMethod("getContentView").invoke(content);
                                 bout.line("B getContentView -> " + (v == null ? "null" : v.getClass().getName()));
-                                if (v instanceof android.view.View && !new File(filesDir, "hypercc_norender").exists()) describeAndRender((android.view.View) v, sysui, filesDir, bout);
+                                if (v instanceof android.view.View && !new File(filesDir, "hypercc_norender").exists()) describeAndRender((android.view.View) v, content, sysui, filesDir, bout);
                             }
                             catch (Throwable t) { bout.line("B getContentView FAILED: " + chain(t)); }
                             try { Object st = content.getClass().getMethod("getExpandState").invoke(content); bout.line("B getExpandState -> " + (st == null ? "null" : st.getClass().getName() + " = " + st)); }
@@ -349,7 +354,7 @@ final class Stage4 {
     }
 
     /** Lays the plugin's root view out at screen size (not attached to any window), lists its tree and draws it to hypercc_render.png. */
-    private static void describeAndRender(android.view.View v, Context sysui, File filesDir, Contract.Sink bout) {
+    private static void describeAndRender(android.view.View v, Object content, Context sysui, File filesDir, Contract.Sink bout) {
         try {
             DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
             int w = dm.widthPixels, h = dm.heightPixels;
@@ -359,20 +364,35 @@ final class Stage4 {
             bout.line("B view measured " + v.getMeasuredWidth() + "x" + v.getMeasuredHeight());
             int[] budget = { 70 };
             tree(v, 0, 5, budget, bout);
-            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
-            cv.drawColor(0xFF303030);
-            v.draw(cv);
-            int[] px = new int[w * h];
-            bmp.getPixels(px, 0, w, 0, 0, w, h);
-            int diff = 0;
-            for (int p : px) if (p != 0xFF303030) diff++;
-            bout.line("B render: " + (100L * diff / px.length) + "% of pixels differ from the background");
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(new File(filesDir, "hypercc_render.png"));
-            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo);
-            fo.close();
-            bout.line("B render saved: hypercc_render.png");
+            long pct = drawTo(v, w, h, new File(filesDir, "hypercc_render.png"), bout);
+            if (pct < 1 && content != null) {
+                try {
+                    content.getClass().getMethod("showPanel", boolean.class, boolean.class).invoke(content, Boolean.FALSE, Boolean.FALSE);
+                    bout.line("B showPanel(false,false) returned");
+                    v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
+                    v.layout(0, 0, w, h);
+                    tree(v, 0, 3, new int[] { 25 }, bout);
+                    drawTo(v, w, h, new File(filesDir, "hypercc_render2.png"), bout);
+                } catch (Throwable t) { bout.line("B showPanel render FAILED: " + chain(t)); }
+            }
         } catch (Throwable t) { bout.line("B render FAILED: " + chain(t)); }
+    }
+
+    private static long drawTo(android.view.View v, int w, int h, File png, Contract.Sink bout) throws Throwable {
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
+        cv.drawColor(0xFF303030);
+        v.draw(cv);
+        int[] px = new int[w * h];
+        bmp.getPixels(px, 0, w, 0, 0, w, h);
+        int diff = 0;
+        for (int p : px) if (p != 0xFF303030) diff++;
+        long pct = 100L * diff / px.length;
+        bout.line("B render " + png.getName() + ": " + pct + "% of pixels differ from the background");
+        java.io.FileOutputStream fo = new java.io.FileOutputStream(png);
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo);
+        fo.close();
+        return pct;
     }
 
     private static void tree(android.view.View v, int depth, int maxDepth, int[] budget, Contract.Sink bout) {

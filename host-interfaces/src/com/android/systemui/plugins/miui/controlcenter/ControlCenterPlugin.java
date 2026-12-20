@@ -5,5 +5,5 @@ package com.android.systemui.plugins.miui.controlcenter;
 
 public interface ControlCenterPlugin extends com.android.systemui.plugins.Plugin {
     // INFERRED from MiuiControlCenter (only non-PluginBase public override). Verify against bytecode.
-    ControlCenterContent getControlCenterContent();
+    default ControlCenterContent getControlCenterContent() { return null; }
 }

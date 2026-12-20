@@ -4,9 +4,9 @@ package com.android.systemui.plugins.miui.controlcenter;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface BrightnessControllerBase {
-    void addToggleSlider(com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase p0);
-    android.view.View getBrightnessMirrorBlurProvider();
-    void registerCallbacks();
-    void removeToggleSlider(com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase p0);
-    void unregisterCallbacks();
+    default void addToggleSlider(com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase p0) {}
+    default android.view.View getBrightnessMirrorBlurProvider() { return null; }
+    default void registerCallbacks() {}
+    default void removeToggleSlider(com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase p0) {}
+    default void unregisterCallbacks() {}
 }

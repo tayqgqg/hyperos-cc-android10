@@ -4,5 +4,5 @@ package com.android.systemui.plugins.miui.statusbar;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface MiuiSecurityController {
-    void showDeviceMonitoringDialog();
+    default void showDeviceMonitoringDialog() {}
 }

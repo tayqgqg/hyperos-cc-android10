@@ -4,7 +4,7 @@ package com.android.systemui.plugins.miui.controlcenter;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface ControlCenterSecondary {
-    android.view.View getSecondaryBlurProvider();
-    android.widget.FrameLayout getSecondaryContainer();
-    android.widget.FrameLayout getSecondaryContainerParent();
+    default android.view.View getSecondaryBlurProvider() { return null; }
+    default android.widget.FrameLayout getSecondaryContainer() { return null; }
+    default android.widget.FrameLayout getSecondaryContainerParent() { return null; }
 }

@@ -4,5 +4,5 @@ package com.android.systemui.plugins.miui.shade;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface ShadeHeader {
-    int getType();
+    default int getType() { return 0; }
 }

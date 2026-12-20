@@ -4,6 +4,6 @@ package com.android.systemui.plugins.miui.dump;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface PluginDumpManager {
-    void registerDumpable(java.lang.String p0, com.android.systemui.plugins.miui.dump.Dumpable p1);
-    void unregisterDumpable(java.lang.String p0);
+    default void registerDumpable(java.lang.String p0, com.android.systemui.plugins.miui.dump.Dumpable p1) {}
+    default void unregisterDumpable(java.lang.String p0) {}
 }

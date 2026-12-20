@@ -4,10 +4,10 @@ package com.android.systemui.plugins.miui.shade;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface ShadeSwitchController {
-    void addOnShadeSwitchChangedListener(com.android.systemui.plugins.miui.shade.ShadeSwitchController.OnShadeSwitchChangedListener p0);
-    float getSwitchProgress();
-    boolean getSwitching();
-    void removeOnShadeSwitchChangedListener(com.android.systemui.plugins.miui.shade.ShadeSwitchController.OnShadeSwitchChangedListener p0);
+    default void addOnShadeSwitchChangedListener(com.android.systemui.plugins.miui.shade.ShadeSwitchController.OnShadeSwitchChangedListener p0) {}
+    default float getSwitchProgress() { return 0f; }
+    default boolean getSwitching() { return false; }
+    default void removeOnShadeSwitchChangedListener(com.android.systemui.plugins.miui.shade.ShadeSwitchController.OnShadeSwitchChangedListener p0) {}
     interface OnShadeSwitchChangedListener {
     }
 }

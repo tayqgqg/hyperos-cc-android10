@@ -4,13 +4,13 @@ package com.android.systemui.plugins.miui.qs;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface MiuiQSHost {
-    void addCallback(com.android.systemui.plugins.miui.qs.MiuiQSHost.Callback p0);
-    void changeTiles(java.util.List p0, java.util.List p1);
-    com.android.systemui.plugins.qs.QSTile createTile(java.lang.String p0);
-    java.util.ArrayList getQsFactories();
-    java.util.Collection getTiles();
-    int indexOf(java.lang.String p0);
-    void removeCallback(com.android.systemui.plugins.miui.qs.MiuiQSHost.Callback p0);
+    default void addCallback(com.android.systemui.plugins.miui.qs.MiuiQSHost.Callback p0) {}
+    default void changeTiles(java.util.List p0, java.util.List p1) {}
+    default com.android.systemui.plugins.qs.QSTile createTile(java.lang.String p0) { return null; }
+    default java.util.ArrayList getQsFactories() { return null; }
+    default java.util.Collection getTiles() { return null; }
+    default int indexOf(java.lang.String p0) { return 0; }
+    default void removeCallback(com.android.systemui.plugins.miui.qs.MiuiQSHost.Callback p0) {}
     interface Callback {
     }
 }

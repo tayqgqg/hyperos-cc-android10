@@ -4,6 +4,6 @@ package com.android.systemui.plugins.miui.controlcenter;
 // interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
 
 public interface ControlCenterHeader {
-    java.util.function.Consumer getLayoutParams();
-    void setLayoutParams(java.util.function.Consumer p0);
+    default java.util.function.Consumer getLayoutParams() { return null; }
+    default void setLayoutParams(java.util.function.Consumer p0) {}
 }

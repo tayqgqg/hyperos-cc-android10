@@ -5,8 +5,8 @@ package com.android.systemui.plugins.miui.controlcenter;
 
 public interface ToggleSliderBase {
     interface Listener {
-        void onChanged(com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase p0, boolean p1, boolean p2, int p3, boolean p4);
-        void onStart(int p0);
-        void onStop(int p0);
+        default void onChanged(com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase p0, boolean p1, boolean p2, int p3, boolean p4) {}
+        default void onStart(int p0) {}
+        default void onStop(int p0) {}
     }
 }
