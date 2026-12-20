@@ -1,0 +1,21 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  stubs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Compile host interface stubs against Android 10 SDK
+        run: ./host-interfaces/build.sh
+  audit:
+    # Re-runs the feasibility audit only when the APKs are present (they are not committed).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Run audit if inputs exist
+        run: |
+          if [ -f inputs/MIUISystemUIPlugin.apk ] && [ -f inputs/MiuiSystemUI.apk ]; then ./tools/run_audit.sh; else echo "inputs/ APKs not present, skipping"; fi

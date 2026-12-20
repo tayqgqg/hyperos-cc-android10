@@ -1,0 +1,1158 @@
+[
+ {
+  "class": "Lcom/android/systemui/plugins/ActivityStarter;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 3,
+  "missing": 0,
+  "methods": [
+   [
+    "dismissKeyguardThenExecute",
+    "(Lcom/android/systemui/plugins/ActivityStarter$OnDismissAction;Ljava/lang/Runnable;Z)V"
+   ],
+   [
+    "postStartActivityDismissingKeyguard",
+    "(Landroid/content/Intent;I)V"
+   ],
+   [
+    "startActivity",
+    "(Landroid/content/Intent;Z)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/GlobalActions$GlobalActionsManager;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 4,
+  "missing": 0,
+  "methods": [
+   [
+    "onGlobalActionsHidden",
+    "()V"
+   ],
+   [
+    "onGlobalActionsShown",
+    "()V"
+   ],
+   [
+    "reboot",
+    "(Z)V"
+   ],
+   [
+    "shutdown",
+    "()V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/MediaDataManagerInterface;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 1,
+  "missing": 1,
+  "methods": [
+   [
+    "addArtListener",
+    "(Lcom/android/systemui/plugins/MediaDataManagerInterface$ArtListener;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/NotificationListenerController$NotificationProvider;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 1,
+  "missing": 0,
+  "methods": [
+   [
+    "removeNotification",
+    "(Landroid/service/notification/StatusBarNotification;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/NotificationListenerController;",
+  "iface_of_plugin": true,
+  "in_host": true,
+  "refs": 4,
+  "missing": 1,
+  "methods": [
+   [
+    "getActiveNotifications",
+    "([Landroid/service/notification/StatusBarNotification;)[Landroid/service/notification/StatusBarNotification;"
+   ],
+   [
+    "getCurrentRanking",
+    "(Landroid/service/notification/NotificationListenerService$RankingMap;)Landroid/service/notification/NotificationListenerService$RankingMap;"
+   ],
+   [
+    "onNotificationChannelModified",
+    "(Ljava/lang/String;Landroid/os/UserHandle;Landroid/app/NotificationChannel;I)Z"
+   ],
+   [
+    "onNotificationRemoved",
+    "(Landroid/service/notification/StatusBarNotification;Landroid/service/notification/NotificationListenerService$RankingMap;)Z"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/PluginDependency;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 1,
+  "missing": 0,
+  "methods": [
+   [
+    "get",
+    "(Lcom/android/systemui/plugins/Plugin;Ljava/lang/Class;)Ljava/lang/Object;"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/VolumeDialogController$Callbacks;",
+  "iface_of_plugin": true,
+  "in_host": true,
+  "refs": 2,
+  "missing": 1,
+  "methods": [
+   [
+    "onShowRequested",
+    "(IZI)V"
+   ],
+   [
+    "onVolumeChangedFromKey",
+    "()V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/VolumeDialogController;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 7,
+  "missing": 0,
+  "methods": [
+   [
+    "addCallback",
+    "(Lcom/android/systemui/plugins/VolumeDialogController$Callbacks;Landroid/os/Handler;)V"
+   ],
+   [
+    "getState",
+    "()V"
+   ],
+   [
+    "notifyVisible",
+    "(Z)V"
+   ],
+   [
+    "removeCallback",
+    "(Lcom/android/systemui/plugins/VolumeDialogController$Callbacks;)V"
+   ],
+   [
+    "setRingerMode",
+    "(IZ)V"
+   ],
+   [
+    "setStreamVolume",
+    "(II)V"
+   ],
+   [
+    "userActivity",
+    "()V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/controlcenter/BrightnessControllerBase;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 5,
+  "missing": 5,
+  "methods": [
+   [
+    "addToggleSlider",
+    "(Lcom/android/systemui/plugins/miui/controlcenter/ToggleSliderBase;)V"
+   ],
+   [
+    "getBrightnessMirrorBlurProvider",
+    "()Landroid/view/View;"
+   ],
+   [
+    "registerCallbacks",
+    "()V"
+   ],
+   [
+    "removeToggleSlider",
+    "(Lcom/android/systemui/plugins/miui/controlcenter/ToggleSliderBase;)V"
+   ],
+   [
+    "unregisterCallbacks",
+    "()V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/controlcenter/ControlCenterContent$OnExpandChangedListener;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 6,
+  "missing": 6,
+  "methods": [
+   [
+    "onBlurRatioChanged",
+    "(F)V"
+   ],
+   [
+    "onExpandProgressChanged",
+    "(F)V"
+   ],
+   [
+    "onExpandStateChanged",
+    "(Lcom/android/systemui/plugins/miui/controlcenter/ControlCenterContent$ExpandState;)V"
+   ],
+   [
+    "onExpansionChanged",
+    "(F)V"
+   ],
+   [
+    "onFooterClipChanged",
+    "(Z)V"
+   ],
+   [
+    "onHeaderClipChanged",
+    "(Z)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/controlcenter/ControlCenterHeader;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 2,
+  "missing": 2,
+  "methods": [
+   [
+    "getLayoutParams",
+    "()Ljava/util/function/Consumer;"
+   ],
+   [
+    "setLayoutParams",
+    "(Ljava/util/function/Consumer;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/controlcenter/ControlCenterSecondary;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 3,
+  "missing": 3,
+  "methods": [
+   [
+    "getSecondaryBlurProvider",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getSecondaryContainer",
+    "()Landroid/widget/FrameLayout;"
+   ],
+   [
+    "getSecondaryContainerParent",
+    "()Landroid/widget/FrameLayout;"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/controlcenter/ToggleSliderBase$Listener;",
+  "iface_of_plugin": true,
+  "in_host": false,
+  "refs": 3,
+  "missing": 3,
+  "methods": [
+   [
+    "onChanged",
+    "(Lcom/android/systemui/plugins/miui/controlcenter/ToggleSliderBase;ZZIZ)V"
+   ],
+   [
+    "onStart",
+    "(I)V"
+   ],
+   [
+    "onStop",
+    "(I)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/controls/MiPlayCastingCallback;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 3,
+  "missing": 3,
+  "methods": [
+   [
+    "onCastInfoChanged",
+    "(Ljava/util/Map;)V"
+   ],
+   [
+    "onCastingChanged",
+    "(ZLjava/lang/String;)V"
+   ],
+   [
+    "onMediaDataChanged",
+    "(Ljava/util/Map;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/controls/MiPlayEntranceViewCallback;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 1,
+  "missing": 1,
+  "methods": [
+   [
+    "showEntranceView",
+    "()V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/dump/PluginDumpManager;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 2,
+  "missing": 2,
+  "methods": [
+   [
+    "registerDumpable",
+    "(Ljava/lang/String;Lcom/android/systemui/plugins/miui/dump/Dumpable;)V"
+   ],
+   [
+    "unregisterDumpable",
+    "(Ljava/lang/String;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/dynamicisland/DynamicIslandContent$DynamicIslandViewChangedListener;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 6,
+  "missing": 6,
+  "methods": [
+   [
+    "onDynamicPluginCallback",
+    "(Ljava/lang/String;Landroid/os/Bundle;)V"
+   ],
+   [
+    "onFreeformFakeViewCallback",
+    "(Landroid/view/View;Landroid/view/View;Landroid/view/View;Landroid/view/View;Landroid/view/View;Landroid/os/Bundle;)V"
+   ],
+   [
+    "onIslandViewChanged",
+    "(Landroid/os/Bundle;)Landroid/os/Bundle;"
+   ],
+   [
+    "onNormalFakeViewCallback",
+    "(Landroid/view/View;Landroid/view/View;Landroid/os/Bundle;)V"
+   ],
+   [
+    "onNormalIslandViewCallback",
+    "(Landroid/view/View;Landroid/os/Bundle;)V"
+   ],
+   [
+    "onUpdateAnimView",
+    "(Landroid/view/View;Landroid/view/View;Landroid/view/View;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/dynamicisland/DynamicIslandData;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 15,
+  "missing": 15,
+  "methods": [
+   [
+    "<init>",
+    "()V"
+   ],
+   [
+    "getExtras",
+    "()Landroid/os/Bundle;"
+   ],
+   [
+    "getFakeView",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getKey",
+    "()Ljava/lang/String;"
+   ],
+   [
+    "getPriority",
+    "()Ljava/lang/Integer;"
+   ],
+   [
+    "getProperties",
+    "()Ljava/lang/Integer;"
+   ],
+   [
+    "getTickerData",
+    "()Ljava/lang/String;"
+   ],
+   [
+    "getView",
+    "()Landroid/view/View;"
+   ],
+   [
+    "setExtras",
+    "(Landroid/os/Bundle;)V"
+   ],
+   [
+    "setFakeView",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setKey",
+    "(Ljava/lang/String;)V"
+   ],
+   [
+    "setPriority",
+    "(Ljava/lang/Integer;)V"
+   ],
+   [
+    "setProperties",
+    "(Ljava/lang/Integer;)V"
+   ],
+   [
+    "setTickerData",
+    "(Ljava/lang/String;)V"
+   ],
+   [
+    "setView",
+    "(Landroid/view/View;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/dynamicisland/DynamicIslandGlowEffectLayer;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 2,
+  "missing": 2,
+  "methods": [
+   [
+    "hideGlowEffectLayer",
+    "(Ljava/lang/String;Landroid/window/SurfaceSyncGroup;)V"
+   ],
+   [
+    "showGlowEffectLayer",
+    "(Ljava/lang/String;Landroid/view/View;Landroid/view/View;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/notification/FocusNotificationContent;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 40,
+  "missing": 40,
+  "methods": [
+   [
+    "<init>",
+    "()V"
+   ],
+   [
+    "getDeco",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getDecoDark",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getDecoLand",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getDecoLandDark",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getFocusNotification",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getFocusNotificationDark",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getFocusNotificationDarkModal",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getFocusNotificationModal",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getFocusNotificationViewMap",
+    "()Ljava/util/Map;"
+   ],
+   [
+    "getIslandExpandedView",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getIslandExpandedViewFake",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getKey",
+    "()Ljava/lang/String;"
+   ],
+   [
+    "getSbn",
+    "()Landroid/service/notification/StatusBarNotification;"
+   ],
+   [
+    "getTinyKeyguardView",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getTinyView",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getTinyViewDark",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getTinyViewDarkModal",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getTinyViewKeyguardDark",
+    "()Landroid/view/View;"
+   ],
+   [
+    "getTinyViewModal",
+    "()Landroid/view/View;"
+   ],
+   [
+    "reset",
+    "()V"
+   ],
+   [
+    "setDeco",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setDecoDark",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setDecoLand",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setDecoLandDark",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setFocusNotification",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setFocusNotificationDark",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setFocusNotificationDarkModal",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setFocusNotificationModal",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setFocusNotificationViewMap",
+    "(Ljava/util/Map;)V"
+   ],
+   [
+    "setIslandExpandedView",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setIslandExpandedViewFake",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setKey",
+    "(Ljava/lang/String;)V"
+   ],
+   [
+    "setSbn",
+    "(Landroid/service/notification/StatusBarNotification;)V"
+   ],
+   [
+    "setTinyKeyguardView",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setTinyView",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setTinyViewDark",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setTinyViewDarkModal",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setTinyViewKeyguardDark",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "setTinyViewModal",
+    "(Landroid/view/View;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/notification/NotificationDynamicIslandPlugin$FocusInflationCallback;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 1,
+  "missing": 1,
+  "methods": [
+   [
+    "onFocusInflationFinished",
+    "(Lcom/android/systemui/plugins/miui/notification/FocusNotificationContent;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/qs/MiuiQSHost;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 7,
+  "missing": 7,
+  "methods": [
+   [
+    "addCallback",
+    "(Lcom/android/systemui/plugins/miui/qs/MiuiQSHost$Callback;)V"
+   ],
+   [
+    "changeTiles",
+    "(Ljava/util/List;Ljava/util/List;)V"
+   ],
+   [
+    "createTile",
+    "(Ljava/lang/String;)Lcom/android/systemui/plugins/qs/QSTile;"
+   ],
+   [
+    "getQsFactories",
+    "()Ljava/util/ArrayList;"
+   ],
+   [
+    "getTiles",
+    "()Ljava/util/Collection;"
+   ],
+   [
+    "indexOf",
+    "(Ljava/lang/String;)I"
+   ],
+   [
+    "removeCallback",
+    "(Lcom/android/systemui/plugins/miui/qs/MiuiQSHost$Callback;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/settings/IUserTracker;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 3,
+  "missing": 3,
+  "methods": [
+   [
+    "addCallback",
+    "(Lcom/android/systemui/plugins/miui/settings/IUserTracker$Callback;Ljava/util/concurrent/Executor;)V"
+   ],
+   [
+    "getUserId",
+    "()I"
+   ],
+   [
+    "removeCallback",
+    "(Lcom/android/systemui/plugins/miui/settings/IUserTracker$Callback;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/settings/SuperSaveModeController;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 3,
+  "missing": 3,
+  "methods": [
+   [
+    "addCallback",
+    "(Lcom/android/systemui/plugins/miui/settings/SuperSaveModeController$SuperSaveModeChangeListener;)V"
+   ],
+   [
+    "isActive",
+    "()Z"
+   ],
+   [
+    "removeCallback",
+    "(Lcom/android/systemui/plugins/miui/settings/SuperSaveModeController$SuperSaveModeChangeListener;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/shade/PanelExpandController$Callback;",
+  "iface_of_plugin": true,
+  "in_host": false,
+  "refs": 6,
+  "missing": 6,
+  "methods": [
+   [
+    "onAppearanceChanged",
+    "(ZZ)V"
+   ],
+   [
+    "onBlurRatioChanged",
+    "(F)V"
+   ],
+   [
+    "onExpandHeightChanged",
+    "(FFZZ)V"
+   ],
+   [
+    "onExpansionChanged",
+    "(F)V"
+   ],
+   [
+    "onStretchHeightChanged",
+    "(F)V"
+   ],
+   [
+    "onVisibleChanged",
+    "(Z)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/shade/PanelExpandController;",
+  "iface_of_plugin": true,
+  "in_host": false,
+  "refs": 7,
+  "missing": 7,
+  "methods": [
+   [
+    "addCallback",
+    "(Lcom/android/systemui/plugins/miui/shade/PanelExpandController$Callback;)V"
+   ],
+   [
+    "getAppearance",
+    "()Z"
+   ],
+   [
+    "getBlurRatio",
+    "()F"
+   ],
+   [
+    "getExpandHeight",
+    "()F"
+   ],
+   [
+    "getExpandThresh",
+    "()F"
+   ],
+   [
+    "getVisible",
+    "()Z"
+   ],
+   [
+    "removeCallback",
+    "(Lcom/android/systemui/plugins/miui/shade/PanelExpandController$Callback;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/shade/ShadeHeader;",
+  "iface_of_plugin": true,
+  "in_host": false,
+  "refs": 1,
+  "missing": 1,
+  "methods": [
+   [
+    "getType",
+    "()I"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/shade/ShadeHeaderController;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 5,
+  "missing": 5,
+  "methods": [
+   [
+    "getCombinedHeaderHeight",
+    "()F"
+   ],
+   [
+    "registerHeader",
+    "(Lcom/android/systemui/plugins/miui/shade/ShadeHeader;)V"
+   ],
+   [
+    "transitionTo",
+    "(IZ)V"
+   ],
+   [
+    "transitionTo$default",
+    "(Lcom/android/systemui/plugins/miui/shade/ShadeHeaderController;IZILjava/lang/Object;)V"
+   ],
+   [
+    "unregisterHeader",
+    "(Lcom/android/systemui/plugins/miui/shade/ShadeHeader;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/shade/ShadeSwitchController;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 4,
+  "missing": 4,
+  "methods": [
+   [
+    "addOnShadeSwitchChangedListener",
+    "(Lcom/android/systemui/plugins/miui/shade/ShadeSwitchController$OnShadeSwitchChangedListener;)V"
+   ],
+   [
+    "getSwitchProgress",
+    "()F"
+   ],
+   [
+    "getSwitching",
+    "()Z"
+   ],
+   [
+    "removeOnShadeSwitchChangedListener",
+    "(Lcom/android/systemui/plugins/miui/shade/ShadeSwitchController$OnShadeSwitchChangedListener;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/miui/statusbar/MiuiSecurityController;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 1,
+  "missing": 1,
+  "methods": [
+   [
+    "showDeviceMonitoringDialog",
+    "()V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/DetailAdapter;",
+  "iface_of_plugin": true,
+  "in_host": true,
+  "refs": 14,
+  "missing": 6,
+  "methods": [
+   [
+    "createDetailView",
+    "(Landroid/content/Context;Landroid/view/View;Landroid/view/ViewGroup;)Landroid/view/View;"
+   ],
+   [
+    "getBackgroundBlendColors",
+    "()[I"
+   ],
+   [
+    "getBackgroundColor",
+    "()I"
+   ],
+   [
+    "getButtonBackgroundColor",
+    "()Landroid/content/res/ColorStateList;"
+   ],
+   [
+    "getButtonTextColor",
+    "()I"
+   ],
+   [
+    "getMetricsCategory",
+    "()I"
+   ],
+   [
+    "getSettingsIntent",
+    "()Landroid/content/Intent;"
+   ],
+   [
+    "getTitle",
+    "()Ljava/lang/CharSequence;"
+   ],
+   [
+    "getTitleTextColor",
+    "()I"
+   ],
+   [
+    "getToggleEnabled",
+    "()Z"
+   ],
+   [
+    "getToggleState",
+    "()Ljava/lang/Boolean;"
+   ],
+   [
+    "getToggleVisible",
+    "()Z"
+   ],
+   [
+    "hasHeader",
+    "()Z"
+   ],
+   [
+    "setToggleState",
+    "(Z)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/QSFactory;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 1,
+  "missing": 0,
+  "methods": [
+   [
+    "createTile",
+    "(Ljava/lang/String;Z)Lcom/android/systemui/plugins/qs/QSTile;"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/QSIconView;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 5,
+  "missing": 4,
+  "methods": [
+   [
+    "<init>",
+    "(Landroid/content/Context;Landroid/util/AttributeSet;)V"
+   ],
+   [
+    "addView",
+    "(Landroid/view/View;)V"
+   ],
+   [
+    "getContext",
+    "()Landroid/content/Context;"
+   ],
+   [
+    "setFocusable",
+    "(Z)V"
+   ],
+   [
+    "setTranslationX",
+    "(F)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/QSTile$BooleanState;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 1,
+  "missing": 0,
+  "methods": [
+   [
+    "<init>",
+    "()V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/QSTile$Callback;",
+  "iface_of_plugin": true,
+  "in_host": true,
+  "refs": 1,
+  "missing": 0,
+  "methods": [
+   [
+    "onStateChanged",
+    "(Lcom/android/systemui/plugins/qs/QSTile$State;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/QSTile$Icon;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 3,
+  "missing": 0,
+  "methods": [
+   [
+    "<init>",
+    "()V"
+   ],
+   [
+    "getDrawable",
+    "(Landroid/content/Context;)Landroid/graphics/drawable/Drawable;"
+   ],
+   [
+    "getInvisibleDrawable",
+    "(Landroid/content/Context;)Landroid/graphics/drawable/Drawable;"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/QSTile$State;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 2,
+  "missing": 0,
+  "methods": [
+   [
+    "<init>",
+    "()V"
+   ],
+   [
+    "copy",
+    "()Lcom/android/systemui/plugins/qs/QSTile$State;"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/qs/QSTile;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 19,
+  "missing": 3,
+  "methods": [
+   [
+    "addCallback",
+    "(Lcom/android/systemui/plugins/qs/QSTile$Callback;)V"
+   ],
+   [
+    "click",
+    "()V"
+   ],
+   [
+    "destroy",
+    "()V"
+   ],
+   [
+    "getDetailAdapter",
+    "()Ljava/lang/Object;"
+   ],
+   [
+    "getState",
+    "()Lcom/android/systemui/plugins/qs/QSTile$State;"
+   ],
+   [
+    "getTileLabel",
+    "()Ljava/lang/CharSequence;"
+   ],
+   [
+    "getTileSpec",
+    "()Ljava/lang/String;"
+   ],
+   [
+    "isAvailable",
+    "()Z"
+   ],
+   [
+    "isConnected",
+    "()Z"
+   ],
+   [
+    "longClick",
+    "()V"
+   ],
+   [
+    "refreshState",
+    "()V"
+   ],
+   [
+    "removeCallback",
+    "(Lcom/android/systemui/plugins/qs/QSTile$Callback;)V"
+   ],
+   [
+    "removeCallbacks",
+    "()V"
+   ],
+   [
+    "removeCallbacksByType",
+    "(I)V"
+   ],
+   [
+    "secondaryClick",
+    "()V"
+   ],
+   [
+    "setDetailListening",
+    "(Z)V"
+   ],
+   [
+    "setListening",
+    "(Ljava/lang/Object;Z)V"
+   ],
+   [
+    "setTileSpec",
+    "(Ljava/lang/String;)V"
+   ],
+   [
+    "userSwitch",
+    "(I)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/plugins/statusbar/StatusBarStateController;",
+  "iface_of_plugin": false,
+  "in_host": true,
+  "refs": 3,
+  "missing": 0,
+  "methods": [
+   [
+    "addCallback",
+    "(Lcom/android/systemui/plugins/statusbar/StatusBarStateController$StateListener;)V"
+   ],
+   [
+    "getState",
+    "()I"
+   ],
+   [
+    "removeCallback",
+    "(Lcom/android/systemui/plugins/statusbar/StatusBarStateController$StateListener;)V"
+   ]
+  ]
+ },
+ {
+  "class": "Lcom/android/systemui/utils/coroutines/flow/FlowConflatedKt;",
+  "iface_of_plugin": false,
+  "in_host": false,
+  "refs": 1,
+  "missing": 1,
+  "methods": [
+   [
+    "conflatedCallbackFlow",
+    "(Lkotlin/jvm/functions/Function2;)Lkotlinx/coroutines/flow/Flow;"
+   ]
+  ]
+ }
+]

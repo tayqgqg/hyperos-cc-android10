@@ -1,0 +1,28 @@
+# hyperos-cc-android10
+
+Upaya membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
+
+**Status: riset dan fondasi. Belum ada build yang bisa dipasang.** Baca [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md).
+
+## Isi
+
+- `docs/FEASIBILITY.md` hasil audit, arsitektur yang disarankan, status per fase
+- `tools/` skrip audit (`run_audit.sh`), ekstraktor referensi dex, pembuat stub
+- `data/` hasil audit mentah (`framework_result.tsv`, `host_surface.json`; `plugin_refs.json` dibuat ulang oleh skrip)
+- `host-interfaces/` stub interface `com.android.systemui.plugins.miui.*` yang dibutuhkan plugin (`build.sh` untuk cek kompilasi)
+- `.github/workflows/ci.yml` CI: kompilasi stub; audit ulang bila APK ada di `inputs/`
+
+## Menjalankan ulang audit
+
+```bash
+# letakkan APK (tidak di-commit) di inputs/
+cp MIUISystemUIPlugin.apk MiuiSystemUI.apk inputs/
+./tools/run_audit.sh
+./host-interfaces/build.sh
+```
+
+Butuh python3, JDK 17+, curl. `android.jar` API 29/34 diunduh otomatis dari `Sable/android-platforms`.
+
+## Catatan
+
+APK Xiaomi tidak disertakan di repo ini. Jangan commit APK ke repo publik.

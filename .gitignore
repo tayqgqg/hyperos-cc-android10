@@ -1,0 +1,4 @@
+inputs/*.apk
+build/
+*.class
+data/plugin_refs.json

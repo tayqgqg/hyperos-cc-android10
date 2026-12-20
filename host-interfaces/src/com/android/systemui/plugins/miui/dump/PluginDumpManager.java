@@ -1,0 +1,9 @@
+package com.android.systemui.plugins.miui.dump;
+
+// GENERATED from plugin dex method references (MIUISystemUIPlugin 17.1.5.51.0). Callable surface only;
+// interfaces the plugin *implements* (marked IMPLEMENTED) need their abstract methods completed from the implementer classes.
+
+public interface PluginDumpManager {
+    void registerDumpable(java.lang.String p0, com.android.systemui.plugins.miui.dump.Dumpable p1);
+    void unregisterDumpable(java.lang.String p0);
+}
