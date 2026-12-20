@@ -253,6 +253,7 @@ final class Stage4 {
             Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
                 @Override public void uncaughtException(Thread t, Throwable e) {
                     try { bout.line("UNCAUGHT on thread \"" + t.getName() + "\": " + chain(e)); } catch (Throwable ignored) {}
+                    if (swallowable(t, e)) { try { bout.line("GUARD swallowed uncaught exception on plugin thread \"" + t.getName() + "\" (SystemUI kept alive)"); } catch (Throwable ignored) {} return; }
                     if (prevHandler != null) prevHandler.uncaughtException(t, e);
                 }
             });
@@ -260,6 +261,7 @@ final class Stage4 {
             flush.run();
 
             installDeathHooks(bout);
+            if (!new File(filesDir, "hypercc_noguard").exists()) installGuards(plugin, bout);
             final java.util.concurrent.atomic.AtomicBoolean stopSampler = new java.util.concurrent.atomic.AtomicBoolean(false);
             startSampler(new File(filesDir, "hypercc_mainstack.txt"), stopSampler);
             // ---- B: onCreate -> getControlCenterContent -> onDestroy ----
@@ -332,6 +334,44 @@ final class Stage4 {
     }
 
     private static String safeName(Resources r, int id) { try { return r.getResourceName(id); } catch (Throwable t) { return "NOT FOUND"; } }
+
+    /** Plugin code that hits API-29 gaps on a background thread would kill SystemUI; skip those exceptions so the probe can go on and report. */
+    static boolean swallowable(Thread t, Throwable e) {
+        try {
+            if (t == Looper.getMainLooper().getThread()) return false;
+            String n = t.getName();
+            if (n == null || n.equals("ConnectivityThread")) return false; // shared system thread: guarded per method instead
+            for (Throwable c = e; c != null; c = c.getCause())
+                for (StackTraceElement f : c.getStackTrace()) if (f.getClassName().startsWith("miui.systemui.")) return true;
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    private static void guard(ClassLoader plugin, final Contract.Sink bout, final String cls, String method, Object... paramTypes) {
+        try {
+            Object[] a = new Object[paramTypes.length + 1];
+            System.arraycopy(paramTypes, 0, a, 0, paramTypes.length);
+            final String label = cls + "#" + method;
+            a[paramTypes.length] = new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (param.hasThrowable()) {
+                            bout.line("GUARD swallowed in " + label + ": " + chain(param.getThrowable()));
+                            param.setResult(null);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            };
+            XposedHelpers.findAndHookMethod(cls, plugin, method, a);
+            bout.line("guard ok: " + label);
+        } catch (Throwable t) { bout.line("guard failed: " + cls + "#" + method + ": " + t); }
+    }
+
+    private static void installGuards(ClassLoader plugin, Contract.Sink bout) {
+        // v0.16 log: Network.getNetId() does not exist on Android 10 (ConnectivityThread); unregisterReceiver of an unregistered receiver (PluginBg).
+        guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onAvailable", "android.net.Network");
+        guard(plugin, bout, "miui.systemui.broadcast.UserBroadcastDispatcher$RegisterReceiverRunnable", "run");
+    }
 
     /** Logs who asks the process to die (exit / killProcess) with a stack, before it happens. */
     private static void installDeathHooks(final Contract.Sink bout) {
