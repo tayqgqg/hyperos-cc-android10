@@ -1,5 +1,6 @@
-Probe v0.2: report through Vector log, log hook lifecycle, add /sdcard plugin path
+Probe v0.3: bridge pass with generated host interfaces; record probe run 1
 
-- Mirror every probe line to XposedBridge.log (readable in Vector > Logs, no logcat/root needed)
-- Log handleLoadPackage per process, hook installed, onCreate fired
-- Also look for the plugin APK in /sdcard/Download so the Magisk payload module is optional
+- Probe pass 2 puts host-interfaces/ (packaged in the module APK) between the plugin and SystemUI
+- Report only external missing classes; compare baseline vs bridged load counts
+- host-compile-stubs gradle module for compile-only placeholders
+- docs/PROBE_RESULT_1.md: 1/17 interfaces, 699/1087 classes load on Poco F1 MIUI 12.0.3

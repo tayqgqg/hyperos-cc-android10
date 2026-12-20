@@ -31,6 +31,11 @@ Mulai v0.2 setiap baris probe juga ditulis lewat log Vector. Buka **Vector > Log
 Lokasi APK plugin yang dicoba (berurutan): `/system/etc/hyperos_cc/`, `/sdcard/Download/`, `/data/local/tmp/`.
 Jadi modul Magisk payload boleh dilewati: cukup taruh `MIUISystemUIPlugin.apk` di folder Download HP.
 
+## Probe v0.3 (Stage 2)
+Probe menjalankan dua pass dan menulis keduanya ke Vector Logs: pass 1 = baseline, pass 2 = dengan stub interface dari `host-interfaces/`
+yang dipaketkan di dalam modul. Bandingkan baris `loaded OK / failed` kedua pass dan baris `external classes still missing`.
+Laporan lengkap juga ada di `/data/user_de/0/com.android.systemui/files/hypercc_probe.txt` (baca dengan root, bukan lewat `/data/user/0`).
+
 ## Keamanan
 - Probe berjalan di thread latar, menunggu 10 detik setelah SystemUI start, dibungkus try/catch dan tidak mengubah UI.
 - Kalau SystemUI tetap bermasalah: matikan modul HyperCC Probe di Vector, atau matikan modul payload di Magisk. Kalau tidak bisa masuk sistem, hapus `/data/adb/modules/hypercc_plugin_payload` lewat TWRP.

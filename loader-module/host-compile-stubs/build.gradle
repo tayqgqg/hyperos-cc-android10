@@ -1,0 +1,4 @@
+plugins { id 'java-library' }
+java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
+// Placeholders for interfaces that already exist inside SystemUI (compile-only, never packaged).
+sourceSets { main { java { srcDirs = ['../../host-interfaces/compile-only'] } } }
