@@ -425,6 +425,64 @@ final class Stage4 {
         layoutAt(v, w, h);
         tree(v, 0, 6, new int[] { 60 }, bout);
         drawTo(v, w, h, new File(filesDir, "hypercc_render3.png"), bout);
+        // v0.27 log: all three renders were empty because the recycler lays its items out BELOW the screen (first Space is 2047 px high, the
+        // first real item starts at y=2064) and every ancestor clips its children. Draw the whole content height with clipping off.
+        try {
+            int[] ext = { h };
+            maxBottom(v, 0, 0, ext);
+            int th = Math.min(Math.max(h, ext[0]), 4096);
+            unclip(v);
+            bout.line("B render4: content bottom=" + ext[0] + " bitmap height=" + th);
+            drawTo(v, w, th, new File(filesDir, "hypercc_render4.png"), bout);
+        } catch (Throwable t) { bout.line("B render4 FAILED: " + chain(t)); }
+        try {
+            android.view.View rv = findByName(v, "MainPanelRecyclerView", 0);
+            if (rv instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) rv;
+                for (int i = 0; i < g.getChildCount() && i < 12; i++) bout.line("B item " + itemInk(g.getChildAt(i)));
+            } else bout.line("B item: MainPanelRecyclerView not found");
+        } catch (Throwable t) { bout.line("B item FAILED: " + chain(t)); }
+    }
+
+    private static void maxBottom(android.view.View v, int offX, int offY, int[] ext) {
+        if (v.getVisibility() != android.view.View.VISIBLE || v.getWidth() == 0 || v.getHeight() == 0) return;
+        ext[0] = Math.max(ext[0], offY + v.getHeight());
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                android.view.View c = g.getChildAt(i);
+                maxBottom(c, offX + c.getLeft(), offY + c.getTop() - v.getScrollY(), ext);
+            }
+        }
+    }
+
+    private static void unclip(android.view.View v) {
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            g.setClipChildren(false); g.setClipToPadding(false);
+            for (int i = 0; i < g.getChildCount(); i++) unclip(g.getChildAt(i));
+        }
+    }
+
+    private static android.view.View findByName(android.view.View v, String simpleName, int depth) {
+        if (v.getClass().getSimpleName().equals(simpleName)) return v;
+        if (depth > 8 || !(v instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup g = (android.view.ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) { android.view.View r = findByName(g.getChildAt(i), simpleName, depth + 1); if (r != null) return r; }
+        return null;
+    }
+
+    /** Draws one child on a transparent bitmap of its own size and reports how many pixels were painted. */
+    private static String itemInk(android.view.View c) {
+        String head = c.getClass().getSimpleName() + " @" + c.getLeft() + "," + c.getTop() + " " + c.getWidth() + "x" + c.getHeight() + " vis=" + c.getVisibility() + " a=" + c.getAlpha();
+        if (c.getWidth() <= 0 || c.getHeight() <= 0 || c.getHeight() > 4096) return head + " ink=n/a";
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(c.getWidth(), c.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        c.draw(new android.graphics.Canvas(b));
+        int[] px = new int[c.getWidth() * c.getHeight()];
+        b.getPixels(px, 0, c.getWidth(), 0, 0, c.getWidth(), c.getHeight());
+        int n = 0;
+        for (int p : px) if ((p >>> 24) != 0) n++;
+        return head + " ink=" + (100L * n / px.length) + "%";
     }
 
     /** Puts every visible view at rest (alpha 1, no translation, scale 1) so a panel whose enter animation never ran can still be drawn. */

@@ -30,3 +30,11 @@ v0.26: Choreographer shims removed; WindowUtils hook fills out-params of void me
 - DeviceControlPanelController: `UserStructure.<init>` calls `Context.createContextAsUser` (API 30) via ControlsControllerImpl (device controls, not needed for the main panel yet).
 
 v0.27: build.gradle excludes `android/view/Choreographer*` from the shim sources (so stale files cannot be built); skip `FrameCallbackProvider33.postFrameCallback` if it is ever used; nested main-loop guard (`MAINGUARD`) swallowing exceptions from plugin code so the run reaches render2/render3; AnimationHandler member dump.
+
+# Probe result 23 (v0.27 run) / v0.28
+
+- First complete part B run: showPanel returned, MAINGUARD swallowed the leftover `Choreographer$VsyncCallback` NoClassDefFoundError, render2/render3 written, getExpandState = EXPANDED, onDestroy returned, "part B finished". SystemUI stayed alive.
+- The animation did run now (alpha/scale/translation of the items are at rest values), but render, render2, render3 are all 0%.
+- Layout: MainPanelRecyclerView (825x2047) holds a Space of 825x2047 at y=0, then MediaPlayerPanel @17,2064, ToggleSliderView @17,2477 and @17,2890, a LinearLayout @0,3322. Every item is below the visible area and the ancestors clip, so nothing is drawn.
+
+v0.28: render4 draws the full content height (up to 4096 px) with clipping disabled; `B item` lines report how many pixels each recycler child paints on its own.

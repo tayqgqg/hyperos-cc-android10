@@ -1,1 +1,1 @@
-Probe v0.27: exclude Choreographer shims in gradle, skip Provider33 postFrameCallback, main-loop guard
+Probe v0.28: render4 full-height unclipped, per-item ink report
