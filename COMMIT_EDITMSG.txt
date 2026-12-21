@@ -1,11 +1,15 @@
-Probe v0.39.29: fix the build (stale TileState.java), same changes as 0.39.28
+Probe v0.39.30: media card taps handled by the module
 
-The v0.39.28 build failed at TileState.java:50 (Cards.BRIDGE): the old file
-from v0.39.27 stayed in the repo because unzip does not delete files. It is
-now an empty class so unzip -o overwrites it.
+The v0.39.29 log had no "MEDIA call" line at all: the plugin never called our
+MediaPlayerAdapter for play/prev/next or a card tap, and opened the stock music
+app (com.miui.player) instead.
 
-Same changes as v0.39.28: TileFix wraps tiles and their callbacks so
-State.spec is set (tiles dim again); media card: tap opens the playing
-app, card click right after a button press is ignored, next/prev fall back
-to media keys, long press opens the sound panel, every adapter call is
-logged. Untested on device.
+LongPress now catches a short tap inside MediaPlayerPanel on ACTION_UP, cancels
+the touch for the plugin and calls Media.tap(): the button under the finger is
+found by its icon resource (ImageView.mResource), its id / content description,
+or by position (three small icons in the lower half = prev, play, next), and
+the playing MediaSession is controlled directly. A tap that is not on a button
+opens the launcher activity of the playing session's app (YT Music, ...).
+The card's view tree is logged ("MEDIA tree", 2 x after attach and on the
+first 3 taps) so that a missed button can be fixed from the next log.
+Untested on device.

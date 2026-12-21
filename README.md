@@ -3,13 +3,13 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.29, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.30, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
 - Panel dibuka dengan swipe ke bawah di sisi kanan status bar.
 - Tile, kartu media, dan slider tampil.
-- Kartu media mengikuti sesi media yang aktif (YT Music, Spotify, dll): judul, artis, sampul, dan tombol play/pause/sebelumnya/berikutnya. Ketuk kartu membuka aplikasi pemutarnya; tahan lama kartu (atau tombol perangkat) membuka panel suara/keluaran.
+- Kartu media mengikuti sesi media yang aktif (YT Music, Spotify, dll): judul, artis, sampul, dan tombol play/pause/sebelumnya/berikutnya. Ketuk kartu membuka aplikasi pemutarnya, ketuk tombol play/pause/sebelumnya/berikutnya mengendalikan sesi yang diputar; tahan lama kartu (atau tombol perangkat) membuka panel suara/keluaran.
 - Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level.
 - Latar belakang panel diblur.
 

@@ -33,6 +33,7 @@ final class LongPress implements Runnable {
     private float downX, downY;
     private View target;
     private boolean consuming;
+    private boolean mediaDown; // v0.39.30: the touch started on the media card
 
     LongPress(Context sysui, Handler h, Contract.Sink out, Owner owner, View root) {
         this.sysui = sysui; this.h = h; this.out = out; this.owner = owner; this.root = root;
@@ -47,6 +48,7 @@ final class LongPress implements Runnable {
             h.removeCallbacks(this);
             downX = e.getRawX(); downY = e.getRawY();
             target = find(root, (int) downX, (int) downY);
+            mediaDown = target != null && target.getClass().getSimpleName().equals("MediaPlayerPanel");
             if (target != null) h.postDelayed(this, Math.max(200, ViewConfiguration.getLongPressTimeout() - 60));
             return false;
         }
@@ -54,6 +56,20 @@ final class LongPress implements Runnable {
         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN
                 || (act == MotionEvent.ACTION_MOVE && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > slop)) {
             h.removeCallbacks(this);
+        }
+        if (act == MotionEvent.ACTION_MOVE && mediaDown && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > slop) mediaDown = false;
+        if (act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN) mediaDown = false;
+        if (act == MotionEvent.ACTION_UP && mediaDown) {
+            // v0.39.30: a short tap on the media card. The plugin opened the stock music app for it and never called our adapter:
+            // handle it ourselves (button under the finger, or open the playing app) and cancel the touch for the plugin.
+            mediaDown = false;
+            View t = target;
+            if (t != null && t.isAttachedToWindow() && Media.tap(t, e.getRawX(), e.getRawY())) {
+                MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                owner.cancelTouch(c);
+                c.recycle();
+                return true;
+            }
         }
         return false;
     }

@@ -13,12 +13,16 @@ import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -27,6 +31,10 @@ import java.util.List;
  * it follows the active MediaSession (YT Music, Spotify, ...) and feeds title, artist, cover and the play/pause icon into
  * the controller's MediaInfoListener. The buttons (play/pause, previous, next, tap on the card) go to the session.
  * Disable with files/hypercc_nomedia.
+ *
+ * v0.39.30: the plugin never called the adapter for button or card taps (no "MEDIA call" lines in the v0.39.29 log) and opened the stock
+ * music app instead. Taps on the card are now caught by LongPress before the plugin sees them and handled in tap(): the button under the
+ * finger is found by its icon resource, its id / content description, or its position, and the playing session is controlled directly.
  */
 final class Media {
     private static final String PKG = "miui.systemui.controlcenter.media.";
@@ -75,6 +83,8 @@ final class Media {
             attached = true;
             instance = this;
             out.line("MEDIA attached, listener=" + listener.getClass().getName());
+            main.postDelayed(new DumpTask(), 2500);
+            main.postDelayed(new DumpTask(), 7000);
         } catch (Throwable t) {
             out.line("MEDIA attach FAILED: " + Stage4.chain(t));
             return false;
@@ -269,6 +279,205 @@ final class Media {
             }
             if (onLaunch != null) onLaunch.run();
         } catch (Throwable t) { out.line("MEDIA openApp FAILED: " + Stage4.chain(t)); }
+    }
+
+    // ------------------------------------------------------------------ v0.39.30: taps on the card
+
+    private static final int PLAY = 1, PREV = 2, NEXT = 3, DEVICE = 4;
+    private int tapLogged;
+    private int dumpLogged;
+    private static java.lang.reflect.Field imageResField;
+
+    private final class DumpTask implements Runnable {
+        @Override public void run() {
+            try {
+                View p = findByName(view, "MediaPlayerPanel");
+                if (p != null && dumpLogged++ < 2) dump(p, "after attach");
+            } catch (Throwable t) { out.line("MEDIA dump FAILED: " + Stage4.chain(t)); }
+        }
+    }
+
+    /** Called by LongPress on a short tap inside the MediaPlayerPanel. True = handled here, the plugin must not get the tap. */
+    static boolean tap(View panel, float rawX, float rawY) {
+        Media m = instance;
+        if (m == null || m.current == null) return false;
+        try { return m.handleTap(panel, rawX, rawY); }
+        catch (Throwable t) { m.out.line("MEDIA tap FAILED: " + Stage4.chain(t)); return false; }
+    }
+
+    private boolean handleTap(View panel, float rx, float ry) {
+        if (tapLogged < 3) dump(panel, "tap");
+        List<View> leaves = new ArrayList<View>();
+        collect(panel, leaves);
+        float density = panel.getResources().getDisplayMetrics().density;
+        int slop = Math.round(14 * density);
+        int[] sets = icons4();
+        View hit = null;
+        int role = 0;
+        double bestDist = Double.MAX_VALUE;
+        for (View v : leaves) {
+            int r = roleOf(v, panel, sets);
+            if (r == 0 || !contains(v, rx, ry, slop)) continue;
+            double d = dist(v, rx, ry);
+            if (d < bestDist) { bestDist = d; hit = v; role = r; }
+        }
+        String how = "icon/name";
+        if (role == 0) { // nothing identified by name or icon: the three buttons in the lower half, left to right
+            int[] pos = byPosition(panel, leaves, rx, ry, slop);
+            role = pos[0];
+            how = "position(" + pos[1] + " buttons)";
+        }
+        if (tapLogged++ < 12) out.line("MEDIA tap x=" + (int) rx + " y=" + (int) ry + " role=" + roleName(role) + " by " + (role == 0 ? "none" : how)
+            + (hit != null ? " view=" + hit.getClass().getSimpleName() + "/" + idName(hit) : "") + " session=" + current.getPackageName());
+        long now = SystemClock.uptimeMillis();
+        main.removeCallbacks(launchApp);
+        if (role == 0) { openApp(); return true; }
+        lastButton = now;
+        try { view.performHapticFeedback(0); } catch (Throwable ignored) { }
+        if (role == PLAY) { if (playing()) current.getTransportControls().pause(); else current.getTransportControls().play(); }
+        else if (role == NEXT) skip(true);
+        else if (role == PREV) skip(false);
+        else openOutput();
+        return true;
+    }
+
+    private static String roleName(int r) { return r == PLAY ? "play" : r == PREV ? "prev" : r == NEXT ? "next" : r == DEVICE ? "device" : "card"; }
+
+    /** Resource ids of the icons we hand to the plugin: [prev, next, device, play...]. */
+    private int[] icons4() {
+        List<Integer> l = new ArrayList<Integer>();
+        l.add(res(new String[] { "ic_media_prev" }));
+        l.add(res(new String[] { "ic_media_next" }));
+        l.add(res(new String[] { "ic_media_device_default" }));
+        for (String n : new String[] { "ic_media_pause_animation", "ic_media_pause_light", "ic_media_pause_dark", "ic_media_play", "ic_media_play_light", "ic_media_play_dark" }) l.add(res(new String[] { n }));
+        int[] a = new int[l.size()];
+        for (int i = 0; i < a.length; i++) a[i] = l.get(i);
+        return a;
+    }
+
+    private int roleOf(View leaf, View panel, int[] ic) {
+        int n = 0;
+        for (View v = leaf; v != null && v != panel && n < 3; v = v.getParent() instanceof View ? (View) v.getParent() : null, n++) {
+            int rid = imageRes(v);
+            if (rid != 0) {
+                if (rid == ic[0]) return PREV;
+                if (rid == ic[1]) return NEXT;
+                if (rid == ic[2]) return DEVICE;
+                for (int i = 3; i < ic.length; i++) if (ic[i] != 0 && rid == ic[i]) return PLAY;
+            }
+            String s = idName(v) + "_" + (v.getContentDescription() == null ? "" : v.getContentDescription());
+            if (hasToken(s, "prev", "previous", "last", "rewind")) return PREV;
+            if (hasToken(s, "next", "forward")) return NEXT;
+            if (hasToken(s, "play", "pause", "resume")) return PLAY;
+            if (hasToken(s, "device", "output", "cast", "route", "miplay", "mirror")) return DEVICE;
+        }
+        return 0;
+    }
+
+    /** {role, candidate count}. Only when there are exactly three small icons in the lower half: prev, play, next. */
+    private int[] byPosition(View panel, List<View> leaves, float rx, float ry, int slop) {
+        int[] pl = new int[2];
+        panel.getLocationOnScreen(pl);
+        int w = panel.getWidth(), h = panel.getHeight();
+        List<View> c = new ArrayList<View>();
+        for (View v : leaves) {
+            if (!(v instanceof ImageView)) continue;
+            int[] at = new int[2];
+            v.getLocationOnScreen(at);
+            int size = Math.max(v.getWidth(), v.getHeight());
+            float cy = at[1] + v.getHeight() / 2f - pl[1];
+            if (size > 0 && size <= w * 0.35f && cy > h * 0.45f) c.add(v);
+        }
+        java.util.Collections.sort(c, new java.util.Comparator<View>() {
+            @Override public int compare(View a, View b) { return Float.compare(cx(a), cx(b)); }
+        });
+        if (c.size() != 3) return new int[] { 0, c.size() };
+        for (int i = 0; i < 3; i++) if (contains(c.get(i), rx, ry, slop)) return new int[] { i == 0 ? PREV : i == 1 ? PLAY : NEXT, 3 };
+        return new int[] { 0, 3 };
+    }
+
+    private static float cx(View v) { int[] a = new int[2]; v.getLocationOnScreen(a); return a[0] + v.getWidth() / 2f; }
+
+    private static boolean contains(View v, float x, float y, int slop) {
+        int[] a = new int[2];
+        v.getLocationOnScreen(a);
+        return x >= a[0] - slop && x < a[0] + v.getWidth() + slop && y >= a[1] - slop && y < a[1] + v.getHeight() + slop;
+    }
+
+    private static double dist(View v, float x, float y) {
+        int[] a = new int[2];
+        v.getLocationOnScreen(a);
+        return Math.hypot(x - (a[0] + v.getWidth() / 2f), y - (a[1] + v.getHeight() / 2f));
+    }
+
+    private static void collect(View v, List<View> out) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
+        } else if (v.getWidth() > 0 && v.getHeight() > 0) out.add(v);
+    }
+
+    private static View findByName(View v, String simpleName) {
+        if (v.getClass().getSimpleName().equals(simpleName)) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { View r = findByName(g.getChildAt(i), simpleName); if (r != null) return r; }
+        }
+        return null;
+    }
+
+    /** ImageView.setImageResource() keeps the id in mResource (0 when a Drawable was set). */
+    private static int imageRes(View v) {
+        if (!(v instanceof ImageView)) return 0;
+        try {
+            if (imageResField == null) { java.lang.reflect.Field f = ImageView.class.getDeclaredField("mResource"); f.setAccessible(true); imageResField = f; }
+            return imageResField.getInt(v);
+        } catch (Throwable t) { return 0; }
+    }
+
+    private static String idName(View v) {
+        int id = v.getId();
+        if (id == View.NO_ID) return "";
+        try { return v.getResources().getResourceEntryName(id); } catch (Throwable t) { return ""; }
+    }
+
+    /** Words of an id or description: "ic_media_next", "mediaNext" and "Next" all contain the token "next"; "media_player" does not contain "play". */
+    private static boolean hasToken(String s, String... words) {
+        if (s == null) return false;
+        for (String t : s.split("(?<=[a-z0-9])(?=[A-Z])|[^A-Za-z]+")) {
+            String l = t.toLowerCase(java.util.Locale.ROOT);
+            for (String w : words) if (l.equals(w)) return true;
+        }
+        return false;
+    }
+
+    /** Log the card's views once or twice: class, id, bounds inside the card, icon resource, description. For the next round if a button is not found. */
+    private void dump(View panel, String why) {
+        int[] pl = new int[2];
+        panel.getLocationOnScreen(pl);
+        out.line("MEDIA tree (" + why + ") " + panel.getWidth() + "x" + panel.getHeight() + " at " + pl[0] + "," + pl[1]);
+        dumpRec(panel, panel, pl, 0, new int[] { 60 });
+    }
+
+    private void dumpRec(View root, View v, int[] pl, int depth, int[] budget) {
+        if (budget[0]-- <= 0 || depth > 8) return;
+        int[] a = new int[2];
+        v.getLocationOnScreen(a);
+        StringBuilder sb = new StringBuilder("MEDIA tree ");
+        for (int i = 0; i < depth; i++) sb.append("  ");
+        sb.append(v.getClass().getSimpleName()).append(" id=").append(idName(v))
+            .append(" [").append(a[0] - pl[0]).append(',').append(a[1] - pl[1]).append(' ').append(v.getWidth()).append('x').append(v.getHeight()).append(']')
+            .append(v.getVisibility() == View.VISIBLE ? "" : " vis=" + v.getVisibility()).append(v.isClickable() ? " clk" : "");
+        if (v.getContentDescription() != null) sb.append(" desc=").append(v.getContentDescription());
+        int rid = imageRes(v);
+        if (rid != 0) { String rn; try { rn = v.getResources().getResourceEntryName(rid); } catch (Throwable t) { rn = "0x" + Integer.toHexString(rid); } sb.append(" res=").append(rn); }
+        if (v instanceof TextView) sb.append(" text=").append(((TextView) v).getText());
+        out.line(sb.toString());
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) dumpRec(root, g.getChildAt(i), pl, depth + 1, budget);
+        }
     }
 
     /** Long press on the card, and the device button: the sound output / volume panel. */
