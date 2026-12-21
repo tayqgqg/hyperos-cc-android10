@@ -23,6 +23,12 @@ import android.widget.TextView;
 final class Header {
     private static final String TAG = "hypercc_header";
     private static BatteryIcon battery;
+    private static LinearLayout rowRef;
+    private static FrameLayout boxRef;
+    private static StatusIcon sigIcon, wifiIcon;
+    private static Context ctxRef;
+    private static long statusAt, followLogAt;
+    private static int followLogged, lastAnchorTop = Integer.MIN_VALUE;
     private static boolean receiverSet;
     private static int logged;
 
@@ -88,7 +94,23 @@ final class Header {
         row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         battery = new BatteryIcon(sysui);
-        row.addView(battery, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout icons = new LinearLayout(sysui);
+        icons.setOrientation(LinearLayout.HORIZONTAL);
+        icons.setGravity(Gravity.CENTER_VERTICAL);
+        sigIcon = new StatusIcon(sysui, false);
+        wifiIcon = new StatusIcon(sysui, true);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gap.rightMargin = Math.round(7 * d);
+        icons.addView(sigIcon, gap);
+        LinearLayout.LayoutParams gap2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gap2.rightMargin = Math.round(7 * d);
+        icons.addView(wifiIcon, gap2);
+        icons.addView(battery, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(icons, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        rowRef = row;
+        boxRef = box;
+        ctxRef = sysui;
+        statusAt = 0;
 
         box.addView(row, new FrameLayout.LayoutParams(-1, -1));
         box.setTag(TAG);
@@ -117,6 +139,108 @@ final class Header {
         int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
         b.set(Math.round(level * 100f / scale), charging);
+    }
+
+    /**
+     * v0.39.35: the plugin's content (media card, sliders) sits at a different height on each open (408, 330, 266 px in the screenshots) while the
+     * header stayed put, so the date ended up under the media card. The header now follows the top of the brightness slider: when the content is
+     * higher, the clock and date move up with it. Called every 100 ms by Live (SYNC task).
+     */
+    static void follow(Contract.Sink out, View anchor) {
+        LinearLayout row = rowRef;
+        FrameLayout box = boxRef;
+        if (row == null || box == null || anchor == null || !row.isAttachedToWindow() || !anchor.isAttachedToWindow() || box.getHeight() <= 0) return;
+        int[] a = new int[2], b = new int[2];
+        anchor.getLocationOnScreen(a);
+        box.getLocationOnScreen(b);
+        float d = row.getResources().getDisplayMetrics().density;
+        int anchorTop = a[1] - b[1];
+        int want = Math.max(Math.round(26 * d), box.getHeight() - anchorTop + Math.round(8 * d));
+        if (anchorTop != lastAnchorTop && followLogged < 12) {
+            followLogged++;
+            out.line("HEADER follow anchorTop=" + anchorTop + " box=" + box.getHeight() + " boxTop=" + b[1] + " paddingBottom " + row.getPaddingBottom() + " -> " + want);
+        }
+        lastAnchorTop = anchorTop;
+        if (row.getPaddingBottom() != want) row.setPadding(row.getPaddingLeft(), 0, row.getPaddingRight(), want);
+        long now = System.currentTimeMillis();
+        if (now - statusAt > 2000) { statusAt = now; refreshStatus(); }
+    }
+
+    private static void refreshStatus() {
+        Context c = ctxRef;
+        if (c == null) return;
+        int sig = -1, wifi = -1;
+        try {
+            boolean air = android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1;
+            if (!air) {
+                android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) c.getSystemService(Context.TELEPHONY_SERVICE);
+                android.telephony.SignalStrength ss = tm == null ? null : tm.getSignalStrength();
+                if (ss != null) sig = ss.getLevel();
+            }
+        } catch (Throwable ignored) { }
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null && wm.isWifiEnabled()) {
+                android.net.wifi.WifiInfo wi = wm.getConnectionInfo();
+                if (wi != null && wi.getNetworkId() != -1 && wi.getRssi() > -127) wifi = Math.max(1, Math.min(3, 1 + android.net.wifi.WifiManager.calculateSignalLevel(wi.getRssi(), 3)));
+            }
+        } catch (Throwable ignored) { }
+        if (sigIcon != null) sigIcon.set(sig);
+        if (wifiIcon != null) wifiIcon.set(wifi);
+    }
+
+    /** iOS-like status glyphs: four rising bars (cellular) or three arcs and a dot (Wi-Fi). level -1 hides the icon. */
+    static final class StatusIcon extends View {
+        private final float d;
+        private final boolean wifi;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+        private int level = -1;
+
+        StatusIcon(Context c, boolean wifi) {
+            super(c);
+            this.wifi = wifi;
+            d = c.getResources().getDisplayMetrics().density;
+            setVisibility(View.GONE);
+        }
+
+        void set(int level) {
+            if (level == this.level) return;
+            this.level = level;
+            setVisibility(level < 0 ? View.GONE : View.VISIBLE);
+            invalidate();
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            setMeasuredDimension(Math.round((wifi ? 18 : 17) * d), Math.round(13 * d));
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            if (level < 0) return;
+            if (!wifi) {
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                float bw = 3 * d, gap = 1.6f * d, bottom = getHeight();
+                for (int i = 0; i < 4; i++) {
+                    float hgt = (4 + i * 3) * d;
+                    paint.setColor(i < level ? 0xFFFFFFFF : 0x59FFFFFF);
+                    r.set(i * (bw + gap), bottom - hgt, i * (bw + gap) + bw, bottom);
+                    cv.drawRoundRect(r, 1 * d, 1 * d, paint);
+                }
+            } else {
+                float cx = getWidth() / 2f, cy = getHeight() + 0.5f * d;
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(2.1f * d);
+                float[] rad = { 5f * d, 8.6f * d, 12f * d };
+                for (int i = 0; i < 3; i++) {
+                    paint.setColor(i < level ? 0xFFFFFFFF : 0x59FFFFFF);
+                    r.set(cx - rad[i], cy - rad[i], cx + rad[i], cy + rad[i]);
+                    cv.drawArc(r, -135, 90, false, paint);
+                }
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                paint.setColor(0xFFFFFFFF);
+                cv.drawCircle(cx, getHeight() - 1.4f * d, 1.7f * d, paint);
+            }
+        }
     }
 
     /**

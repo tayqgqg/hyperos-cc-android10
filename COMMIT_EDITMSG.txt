@@ -1,7 +1,13 @@
-Probe v0.39.34: iOS 16 style battery icon in the header
+Probe v0.39.35: header follows the panel content, iOS signal and Wi-Fi icons
 
-- Header.BatteryIcon (Canvas): rounded body + nub, level fill, the percentage
-  inside the icon (dark on the fill, white on the empty part). Green while
-  charging with a bolt on the left, red at 20% or less, white otherwise.
-- Replaces the plain "96%" text.
-Untested on device.
+Screenshot/recording: the plugin's content (media card, sliders) starts at a
+different height on each open (408, 330 and 266 px) while the header stayed at
+a fixed place, so the date ended up under the media card.
+
+- Header.follow: every 100 ms (SYNC task) the clock/date row is moved so it
+  ends 8 dp above the top of the brightness slider. Logs
+  "HEADER follow anchorTop=... paddingBottom ... -> ..." (max 12 lines) so the
+  cause of the varying content offset can be tracked in the next log.
+- Header: iOS-like cellular bars and Wi-Fi arcs next to the battery icon
+  (hidden in airplane mode / when Wi-Fi is not connected). Refreshed every 2 s.
+Untested on device. hypercc_noheader still disables the header.

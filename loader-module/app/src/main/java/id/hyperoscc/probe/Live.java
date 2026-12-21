@@ -220,7 +220,11 @@ final class Live {
                 // v0.39.14: every 100 ms look for user changes of the two bars; every 10th tick copy the system value into them.
                 try {
                     if (!slidersWired) { if (syncTick++ % 10 == 0) wireSliders(); }
-                    else { pollUser(); if (++syncTick % 10 == 0) syncSliders(); }
+                    else {
+                        pollUser();
+                        if (++syncTick % 10 == 0) syncSliders();
+                        if (sliderBars.size() > 0 && sliderBars.get(0).getParent() instanceof View && !new File(filesDir, "hypercc_noheader").exists()) Header.follow(out, (View) sliderBars.get(0).getParent());
+                    }
                 } catch (Throwable t) { out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
                 h.postDelayed(new Task(SYNC, openNo), 100);
             } else if (what == STATE) {
