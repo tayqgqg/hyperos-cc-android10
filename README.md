@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.57, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.58, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -62,6 +62,7 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 | `hypercc_noreaper` | Mematikan pembersih jendela panel yang tertinggal (penyebab home redup). |
 | `hypercc_noblur` | Mematikan blur latar. |
 | `hypercc_nodrag` | Mematikan drag buka yang mengikuti jari (kembali ke buka dengan animasi penuh). |
+| `hypercc_plugindrag` | Menyalakan drag lewat `onExpandChange` / `onExpandFinish` plugin (eksperimen, belum diuji di perangkat). Default mati: drag memakai fade jendela modul. |
 | `hypercc_noplugindrag` | Gestur tutup tidak lagi memanggil `onExpandChange` / `onExpandFinish` plugin (hanya fade jendela kita, seperti v0.39.45). |
 | `hypercc_noclosedrag` | Mematikan gestur tutup buatan modul (kebalikan drag buka); gestur tutup bawaan plugin dipakai lagi. |
 | `hypercc_battery16` | Memakai ikon baterai ala iOS 16 lagi. |
@@ -70,7 +71,18 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 
 ## Log dan pemulihan
 
-```bash
+Tiap run menulis satu file `hypercc_probe_<stamp>.txt` di folder files SystemUI (v0.39.58: disimpan 20 run terakhir, sebelumnya 6).
+Dari Termux, `hcc-push.sh log` menyalin semua run itu ke `Download/hcc-logs/` dan mencatat satu baris per run di `INDEX.md`
+(versi, jumlah baris, hitungan `FAILED`, exception, `MAINWATCH`, `SLIDERS bars replaced`, selesai atau belum). Push juga dicatat di index yang sama.
+
+```
+bash ~/hcc-push.sh log "catatan singkat apa yang terlihat di layar"
+bash ~/hcc-push.sh note "catatan tanpa menyalin log"
+```
+
+Cara manual, hanya log terbaru:
+
+```
 su -c "cat /data/user_de/0/com.android.systemui/files/hypercc_probe.txt" > ~/storage/downloads/probe_latest.txt
 ```
 
