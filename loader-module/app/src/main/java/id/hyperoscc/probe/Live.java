@@ -97,6 +97,7 @@ final class Live {
             cancelProgressAnim();
             dragOpen = drag;
             closeMode = false;
+            closeAnimating = false;
             cancelProgressAnim();
             setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
@@ -263,6 +264,7 @@ final class Live {
     private void hide(String why) {
         if (!shown) return;
         out.line("LIVE hide (" + why + ")");
+        if (!why.startsWith("watchdog") && closeAnimEnabled()) { closeAnimated(why); return; }
         shown = false;
         call("hidePanel", true, true);
         h.postDelayed(new Runnable() { @Override public void run() { if (!shown) removeNow(); } }, 450);
@@ -363,7 +365,12 @@ final class Live {
                     }
                     try {
                         if (m.getName().equals("onExpandStateChanged") && args != null && args.length == 1 && String.valueOf(args[0]).equals("COLLAPSED") && shown) {
-                            h.post(new Runnable() { @Override public void run() { if (shown) { shown = false; removeNow(); out.line("LIVE closed by plugin (COLLAPSED)"); } } });
+                            h.post(new Runnable() { @Override public void run() {
+                                if (!shown) return;
+                                if (closeAnimating) { out.line("LIVE closed by plugin (COLLAPSED), our close animation finishes first"); return; } // v0.39.39: this used to cut the fade
+                                if (closeAnimEnabled() && progress >= 0.5f) { closeAnimated("plugin COLLAPSED"); return; }
+                                shown = false; removeNow(); out.line("LIVE closed by plugin (COLLAPSED)");
+                            } });
                         }
                     } catch (Throwable ignored) { }
                     return null;
@@ -449,7 +456,7 @@ final class Live {
         progress = Math.max(0f, Math.min(1f, p));
         if (root == null) return;
         root.setAlpha(progress);
-        root.setTranslationY(-(1f - progress) * (closeMode ? 0.03f : 0.12f) * sysui.getResources().getDisplayMetrics().heightPixels);
+        root.setTranslationY(-(1f - progress) * 0.12f * sysui.getResources().getDisplayMetrics().heightPixels); // v0.39.39: close = open in reverse, same 12% slide
     }
 
     private void cancelProgressAnim() {
@@ -457,9 +464,15 @@ final class Live {
     }
 
     private void animateProgress(float to, long ms, final Runnable end) {
+        // release of a finger drag: the animation continues the finger's motion, so it starts fast and settles (decelerate), no slow start
+        animateProgress(to, ms, new android.view.animation.DecelerateInterpolator(1.5f), end);
+    }
+
+    private void animateProgress(float to, long ms, android.animation.TimeInterpolator ip, final Runnable end) {
         cancelProgressAnim();
         final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(progress, to);
         a.setDuration(ms);
+        a.setInterpolator(ip);
         a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator va) { setProgress((Float) va.getAnimatedValue()); }
         });
@@ -484,19 +497,44 @@ final class Live {
     private void finishCloseDrag(float vy, boolean cancelled) {
         fingerDown = false;
         if (!shown) return;
-        boolean close = !cancelled && (progress <= 0.65f || vy < -1000f) && vy < 800f;
+        // v0.39.39: mirror of finishOpenDrag (open commits at progress >= 0.4, close at <= 0.6)
+        boolean close = !cancelled && (progress <= 0.6f || vy < -1000f) && vy < 800f;
         out.line("DRAG close released progress=" + progress + " vy=" + (int) vy + " -> " + (close ? "close" : "stay"));
-        if (close) {
-            animateProgress(0f, 150, new Runnable() {
-                @Override public void run() {
-                    if (!shown) return;
-                    shown = false;
-                    call("hidePanel", false, true);
-                    removeNow();
-                    out.line("DRAG closed");
-                }
-            });
-        } else animateProgress(1f, 160, null);
+        if (close) closeTo(Math.round(90 + 130 * progress), new android.view.animation.DecelerateInterpolator(1.5f), "drag released");
+        else { Header.setClosing(false); animateProgress(1f, 160, null); }
+    }
+
+    /** v0.39.39: the open in reverse. Alpha 1 -> 0 and slide up 12% of the screen (the open slides down the same way), then the window goes away. */
+    private boolean closeAnimating;
+
+    private void closeAnimated(String why) {
+        if (closeAnimating) return;
+        // longer than the open's 160 ms release, because the open also has the plugin's tile animation on top; ~280 ms from fully open
+        closeTo(Math.round(120 + 160 * progress), new android.view.animation.AccelerateDecelerateInterpolator(), why);
+    }
+
+    private void closeTo(long ms, android.animation.TimeInterpolator ip, String why) {
+        if (closeAnimating) return;
+        closeAnimating = true;
+        closeMode = true;
+        Header.setClosing(true);
+        final int no = opens;
+        out.line("CLOSE reverse-open started (" + why + "), progress " + progress + " -> 0 in " + ms + " ms");
+        animateProgress(0f, ms, ip, new Runnable() {
+            @Override public void run() {
+                closeAnimating = false;
+                closeMode = false;
+                if (no != opens) return;
+                if (shown) { shown = false; call("hidePanel", false, true); }
+                removeNow();
+                Header.setClosing(false);
+                out.line("CLOSE done");
+            }
+        });
+    }
+
+    private boolean closeAnimEnabled() {
+        return added && root != null && progress > 0.02f && !new File(filesDir, "hypercc_noclosefade").exists();
     }
 
     private static boolean viewAt(View v, int x, int y, String name) {
@@ -523,9 +561,8 @@ final class Live {
 
     /** A swipe up may close the panel unless it starts on a slider, the panel is in edit mode, or the tile list can still scroll down. */
     private boolean canCloseFrom(int x, int y) {
-        // The plugin's own close gesture works (v0.39.31 log: ExpandHeight follows the finger in the side margins) and keeps its tile animation,
-        // so ours is opt-in: files/hypercc_closedrag.
-        if (!new File(filesDir, "hypercc_closedrag").exists() || new File(filesDir, "hypercc_nodrag").exists()) return false;
+        // v0.39.39: our close drag is the default (the mirror of the open drag). files/hypercc_noclosedrag brings back the plugin's own close gesture.
+        if (new File(filesDir, "hypercc_noclosedrag").exists() || new File(filesDir, "hypercc_nodrag").exists()) return false; // v0.39.39: on by default
         if (viewAt(view, x, y, "ToggleSliderView")) return false;
         View edit = firstByName(view, "CustomizePanel");
         if (edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) return false;
@@ -563,7 +600,7 @@ final class Live {
     private final class BlurSync implements Runnable {
         private final int openNo;
         private int last = -1;
-        private boolean seenAppearance, closing;
+        private boolean seenAppearance;
         BlurSync(int openNo) { this.openNo = openNo; }
         @Override public void run() {
             if (!added || openNo != opens || root == null) return;
@@ -576,17 +613,13 @@ final class Live {
                 }
             } catch (Throwable ignored) { }
             try {
-                // v0.39.38: one short close for everything. The plugin's own close takes ~0.6 s and fades tiles, blur and header apart.
+                // v0.39.39: when the plugin starts closing (tap on empty area, ...) our window plays the open in reverse instead of cutting at once.
                 int ap = appearance();
                 if (ap == 1) {
                     seenAppearance = true;
-                    if (closing) { closing = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
-                } else if (ap == 0 && seenAppearance && !closing && progress >= 0.99f && !openDragging && !new File(filesDir, "hypercc_noclosefade").exists()) {
-                    closing = true;
-                    closeMode = true;
-                    Header.setClosing(true);
-                    out.line("CLOSE fade started (plugin Appearance=false), root alpha 1 -> 0 in 200 ms");
-                    animateProgress(0f, 200, null);
+                    if (closeAnimating) { cancelProgressAnim(); closeAnimating = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
+                } else if (ap == 0 && seenAppearance && !closeAnimating && progress >= 0.99f && !openDragging && closeAnimEnabled()) {
+                    closeAnimated("plugin Appearance=false");
                 }
             } catch (Throwable ignored) { }
             try {
@@ -745,6 +778,8 @@ final class Live {
                     cancelTouch(c);
                     c.recycle();
                     fingerDown = true;
+                    closeMode = true;
+                    Header.setClosing(true);
                     out.line("DRAG close started");
                 }
             }
@@ -767,6 +802,7 @@ final class Live {
         @Override public void closeForActivity(String why) {
             if (!shown) return;
             out.line("LIVE hide (" + why + ")");
+            if (closeAnimEnabled()) { closeTo(180, new android.view.animation.AccelerateDecelerateInterpolator(), why); return; }
             shown = false;
             call("hidePanel", false, true);
             removeNow();

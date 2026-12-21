@@ -1,14 +1,19 @@
-Probe v0.39.38: one short, coordinated close
+Probe v0.39.39: close is the open in reverse
 
-v0.39.37 recording: the plugin closes over ~0.6 s; tiles, blur backdrop and
-header fade at different speeds and leave ghosts over the launcher, and the
-header followed the content upward on its own.
+v0.39.38 recording + log: the plugin's COLLAPSED callback removed the panel
+window 1-3 log lines after "CLOSE fade started", so the 200 ms fade was cut and
+the panel vanished in 1-2 frames. A slow close used the plugin's own gesture,
+which does not follow the finger the way our open drag does.
 
-- BlurSync watches ExpandController.getAppearance(): when it turns false after
-  having been true, the window root fades 1 -> 0 in 200 ms with a small slide
-  (3% of the height; 12% is only used for the finger-driven open) so tiles,
-  blur and header leave together. If the plugin reopens (Appearance true), the
-  root fades back in 120 ms.
-- Header: per-anchor close fade removed; frozen while closing.
-- hypercc_noclosefade restores the plugin's own close.
+- Close drag is now the default and the exact mirror of the open drag: same
+  mapping (30% of the height), alpha = progress, slide up 12% (was 3%).
+  Release commits at progress <= 0.6 (open commits at >= 0.4).
+- Release animations start fast and settle (decelerate) instead of
+  accelerate-decelerate, so there is no stall after the finger lifts.
+- Tap on empty area, back key, hypercc_hide and COLLAPSED: reverse-open
+  animation (about 120-280 ms); COLLAPSED no longer removes the window while
+  that animation runs. Opening an app from the media card closes in 180 ms.
+- hypercc_noclosedrag restores the plugin's own close gesture;
+  hypercc_closedrag is no longer needed. hypercc_noclosefade still disables
+  all of it.
 Untested on device.

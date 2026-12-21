@@ -159,7 +159,7 @@ final class Header {
      * v0.39.37: per-frame header (called every 16 ms from BlurSync).
      * - position: the clock/date row ends 8 dp above the brightness slider, so it follows the plugin's content (v0.39.35);
      * - open animation: fade in and slide down 16 dp over 250 ms from the moment the panel is shown;
-     * - close: since v0.39.38 Live fades the whole window root in 200 ms (header included) and freezes the header (setClosing).
+     * - close: since v0.39.39 Live plays the open in reverse on the whole window root (header included) and freezes the header (setClosing).
      * The v0.39.36 log showed the container's own alpha was always 1.0 (nothing to fix there), so only our row is animated.
      */
     static void frame(Contract.Sink out, View anchor) {

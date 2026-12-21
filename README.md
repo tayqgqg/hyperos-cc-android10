@@ -3,16 +3,16 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.38, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.39, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
 - Panel dibuka dengan swipe ke bawah di sisi kanan status bar.
 - Tile, kartu media, dan slider tampil.
 - Kartu media mengikuti sesi media yang aktif (YT Music, Spotify, dll): judul, artis, sampul, dan tombol play/pause/sebelumnya/berikutnya. Ketuk kartu membuka aplikasi pemutarnya, ketuk tombol play/pause/sebelumnya/berikutnya mengendalikan sesi yang diputar; tahan lama kartu (atau tombol perangkat) membuka panel suara/keluaran.
-- Panel mengikuti jari saat dibuka: tarik ke bawah dari sisi kanan status bar. Animasi tile bawaan plugin tetap jalan. Menutup memakai gestur bawaan plugin (geser ke atas di margin kanan/kiri, atau ketuk area kosong).
+- Panel mengikuti jari saat dibuka: tarik ke bawah dari sisi kanan status bar. Animasi tile bawaan plugin tetap jalan. Menutup adalah kebalikan dari membuka: geser ke atas dan panel mengikuti jari (memudar dan naik 12% tinggi layar), lepas jari lalu panel menyelesaikan gerakannya. Ketuk area kosong, tombol kembali, dan menutup lewat plugin memakai animasi balik yang sama (120-280 ms).
 - Latar blur mengikuti rasio blur plugin: memudar saat membuka/menutup dan hilang saat slider kecerahan ditahan.
-- Header (animasi buka: memudar dan turun 16 dp dalam 250 ms; animasi tutup: seluruh panel memudar bersama dalam 200 ms) berisi jam, tanggal, ikon sinyal, WiFi, dan baterai ala iOS 16 (angka di dalam ikon baterai, hijau saat mengisi, merah di 20% ke bawah). Header mengikuti posisi atas slider, jadi tidak menabrak kartu media kalau konten panel bergeser.
+- Header (animasi buka: memudar dan turun 16 dp dalam 250 ms; animasi tutup: seluruh panel memudar dan naik bersama, kebalikan animasi buka) berisi jam, tanggal, ikon sinyal, WiFi, dan baterai ala iOS 16 (angka di dalam ikon baterai, hijau saat mengisi, merah di 20% ke bawah). Header mengikuti posisi atas slider, jadi tidak menabrak kartu media kalau konten panel bergeser.
 - Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level. Slider kecerahan memakai rentang kecerahan MIUI dan kurva gamma yang sama dengan slider sistem, jadi posisinya sama.
 - Latar belakang panel diblur.
 
@@ -60,7 +60,7 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 | `hypercc_nocards` | Mematikan tambahan tile WiFi, data seluler, dan Bluetooth. |
 | `hypercc_noblur` | Mematikan blur latar. |
 | `hypercc_nodrag` | Mematikan drag buka yang mengikuti jari (kembali ke buka dengan animasi penuh). |
-| `hypercc_closedrag` | Menyalakan gestur tutup buatan modul (fade dan geser). Secara bawaan mati; gestur tutup plugin dipakai. |
+| `hypercc_noclosedrag` | Mematikan gestur tutup buatan modul (kebalikan drag buka); gestur tutup bawaan plugin dipakai lagi. |
 | `hypercc_noheader` | Mematikan header jam, tanggal, dan baterai. |
 | `hypercc_notrigger` | Mematikan area swipe (berlaku setelah restart SystemUI). |
 
@@ -102,4 +102,4 @@ Butuh python3, JDK 17+, curl. `android.jar` API 29/34 diunduh otomatis dari `Sab
 
 APK Xiaomi tidak disertakan di repo ini. Jangan commit APK ke repo publik.
 
-Penanda tambahan: `hypercc_noclosefade` mematikan animasi tutup 200 ms (kembali ke animasi tutup plugin).
+Penanda tambahan: `hypercc_noclosefade` mematikan animasi tutup buatan modul (kembali ke animasi tutup plugin).
