@@ -510,6 +510,8 @@ final class Live {
 
     /** v0.39.39: the open in reverse. Alpha 1 -> 0 and slide up 12% of the screen (the open slides down the same way), then the window goes away. */
     private boolean closeAnimating, closeDragging;
+    /** True only while a close that the plugin started (Appearance=false) is animating: only then may Appearance=true mean "the plugin reopened". */
+    private boolean closeViaPlugin;
 
     private void closeAnimated(String why) {
         if (closeAnimating) return;
@@ -520,6 +522,7 @@ final class Live {
     private void closeTo(long ms, android.animation.TimeInterpolator ip, String why) {
         if (closeAnimating) return;
         closeAnimating = true;
+        closeViaPlugin = why != null && why.startsWith("plugin Appearance");
         closeMode = true;
         Header.setClosing(true);
         final int no = opens;
@@ -527,6 +530,7 @@ final class Live {
         animateProgress(0f, ms, ip, new Runnable() {
             @Override public void run() {
                 closeAnimating = false;
+                closeViaPlugin = false;
                 closeMode = false;
                 if (no != opens) return;
                 if (shown) { shown = false; call("hidePanel", false, true); }
@@ -639,7 +643,7 @@ final class Live {
                 int ap = appearance();
                 if (ap == 1) {
                     seenAppearance = true;
-                    if (closeAnimating) { cancelProgressAnim(); closeAnimating = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
+                    if (closeAnimating && closeViaPlugin) { cancelProgressAnim(); closeAnimating = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
                 } else if (ap == 0 && seenAppearance && !closeAnimating && progress >= 0.99f && !openDragging && !closeDragging && !fingerDown && closeAnimEnabled()) { // v0.39.44: not while the finger is down (a slow swipe made the plugin collapse first)
                     closeAnimated("plugin Appearance=false");
                 }

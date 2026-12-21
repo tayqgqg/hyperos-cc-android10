@@ -1,16 +1,16 @@
-Probe v0.39.44: slow close swipe no longer races the plugin
+Probe v0.39.45: swipe close no longer undone by the reopen check
 
-v0.39.43 log, slow swipes: the plugin started its own close after ~22 px
-(Appearance=false, state EXPANDING) before our drag took over at 44 px. That
-started our 280 ms fade with the finger still down, then DRAG close started
-cancelled it, the plugin kept collapsing (tiles alpha 0, COLLAPSED) while the
-finger moved and the panel looked empty and stiff; the watchdog then hid it.
+v0.39.44 log: every "DRAG close released ... -> close" and
+"CLOSE reverse-open started (drag released)" has no "CLOSE done" after it, and
+in the recording the panel snaps back open after a fast or slow swipe up; only
+a tap on empty space closes it.
 
-- Close drag takes over at max(10 px, 0.7 slop) instead of 2 slop, so it
-  sends ACTION_CANCEL to the plugin before the plugin's own gesture fires.
-- The plugin's Appearance=false does not start our timed close while a finger
-  is down or our drag runs (it starts on release instead).
-- A COLLAPSED callback during our drag is ignored.
-- closeAnimating is reset when the drag starts (cancelling the animation does
-  not run its end callback).
+Cause: BlurSync treats "plugin Appearance=true while a close animation runs" as
+"the plugin reopened" and animates back to 1 in 120 ms. That is right for a
+close the plugin started, but our own closes (drag release, back key, hide
+marker, app opened from the media card) never tell the plugin, so Appearance
+stays true and the check cancelled each of them.
+
+- closeViaPlugin is set only for closes started by Appearance=false; the
+  reopen check runs only then.
 Untested on device.
