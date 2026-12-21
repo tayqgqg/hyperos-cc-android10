@@ -66,6 +66,7 @@ final class Live {
             }
         });
         listenCollapse();
+        listenScreenOff();
         try { Thread mw = new Thread(new MainWatch(), "hypercc-mainwatch"); mw.setDaemon(true); mw.start(); } catch (Throwable t) { out.line("LIVE mainwatch not started: " + t); }
         if (!new File(filesDir, "hypercc_notrigger").exists()) addTrigger();
         else out.line("LIVE trigger window disabled (hypercc_notrigger)");
@@ -245,6 +246,23 @@ final class Live {
     private void call(String name, boolean a, boolean b) {
         try { content.getClass().getMethod(name, boolean.class, boolean.class).invoke(content, a, b); }
         catch (Throwable t) { out.line("LIVE " + name + " FAILED: " + Stage4.chain(t)); }
+    }
+
+    // v0.39.19: our window is a status bar panel, which stays above the lockscreen. Close it as soon as the screen turns off.
+    private void listenScreenOff() {
+        try {
+            sysui.registerReceiver(new ScreenOff(), new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF), null, h);
+        } catch (Throwable t) { out.line("LIVE screen-off receiver not registered: " + Stage4.chain(t)); }
+    }
+
+    private final class ScreenOff extends android.content.BroadcastReceiver {
+        @Override public void onReceive(Context c, android.content.Intent i) {
+            if (!shown) return;
+            out.line("LIVE hide (screen off)");
+            shown = false;
+            call("hidePanel", false, true); // no animation: nothing is visible
+            removeNow();
+        }
     }
 
     // ------------------------------------------------------------------ plugin -> us: collapsed

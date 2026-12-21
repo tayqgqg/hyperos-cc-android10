@@ -1,4 +1,5 @@
-README: describe the current state (v0.39.18)
+Probe v0.39.19: close the panel when the screen turns off
 
-Replace the v0.39.14 status with what works now and what does not, and add
-requirements, installation, marker files, logging and recovery.
+The panel window stayed open above the lockscreen after locking the phone.
+Register an ACTION_SCREEN_OFF receiver that hides and removes it.
+Compiles with javac 17 against API 29; untested on device.
