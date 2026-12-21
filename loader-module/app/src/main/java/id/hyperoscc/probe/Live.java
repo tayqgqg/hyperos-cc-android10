@@ -483,73 +483,39 @@ final class Live {
             seen[i] = pb.getProgress();
             out.line("SLIDERS bar " + i + " " + pb.getClass().getName() + " progress=" + pb.getProgress() + "/" + pb.getMax() + " (watched, listener untouched)");
         }
+        for (int i = 0; i < 2; i++) {
+            android.widget.ProgressBar pb = sliderBars.get(i);
+            boolean inner = clipChild(pb, "toggle_slider_inner") != null;
+            boolean fill = clipChild(pb, "progress") != null;
+            out.line("SLIDERS clip bar " + i + " inner=" + inner + " fill=" + fill);
+            updateFill(pb);
+        }
         slidersWired = true;
         syncSliders();
-        h.postDelayed(new BarDump(), 1500);
     }
 
-    // v0.39.15: the bars look solid white whatever their progress. Log what actually draws them (views, drawables, rendered pixels).
-    private final class BarDump implements Runnable {
-        @Override public void run() {
-            for (int i = 0; i < sliderBars.size(); i++) {
-                try {
-                    View root = sliderBars.get(i);
-                    while (!root.getClass().getSimpleName().equals("ToggleSliderView") && root.getParent() instanceof View) root = (View) root.getParent();
-                    out.line("BARDUMP bar " + i + " progress=" + sliderBars.get(i).getProgress() + "/" + sliderBars.get(i).getMax());
-                    dumpView(root, 0);
-                    samplePixels(root, i);
-                } catch (Throwable t) { out.line("BARDUMP bar " + i + " FAILED: " + Stage4.chain(t)); }
-            }
+    // v0.39.16: toggle_slider_item_view.xml sets android:clipToOutline="true" on toggle_slider_inner and on the white "progress" view.
+    // Android 10 does not read that attribute from XML (added in API 31), so the fill was always drawn at full height. Set it from code.
+    private static View clipChild(View bar, String name) {
+        if (!(bar.getParent() instanceof ViewGroup)) return null;
+        ViewGroup box = (ViewGroup) bar.getParent();
+        View found = null;
+        if (name.equals("toggle_slider_inner")) found = box;
+        else for (int i = 0; i < box.getChildCount(); i++) {
+            View c = box.getChildAt(i);
+            try { if (c.getId() != View.NO_ID && name.equals(c.getResources().getResourceEntryName(c.getId()))) found = c; }
+            catch (android.content.res.Resources.NotFoundException ignored) { }
         }
+        if (found != null) found.setClipToOutline(true);
+        return found;
     }
 
-    private void dumpView(View v, int depth) {
-        String id = "-";
-        try { if (v.getId() != View.NO_ID) id = v.getResources().getResourceEntryName(v.getId()); } catch (Throwable ignored) { }
-        String pad = "BARDUMP " + "                ".substring(0, Math.min(16, depth * 2));
-        out.line(pad + v.getClass().getSimpleName() + " id=" + id + " " + v.getWidth() + "x" + v.getHeight() + " vis=" + v.getVisibility()
-                + " a=" + v.getAlpha() + " layer=" + v.getLayerType() + " rot=" + v.getRotation());
-        dumpDrawable(pad + " bg", v.getBackground(), 0);
-        dumpDrawable(pad + " fg", v.getForeground(), 0);
-        if (v instanceof android.widget.ImageView) dumpDrawable(pad + " src", ((android.widget.ImageView) v).getDrawable(), 0);
-        if (v instanceof android.widget.ProgressBar) dumpDrawable(pad + " progress", ((android.widget.ProgressBar) v).getProgressDrawable(), 0);
-        if (v instanceof android.widget.AbsSeekBar) dumpDrawable(pad + " thumb", ((android.widget.AbsSeekBar) v).getThumb(), 0);
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) dumpView(g.getChildAt(i), depth + 1);
-        }
-    }
-
-    private void dumpDrawable(String tag, android.graphics.drawable.Drawable d, int depth) {
-        if (d == null || depth > 4) return;
-        String extra = "";
-        if (d instanceof android.graphics.drawable.ColorDrawable) {
-            extra = " color=#" + Integer.toHexString(((android.graphics.drawable.ColorDrawable) d).getColor());
-        } else if (d instanceof android.graphics.drawable.GradientDrawable) {
-            android.content.res.ColorStateList c = ((android.graphics.drawable.GradientDrawable) d).getColor();
-            if (c != null) extra = " color=#" + Integer.toHexString(c.getDefaultColor());
-        }
-        out.line(tag + " " + d.getClass().getName() + " alpha=" + d.getAlpha() + " level=" + d.getLevel() + " " + d.getBounds().toShortString() + extra);
-        if (d instanceof android.graphics.drawable.LayerDrawable) {
-            android.graphics.drawable.LayerDrawable l = (android.graphics.drawable.LayerDrawable) d;
-            for (int i = 0; i < l.getNumberOfLayers(); i++) {
-                String layer = l.getId(i) == android.R.id.background ? "background" : l.getId(i) == android.R.id.progress ? "progress" : "" + i;
-                dumpDrawable(tag + "/" + layer, l.getDrawable(i), depth + 1);
-            }
-        } else if (d instanceof android.graphics.drawable.DrawableWrapper) {
-            dumpDrawable(tag + "/inner", ((android.graphics.drawable.DrawableWrapper) d).getDrawable(), depth + 1);
-        }
-    }
-
-    /** Software render of one slider, sampled at x = 1/4 width: ARGB near the top, middle and bottom. */
-    private void samplePixels(View v, int i) {
-        if (v.getWidth() <= 0 || v.getHeight() <= 0) return;
-        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-        v.draw(new android.graphics.Canvas(bm));
-        int x = bm.getWidth() / 4, hh = bm.getHeight();
-        out.line("BARDUMP bar " + i + " pixels top=#" + Integer.toHexString(bm.getPixel(x, hh / 10))
-                + " mid=#" + Integer.toHexString(bm.getPixel(x, hh / 2)) + " bottom=#" + Integer.toHexString(bm.getPixel(x, hh * 9 / 10)));
-        bm.recycle();
+    /** Redraws the clip. An empty outline does not clip at all, so progress 0 needs empty clip bounds instead. */
+    private static void updateFill(android.widget.ProgressBar bar) {
+        View fill = clipChild(bar, "progress");
+        if (fill == null) return;
+        fill.setClipBounds(bar.getProgress() <= 0 ? new android.graphics.Rect() : null);
+        fill.invalidateOutline();
     }
 
     // v0.39.14: v0.39.12/13 replaced the SeekBar's OnSeekBarChangeListener. VerticalSeekBar$1 (the listener it installs itself) forwards to
@@ -566,6 +532,7 @@ final class Live {
             int p = pb.getProgress();
             if (p != seen[i]) {
                 seen[i] = p;
+                updateFill(pb);
                 applySlider(i, p, pb.getMax());
             }
         }
@@ -671,13 +638,13 @@ final class Live {
             android.widget.ProgressBar b = sliderBars.get(0);
             int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
             int p = Math.round(cur * (float) b.getMax() / 255f);
-            if (!b.isPressed() && b.getProgress() != p) { b.setProgress(p); seen[0] = b.getProgress(); }
+            if (!b.isPressed() && b.getProgress() != p) { b.setProgress(p); seen[0] = b.getProgress(); updateFill(b); }
             android.widget.ProgressBar vb = sliderBars.get(1);
             android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
             int sm = musicMax();
             if (sm > 0) {
                 int vp = Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * (float) vb.getMax() / sm);
-                if (!vb.isPressed() && vb.getProgress() != vp) { vb.setProgress(vp); seen[1] = vb.getProgress(); }
+                if (!vb.isPressed() && vb.getProgress() != vp) { vb.setProgress(vp); seen[1] = vb.getProgress(); updateFill(vb); }
             }
         } catch (Throwable t) { if (applyLogged++ < 6) out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
     }

@@ -1,7 +1,8 @@
-Probe v0.39.15: log what draws the slider bars, keep logging slider writes
+Probe v0.39.16: clip the slider fill so the bars show their level
 
-v0.39.14 log: brightness and media volume are written from the sliders, but
-both bars look solid white whatever their progress. 1.5 s after wiring, dump
-each ToggleSliderView (views, drawables, layers, colors) and sample rendered
-pixels (BARDUMP). Brightness and volume now have separate log limits of 12.
+toggle_slider_item_view.xml relies on android:clipToOutline="true" for
+toggle_slider_inner and the white progress view. Android 10 ignores that XML
+attribute, so both bars were always solid white. Enable it from code,
+invalidate the outline on every progress change, hide the fill at 0, and drop
+the v0.39.15 BARDUMP diagnostics.
 Compiles with javac 17 against API 29; untested on device.
