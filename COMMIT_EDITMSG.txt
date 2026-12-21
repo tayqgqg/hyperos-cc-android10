@@ -1,19 +1,15 @@
-Probe v0.39.39: close is the open in reverse
+Probe v0.39.40: iOS 27 battery icon, close drag arming
 
-v0.39.38 recording + log: the plugin's COLLAPSED callback removed the panel
-window 1-3 log lines after "CLOSE fade started", so the 200 ms fade was cut and
-the panel vanished in 1-2 frames. A slow close used the plugin's own gesture,
-which does not follow the finger the way our open drag does.
+v0.39.39 log: the close animation ran on every plugin-driven close
+("CLOSE reverse-open started ... CLOSE done"), but the finger close drag never
+started: swipes up from y=1540 went to the plugin (state EXPANDING) and the log
+has no "DRAG close started".
 
-- Close drag is now the default and the exact mirror of the open drag: same
-  mapping (30% of the height), alpha = progress, slide up 12% (was 3%).
-  Release commits at progress <= 0.6 (open commits at >= 0.4).
-- Release animations start fast and settle (decelerate) instead of
-  accelerate-decelerate, so there is no stall after the finger lifts.
-- Tap on empty area, back key, hypercc_hide and COLLAPSED: reverse-open
-  animation (about 120-280 ms); COLLAPSED no longer removes the window while
-  that animation runs. Opening an app from the media card closes in 180 ms.
-- hypercc_noclosedrag restores the plugin's own close gesture;
-  hypercc_closedrag is no longer needed. hypercc_noclosefade still disables
-  all of it.
-Untested on device.
+- canCloseFrom no longer refuses when MainPanelRecyclerView.canScrollVertically(1)
+  is merely true; it only refuses when the list really scrolls (range - extent
+  above 12 dp and more than 12 dp left below). Each decision is logged as
+  "DRAG close check ... armed / not armed: <reason>" (first 12 per SystemUI start).
+- Header battery: iOS 27 style capsule (level fills edge to edge, percentage
+  inside, bolt inside while charging, green when charging, red at 20% or less).
+  hypercc_battery16 restores the iOS 16 icon.
+Untested on device. The iOS 27 look is based on text reports only.

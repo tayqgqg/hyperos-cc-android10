@@ -560,15 +560,24 @@ final class Live {
     }
 
     /** A swipe up may close the panel unless it starts on a slider, the panel is in edit mode, or the tile list can still scroll down. */
+    private int closeLogged;
+
     private boolean canCloseFrom(int x, int y) {
         // v0.39.39: our close drag is the default (the mirror of the open drag). files/hypercc_noclosedrag brings back the plugin's own close gesture.
-        if (new File(filesDir, "hypercc_noclosedrag").exists() || new File(filesDir, "hypercc_nodrag").exists()) return false; // v0.39.39: on by default
-        if (viewAt(view, x, y, "ToggleSliderView")) return false;
+        if (new File(filesDir, "hypercc_noclosedrag").exists() || new File(filesDir, "hypercc_nodrag").exists()) return false;
+        String no = null;
+        if (viewAt(view, x, y, "ToggleSliderView")) no = "slider";
         View edit = firstByName(view, "CustomizePanel");
-        if (edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) return false;
+        if (no == null && edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) no = "edit mode";
         View rv = firstByName(view, "MainPanelRecyclerView");
-        if (rv != null && rv.canScrollVertically(1)) return false;
-        return true;
+        if (no == null && rv != null) {
+            // v0.39.39: canScrollVertically(1) alone was too strict (v0.39.39 first log: no close drag ever started). Block only when the list really scrolls.
+            int range = rv.computeVerticalScrollRange(), extent = rv.computeVerticalScrollExtent(), off = rv.computeVerticalScrollOffset();
+            float dp = sysui.getResources().getDisplayMetrics().density;
+            if (range - extent > 12 * dp && range - extent - off > 12 * dp) no = "list scrolls range=" + range + " extent=" + extent + " off=" + off;
+        }
+        if (closeLogged++ < 12) out.line("DRAG close check x=" + x + " y=" + y + " -> " + (no == null ? "armed" : "not armed: " + no));
+        return no == null;
     }
 
     // ------------------------------------------------------------------ v0.39.32: backdrop follows the plugin's blur ratio

@@ -18,7 +18,7 @@ import android.widget.TextView;
 
 /**
  * v0.39.31: the plugin leaves a 302 px empty space at the top of the panel (its header is supplied by the host: ShadeHeaderController is a
- * no-op proxy here). Put a simple header in it: time, date and an iOS 16 style battery icon. Disable with files/hypercc_noheader.
+ * no-op proxy here). Put a simple header in it: time, date and an iOS 27 style battery icon (iOS 16 style with files/hypercc_battery16). Disable with files/hypercc_noheader.
  */
 final class Header {
     private static final String TAG = "hypercc_header";
@@ -279,10 +279,13 @@ final class Header {
         private final android.graphics.RectF r = new android.graphics.RectF();
         private int level = 100;
         private boolean charging;
+        private boolean old16;
 
         BatteryIcon(Context c) {
             super(c);
             d = c.getResources().getDisplayMetrics().density;
+            // v0.39.40: iOS 27 style by default; files/hypercc_battery16 brings back the iOS 16 look.
+            try { old16 = new java.io.File("/data/user_de/0/com.android.systemui/files", "hypercc_battery16").exists(); } catch (Throwable ignored) { }
         }
 
         void set(int level, boolean charging) {
@@ -294,10 +297,75 @@ final class Header {
         }
 
         @Override protected void onMeasure(int w, int h) {
-            setMeasuredDimension(Math.round(41 * d), Math.round(15 * d));
+            setMeasuredDimension(Math.round((old16 ? 41 : 42) * d), Math.round(15 * d));
         }
 
         @Override protected void onDraw(android.graphics.Canvas cv) {
+            if (old16) { drawIos16(cv); return; }
+            drawIos27(cv);
+        }
+
+        /**
+         * v0.39.40: iOS 27 style, as far as it can be told from text reports (no reference image was available):
+         * one solid capsule, the level fills it edge to edge (no gap between the outline and the fill, unlike iOS 16),
+         * the percentage sits inside in a heavier weight, and the bolt is drawn inside the body while charging.
+         */
+        private void drawIos27(android.graphics.Canvas cv) {
+            float bodyL = 0, bodyW = 33 * d, bodyH = 14f * d, top = (getHeight() - bodyH) / 2f;
+            float bodyR = bodyL + bodyW, rad = bodyH / 2.6f;
+
+            // the whole capsule, dim: the part that is not filled
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(0x47FFFFFF);
+            r.set(bodyL, top, bodyR, top + bodyH);
+            cv.drawRoundRect(r, rad, rad, paint);
+
+            // small nub, attached to the capsule
+            paint.setColor(0x59FFFFFF);
+            r.set(bodyR + 1.2f * d, top + bodyH / 2f - 2.2f * d, bodyR + 3f * d, top + bodyH / 2f + 2.2f * d);
+            cv.drawRoundRect(r, 0.9f * d, 0.9f * d, paint);
+
+            // fill: edge to edge, clipped to the level
+            float fillRight = bodyL + bodyW * level / 100f;
+            int fillColor = charging ? 0xFF34C759 : (level <= 20 ? 0xFFFF3B30 : 0xFFFFFFFF);
+            cv.save();
+            cv.clipRect(bodyL, 0, fillRight, getHeight());
+            paint.setColor(fillColor);
+            r.set(bodyL, top, bodyR, top + bodyH);
+            cv.drawRoundRect(r, rad, rad, paint);
+            cv.restore();
+
+            // percentage (and bolt) inside: dark over the fill, white over the empty part
+            String t = String.valueOf(level);
+            paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            paint.setTextSize(10.5f * d);
+            paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+            float boltSpace = charging ? 4.5f * d : 0f;
+            float ty = top + bodyH / 2f - (paint.descent() + paint.ascent()) / 2f;
+            float tx = bodyL + bodyW / 2f + boltSpace / 2f;
+            for (int pass = 0; pass < 2; pass++) {
+                cv.save();
+                if (pass == 0) cv.clipRect(bodyL, 0, fillRight, getHeight()); else cv.clipRect(fillRight, 0, bodyR, getHeight());
+                int ink = pass == 0 ? 0xFF1C1C1E : 0xFFFFFFFF;
+                paint.setColor(ink);
+                cv.drawText(t, tx, ty, paint);
+                if (charging) {
+                    float cx = tx - paint.measureText(t) / 2f - 3.4f * d, cy = top + bodyH / 2f;
+                    bolt.reset();
+                    bolt.moveTo(cx + 1.5f * d, cy - 4.6f * d);
+                    bolt.lineTo(cx - 2.4f * d, cy + 0.9f * d);
+                    bolt.lineTo(cx - 0.2f * d, cy + 0.9f * d);
+                    bolt.lineTo(cx - 1.5f * d, cy + 4.6f * d);
+                    bolt.lineTo(cx + 2.4f * d, cy - 1.0f * d);
+                    bolt.lineTo(cx + 0.2f * d, cy - 1.0f * d);
+                    bolt.close();
+                    cv.drawPath(bolt, paint);
+                }
+                cv.restore();
+            }
+        }
+
+        private void drawIos16(android.graphics.Canvas cv) {
             float boltW = 10 * d, bodyL = boltW, bodyW = 27 * d, bodyH = 13.5f * d, top = (getHeight() - bodyH) / 2f;
             float bodyR = bodyL + bodyW, rad = 4.2f * d;
 
