@@ -485,6 +485,71 @@ final class Live {
         }
         slidersWired = true;
         syncSliders();
+        h.postDelayed(new BarDump(), 1500);
+    }
+
+    // v0.39.15: the bars look solid white whatever their progress. Log what actually draws them (views, drawables, rendered pixels).
+    private final class BarDump implements Runnable {
+        @Override public void run() {
+            for (int i = 0; i < sliderBars.size(); i++) {
+                try {
+                    View root = sliderBars.get(i);
+                    while (!root.getClass().getSimpleName().equals("ToggleSliderView") && root.getParent() instanceof View) root = (View) root.getParent();
+                    out.line("BARDUMP bar " + i + " progress=" + sliderBars.get(i).getProgress() + "/" + sliderBars.get(i).getMax());
+                    dumpView(root, 0);
+                    samplePixels(root, i);
+                } catch (Throwable t) { out.line("BARDUMP bar " + i + " FAILED: " + Stage4.chain(t)); }
+            }
+        }
+    }
+
+    private void dumpView(View v, int depth) {
+        String id = "-";
+        try { if (v.getId() != View.NO_ID) id = v.getResources().getResourceEntryName(v.getId()); } catch (Throwable ignored) { }
+        String pad = "BARDUMP " + "                ".substring(0, Math.min(16, depth * 2));
+        out.line(pad + v.getClass().getSimpleName() + " id=" + id + " " + v.getWidth() + "x" + v.getHeight() + " vis=" + v.getVisibility()
+                + " a=" + v.getAlpha() + " layer=" + v.getLayerType() + " rot=" + v.getRotation());
+        dumpDrawable(pad + " bg", v.getBackground(), 0);
+        dumpDrawable(pad + " fg", v.getForeground(), 0);
+        if (v instanceof android.widget.ImageView) dumpDrawable(pad + " src", ((android.widget.ImageView) v).getDrawable(), 0);
+        if (v instanceof android.widget.ProgressBar) dumpDrawable(pad + " progress", ((android.widget.ProgressBar) v).getProgressDrawable(), 0);
+        if (v instanceof android.widget.AbsSeekBar) dumpDrawable(pad + " thumb", ((android.widget.AbsSeekBar) v).getThumb(), 0);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) dumpView(g.getChildAt(i), depth + 1);
+        }
+    }
+
+    private void dumpDrawable(String tag, android.graphics.drawable.Drawable d, int depth) {
+        if (d == null || depth > 4) return;
+        String extra = "";
+        if (d instanceof android.graphics.drawable.ColorDrawable) {
+            extra = " color=#" + Integer.toHexString(((android.graphics.drawable.ColorDrawable) d).getColor());
+        } else if (d instanceof android.graphics.drawable.GradientDrawable) {
+            android.content.res.ColorStateList c = ((android.graphics.drawable.GradientDrawable) d).getColor();
+            if (c != null) extra = " color=#" + Integer.toHexString(c.getDefaultColor());
+        }
+        out.line(tag + " " + d.getClass().getName() + " alpha=" + d.getAlpha() + " level=" + d.getLevel() + " " + d.getBounds().toShortString() + extra);
+        if (d instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable l = (android.graphics.drawable.LayerDrawable) d;
+            for (int i = 0; i < l.getNumberOfLayers(); i++) {
+                String layer = l.getId(i) == android.R.id.background ? "background" : l.getId(i) == android.R.id.progress ? "progress" : "" + i;
+                dumpDrawable(tag + "/" + layer, l.getDrawable(i), depth + 1);
+            }
+        } else if (d instanceof android.graphics.drawable.DrawableWrapper) {
+            dumpDrawable(tag + "/inner", ((android.graphics.drawable.DrawableWrapper) d).getDrawable(), depth + 1);
+        }
+    }
+
+    /** Software render of one slider, sampled at x = 1/4 width: ARGB near the top, middle and bottom. */
+    private void samplePixels(View v, int i) {
+        if (v.getWidth() <= 0 || v.getHeight() <= 0) return;
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        v.draw(new android.graphics.Canvas(bm));
+        int x = bm.getWidth() / 4, hh = bm.getHeight();
+        out.line("BARDUMP bar " + i + " pixels top=#" + Integer.toHexString(bm.getPixel(x, hh / 10))
+                + " mid=#" + Integer.toHexString(bm.getPixel(x, hh / 2)) + " bottom=#" + Integer.toHexString(bm.getPixel(x, hh * 9 / 10)));
+        bm.recycle();
     }
 
     // v0.39.14: v0.39.12/13 replaced the SeekBar's OnSeekBarChangeListener. VerticalSeekBar$1 (the listener it installs itself) forwards to
@@ -514,7 +579,7 @@ final class Live {
     private boolean flushPosted;
     private int musicMax = -1;
     private volatile long lastUserMs;
-    private int writeLogged;
+    private final int[] writeLogged = new int[2];
 
     private android.os.Handler workHandler() {
         if (workH == null) {
@@ -558,16 +623,16 @@ final class Live {
                 try {
                     android.provider.Settings.System.putInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, b);
                     lastWritten[0] = b;
-                    if (writeLogged++ < 6) out.line("SLIDERS brightness -> " + b + "/255 (worker)");
-                } catch (Throwable t) { if (writeLogged++ < 6) out.line("SLIDERS brightness FAILED: " + Stage4.chain(t)); }
+                    if (writeLogged[0]++ < 12) out.line("SLIDERS brightness -> " + b + "/255 (worker)");
+                } catch (Throwable t) { if (writeLogged[0]++ < 12) out.line("SLIDERS brightness FAILED: " + Stage4.chain(t)); }
             }
             if (m >= 0 && m != lastWritten[1]) {
                 try {
                     android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
                     am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, m, 0);
                     lastWritten[1] = m;
-                    if (writeLogged++ < 6) out.line("SLIDERS media volume -> " + m + "/" + musicMax() + " (worker)");
-                } catch (Throwable t) { if (writeLogged++ < 6) out.line("SLIDERS volume FAILED: " + Stage4.chain(t)); }
+                    if (writeLogged[1]++ < 12) out.line("SLIDERS media volume -> " + m + "/" + musicMax() + " (worker)");
+                } catch (Throwable t) { if (writeLogged[1]++ < 12) out.line("SLIDERS volume FAILED: " + Stage4.chain(t)); }
             }
         }
     }

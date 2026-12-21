@@ -1,9 +1,7 @@
-Probe v0.39.14: stop wrapping the slider listener, poll the bars instead
+Probe v0.39.15: log what draws the slider bars, keep logging slider writes
 
-v0.39.13 log (MAINWATCH): BarListener -> VerticalSeekBar$1 -> BarListener
-recursion ended in StackOverflowError on every slider change. VerticalSeekBar
-installs $1 on itself and $1 forwards to the listener set last, so wrapping it
-looped. Leave the plugin's listener alone; every 100 ms compare getProgress()
-with the last seen value and send real changes to the worker thread. Sync
-from the system still runs every second.
+v0.39.14 log: brightness and media volume are written from the sliders, but
+both bars look solid white whatever their progress. 1.5 s after wiring, dump
+each ToggleSliderView (views, drawables, layers, colors) and sample rendered
+pixels (BARDUMP). Brightness and volume now have separate log limits of 12.
 Compiles with javac 17 against API 29; untested on device.
