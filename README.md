@@ -1,19 +1,81 @@
 # hyperos-cc-android10
 
-Upaya membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
+Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
+Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.14 "live": panel plugin dibuka dengan swipe di status bar kanan (mode eksperimen, marker `hypercc_live`); tile nyata, kartu media dan slider tampil, slider kecerahan/volume mulai disambungkan ke sistem. Lihat `docs/PROBE_RESULT_20.md`.**
+**Status: v0.39.18, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
-## Isi
+## Yang sudah jalan
 
-- `docs/FEASIBILITY.md` hasil audit, arsitektur yang disarankan, status per fase
-- `tools/` skrip audit (`run_audit.sh`), ekstraktor referensi dex, pembuat stub
-- `data/` hasil audit mentah (`framework_result.tsv`, `host_surface.json`; `plugin_refs.json` dibuat ulang oleh skrip)
-- `host-interfaces/` stub interface `com.android.systemui.plugins.miui.*` yang dibutuhkan plugin (`build.sh` untuk cek kompilasi)
-- `host-shims/` placeholder kelas framework yang tidak ada di Android 10 (`VpnManager`, `MiEvent`, `KeyguardLockedStateListener`)
-- `host-overrides/` pengganti anggota yang hilang pada kelas framework yang sudah ada (`HapticFeedbackUtil`, `TypefaceUtils`), dimuat child-first oleh `OverrideLoader`
-- `loader-module/` modul Vector Stage 1 (probe) dan `magisk/` pembuat modul payload plugin; lihat `docs/STAGE1.md`
-- `.github/workflows/ci.yml` CI: kompilasi stub; audit ulang bila APK ada di `inputs/`
+- Panel dibuka dengan swipe ke bawah di sisi kanan status bar.
+- Tile, kartu media, dan slider tampil.
+- Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level.
+- Latar belakang panel diblur.
+
+## Keterbatasan
+
+- Blur berupa satu tangkapan layar saat panel dibuka, jadi latar tidak bergerak. Hanya posisi potret.
+- Belum semua tile dan panel detail diuji.
+- Sebagian fitur plugin memakai API di atas Android 10. Error-nya ditahan supaya SystemUI tidak mati, tetapi fiturnya tidak jalan (contoh: efek tahan lama).
+
+## Kebutuhan
+
+- Root (Magisk atau yang kompatibel) dan Vector/LSPosed.
+- `MIUISystemUIPlugin.apk` asli. APK ini **tidak disertakan** di repo.
+
+Risiko ditanggung sendiri: modul ini berjalan di dalam proses SystemUI. Siapkan cara menonaktifkan modul kalau terjadi bootloop.
+
+## Pasang
+
+1. Buat modul payload, lalu flash hasilnya (`build/HyperCC-plugin-payload.zip`) lewat Magisk dan reboot.
+   ```bash
+   mkdir -p inputs && cp /sdcard/Download/MIUISystemUIPlugin.apk inputs/
+   ./magisk/make_plugin_module.sh
+   ```
+2. Unduh APK dari tab Actions (artifact `hypercc-probe-debug`), lalu pasang.
+3. Di Vector, aktifkan **HyperCC Probe** (scope `com.android.systemui`).
+4. Nyalakan mode live dan restart SystemUI.
+   ```bash
+   F=/data/user_de/0/com.android.systemui/files
+   su -c "touch $F/hypercc_live"
+   su -c "killall com.android.systemui"
+   ```
+5. Tunggu sekitar 30 detik, lalu swipe.
+
+## Penanda (marker) kontrol
+
+Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
+
+| File | Fungsi |
+|---|---|
+| `hypercc_live` | Menyalakan mode live. Hapus untuk mematikan. |
+| `hypercc_open` | Membuka panel (juga saat layar terkunci). |
+| `hypercc_hide` | Menutup panel. |
+| `hypercc_noblur` | Mematikan blur latar. |
+| `hypercc_notrigger` | Mematikan area swipe (berlaku setelah restart SystemUI). |
+
+## Log dan pemulihan
+
+```bash
+su -c "cat /data/user_de/0/com.android.systemui/files/hypercc_probe.txt" > ~/storage/downloads/probe_latest.txt
+```
+
+Mematikan mode live kalau SystemUI bermasalah:
+```bash
+su -c "rm -f /data/user_de/0/com.android.systemui/files/hypercc_live"
+su -c "killall com.android.systemui"
+```
+
+Kalau log menulis `part B skipped`, percobaan sebelumnya tidak selesai. Hapus `hypercc_inflight`, lalu restart SystemUI.
+
+## Isi repo
+
+- `loader-module/` modul Xposed (pemuat plugin, patch, jendela panel).
+- `magisk/` pembuat modul payload plugin.
+- `host-interfaces/`, `host-shims/`, `host-overrides/` stub dan pengganti untuk API yang tidak ada di Android 10.
+- `tools/`, `data/` skrip dan hasil audit.
+- `docs/` audit (`FEASIBILITY.md`), tahap probe awal (`STAGE1.md`), dan catatan hasil probe.
+- `.github/workflows/ci.yml` CI: kompilasi stub, build APK, dan audit bila APK ada di `inputs/`.
 
 ## Menjalankan ulang audit
 

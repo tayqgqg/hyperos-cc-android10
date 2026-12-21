@@ -1,7 +1,4 @@
-Probe v0.39.18: blurred backdrop behind the control center
+README: describe the current state (v0.39.18)
 
-Android 10 has no window blur, so the content behind the panel stayed sharp.
-On open, take a 1/8 size SurfaceControl screenshot, box blur it and draw it
-behind the plugin view, fading in over 220 ms. Portrait only; falls back to
-the existing 40% dim on failure or with files/hypercc_noblur.
-Compiles with javac 17 against API 29; untested on device.
+Replace the v0.39.14 status with what works now and what does not, and add
+requirements, installation, marker files, logging and recovery.
