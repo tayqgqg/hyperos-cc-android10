@@ -122,6 +122,18 @@ final class Live {
         fingerDown = false;
         userTouched = false;
         h.postDelayed(new Watch(opens), 500);
+        if (!cardsDone) h.postDelayed(new FixCards(), 600);
+    }
+
+    // v0.39.22: WiFi / mobile data / Bluetooth cards. Disable with files/hypercc_nocards.
+    private boolean cardsDone;
+    private int cardTries;
+
+    private final class FixCards implements Runnable {
+        @Override public void run() {
+            if (cardsDone || !shown || new File(filesDir, "hypercc_nocards").exists()) return;
+            cardsDone = new Cards(out, plugin).fix(content, view) || ++cardTries >= 3;
+        }
     }
 
     // v0.39.20: the panel sometimes stays on screen after closing and ignores touches. Only the plugin's COLLAPSED callback removed our
@@ -467,14 +479,39 @@ final class Live {
     }
 
     /** Window root: logs how the plugin view reacts to touches and, if it ignores them, hands them to handleExternalTouchEvent. */
-    private final class LiveRoot extends FrameLayout {
-        LiveRoot(Context c) { super(c); }
+    private final class LiveRoot extends FrameLayout implements LongPress.Owner {
+        private final LongPress longPress;
+
+        LiveRoot(Context c) {
+            super(c);
+            longPress = new LongPress(c, h, out, this, this);
+        }
+
+        @Override public void cancelTouch(MotionEvent cancel) {
+            try { super.dispatchTouchEvent(cancel); } catch (Throwable t) { out.line("LIVE cancel FAILED: " + Stage4.chain(t)); }
+        }
+
+        @Override public void closeForActivity(String why) {
+            if (!shown) return;
+            out.line("LIVE hide (" + why + ")");
+            shown = false;
+            call("hidePanel", false, true);
+            removeNow();
+        }
+
+        @Override public int sliderKind(View v) { return sliderBars.indexOf(findBar(v)); }
+
+        @Override protected void onDetachedFromWindow() {
+            longPress.stop();
+            super.onDetachedFromWindow();
+        }
 
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             boolean r = false;
             int act = e.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) { fingerDown = true; userTouched = true; }
             else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) fingerDown = false;
+            try { if (longPress.onTouch(e)) return true; } catch (Throwable t) { out.line("LONGPRESS touch FAILED: " + Stage4.chain(t)); }
             try { r = super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("LIVE touch dispatch FAILED: " + Stage4.chain(t)); }
             try {
                 if (act == MotionEvent.ACTION_DOWN) fallbackActive = false;

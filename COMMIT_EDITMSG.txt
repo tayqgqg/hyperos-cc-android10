@@ -1,8 +1,8 @@
-Probe v0.39.21: fix the panel stuck after a quick close
+Probe v0.39.22: long press, and WiFi/data/Bluetooth cards
 
-v0.39.20 log: closing during the opening animation left the state EXPANDING,
-the forced reopen 1.6 s after the swipe brought it back, and it stayed
-EXPANDED with ExpandHeight 0, ignoring touches. Skip the forced reopen once
-the user has touched the panel, and let the watchdog also close a panel at
-height 0.
-Compiles with javac 17 against API 29; untested on device.
+Long press: the plugin's detector needs View.hasOnLongClickListeners(),
+missing on Android 10. Handle it in the panel window: performLongClick on
+tiles and cards, Settings for the two sliders.
+Cards: the plugin builds them with host.getQsFactories(); if they are
+missing, add a factory that returns the real tile from getTiles().
+Untested on device.

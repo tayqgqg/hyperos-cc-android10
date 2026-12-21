@@ -1,0 +1,148 @@
+package id.hyperoscc.probe;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Handler;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import java.util.List;
+
+/**
+ * v0.39.22: long press for tiles, cards and sliders.
+ * The plugin's own GestureDetector calls View.hasOnLongClickListeners(), which Android 10 does not have. We fire slightly earlier than it,
+ * cancel the touch for the plugin views (which also cancels that detector) and call performLongClick() or open Settings ourselves.
+ */
+final class LongPress implements Runnable {
+    interface Owner {
+        /** Sends ACTION_CANCEL to the panel's children. */
+        void cancelTouch(MotionEvent cancel);
+        /** Close the panel without animation, something else is now in front. */
+        void closeForActivity(String why);
+        /** 0 brightness, 1 volume, -1 unknown. */
+        int sliderKind(View sliderView);
+    }
+
+    private final Context sysui;
+    private final Handler h;
+    private final Contract.Sink out;
+    private final Owner owner;
+    private final View root;
+    private final int slop;
+    private float downX, downY;
+    private View target;
+    private boolean consuming;
+
+    LongPress(Context sysui, Handler h, Contract.Sink out, Owner owner, View root) {
+        this.sysui = sysui; this.h = h; this.out = out; this.owner = owner; this.root = root;
+        this.slop = ViewConfiguration.get(sysui).getScaledTouchSlop();
+    }
+
+    /** True if the event belongs to a gesture we already took over and must not reach the plugin. */
+    boolean onTouch(MotionEvent e) {
+        int act = e.getActionMasked();
+        if (act == MotionEvent.ACTION_DOWN) {
+            consuming = false;
+            h.removeCallbacks(this);
+            downX = e.getRawX(); downY = e.getRawY();
+            target = find(root, (int) downX, (int) downY);
+            if (target != null) h.postDelayed(this, Math.max(200, ViewConfiguration.getLongPressTimeout() - 60));
+            return false;
+        }
+        if (consuming) return true;
+        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN
+                || (act == MotionEvent.ACTION_MOVE && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > slop)) {
+            h.removeCallbacks(this);
+        }
+        return false;
+    }
+
+    void stop() { h.removeCallbacks(this); }
+
+    @Override public void run() {
+        View v = target;
+        if (v == null || !v.isAttachedToWindow()) return;
+        try {
+            if (inEditMode(v)) return; // long press drags the tile there
+            consuming = true;
+            MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+            owner.cancelTouch(c);
+            c.recycle();
+            v.performHapticFeedback(0 /* LONG_PRESS */);
+            String name = v.getClass().getSimpleName();
+            if (name.equals("ToggleSliderView")) {
+                openSlider(owner.sliderKind(v));
+                return;
+            }
+            String before = topActivity();
+            boolean handled = v.performLongClick();
+            out.line("LONGPRESS " + name + " \"" + v.getContentDescription() + "\" handled=" + handled);
+            h.postDelayed(new CloseIfLaunched(before), 700);
+        } catch (Throwable t) { out.line("LONGPRESS FAILED: " + Stage4.chain(t)); }
+    }
+
+    /** The tile opens Settings behind our status bar window: close the panel when the top activity changed. */
+    private final class CloseIfLaunched implements Runnable {
+        private final String before;
+        CloseIfLaunched(String before) { this.before = before; }
+        @Override public void run() {
+            String now = topActivity();
+            out.line("LONGPRESS top " + before + " -> " + now);
+            if (now != null && !now.equals(before)) owner.closeForActivity("long press opened " + now);
+        }
+    }
+
+    private String topActivity() {
+        try {
+            Object am = sysui.getSystemService(Context.ACTIVITY_SERVICE);
+            List<?> tasks = (List<?>) am.getClass().getMethod("getRunningTasks", int.class).invoke(am, 1);
+            if (tasks == null || tasks.isEmpty()) return null;
+            Object info = tasks.get(0);
+            return String.valueOf(info.getClass().getField("topActivity").get(info));
+        } catch (Throwable t) { return null; }
+    }
+
+    private void openSlider(int kind) {
+        String[] actions = kind == 1
+                ? new String[] { "android.settings.panel.action.VOLUME", "android.settings.SOUND_SETTINGS" }
+                : kind == 0 ? new String[] { "android.settings.DISPLAY_SETTINGS" } : new String[0];
+        for (String a : actions) {
+            try {
+                sysui.startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                out.line("LONGPRESS slider " + kind + " -> " + a);
+                owner.closeForActivity("slider long press");
+                return;
+            } catch (Throwable t) { out.line("LONGPRESS " + a + " FAILED: " + t); }
+        }
+    }
+
+    private static boolean inEditMode(View v) {
+        for (Class<?> c = v.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField("mode");
+                f.setAccessible(true);
+                return "EDIT".equals(String.valueOf(f.get(v)));
+            } catch (NoSuchFieldException ignored) {
+            } catch (Throwable t) { return false; }
+        }
+        return false;
+    }
+
+    /** Deepest visible view under the finger that can be long pressed; the front-most child wins. */
+    private static View find(View v, int x, int y) {
+        if (v.getVisibility() != View.VISIBLE || v.getAlpha() == 0f) return null;
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return null;
+        if (v.getClass().getSimpleName().equals("ToggleSliderView")) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                View r = find(g.getChildAt(i), x, y);
+                if (r != null) return r;
+            }
+        }
+        return v.isLongClickable() ? v : null;
+    }
+}
