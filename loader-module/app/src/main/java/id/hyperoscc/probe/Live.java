@@ -97,7 +97,7 @@ final class Live {
             cancelProgressAnim();
             dragOpen = drag;
             pdActive = false;
-            openPdTried = false;
+            openPdTried = false; openWait = null;
             closeMode = false;
             closeAnimating = false;
             cancelProgressAnim();
@@ -527,13 +527,35 @@ final class Live {
         } catch (Throwable t) { return true; } // unknown: try, the height check still protects
     }
 
+    /** Field of the plugin's expand controller, or null when it cannot be read. */
+    private Object expandField(String name) {
+        try {
+            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            java.lang.reflect.Field f = ec.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(ec);
+        } catch (Throwable t) { return null; }
+    }
+
+    private String openGate() {
+        return "pendingState=" + expandField("pendingState") + " windowLayoutFinished=" + expandField("windowLayoutFinished") + " dragState=" + expandField("dragState");
+    }
+
+    private String openWait; // last logged reason for waiting
+
     private void pluginOpenDragTo(float p) {
         if (!openPdTried) {
             if (!pluginOpenEnabled() || !"EXPANDED".equals(state()) || expandHeight() <= 0f) return; // not ready yet, try on the next move
             // v0.39.48: onExpandChange is ignored until the plugin saw the first global layout of this window
-            if (!layoutFinished()) return;
+            // v0.39.49: it is also ignored while pendingState != 0
+            Object pending = expandField("pendingState");
+            if (!layoutFinished() || (pending instanceof Number && ((Number) pending).intValue() != 0)) {
+                String why = openGate();
+                if (!why.equals(openWait)) { openWait = why; out.line("PLUGINOPEN wait " + why); }
+                return;
+            }
             openPdTried = true;
-            out.line("PLUGINOPEN ready at progress=" + p);
+            out.line("PLUGINOPEN ready at progress=" + p + " " + openGate());
             pluginDragStart();
         }
         pluginDragTo(p);
@@ -588,7 +610,7 @@ final class Live {
             float eh = ecFloat(pdCtl, "getExpandHeight");
             if (pdLogged++ < 8) out.line("PLUGINDRAG move progress=" + p + " delta=" + d + " -> height=" + eh + " appearance=" + appearance() + " blur=" + blurRatio());
             if (Math.abs(eh - target) > 2f) { // the plugin ignored it (pendingState != 0 or window layout not finished)
-                out.line("PLUGINDRAG height did not follow (wanted " + target + ", got " + eh + "), plugin drag off for this drag");
+                out.line("PLUGINDRAG height did not follow (wanted " + target + ", got " + eh + "), plugin drag off for this drag, " + openGate());
                 pdActive = false;
                 if (!openDragging && ++pdFails >= 2) { pdBroken = true; out.line("PLUGINDRAG off for this session (2 drags in a row)"); }
                 try { pdFinish.invoke(pdCtl, 0f); } catch (Throwable ignored) { } // reset dragState / tracking

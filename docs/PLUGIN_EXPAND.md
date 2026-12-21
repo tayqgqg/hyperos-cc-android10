@@ -42,3 +42,5 @@ Saat lepas jari, `Appearance` disamakan dengan keputusan kita (tutup: `expandHei
 Kalau tinggi plugin tidak mengikuti perubahan, drag memakai fade jendela saja dan log menulis `PLUGINDRAG height did not follow`.
 
 `windowLayoutFinished` hanya menjadi true lewat `onGlobalLayout` (listener dipasang di `onStart`, di-reset di `onStop`). Drag buka menunggu flag ini.
+
+v0.39.49: drag buka juga menunggu `pendingState == 0`. Selama menunggu log menulis `PLUGINOPEN wait` beserta nilai `pendingState`, `windowLayoutFinished`, dan `dragState`.

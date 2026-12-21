@@ -1,6 +1,6 @@
-Probe v0.39.48: open drag waits for the plugin's first window layout
+Probe v0.39.49: open drag also waits for pendingState == 0
 
-- v0.39.47 log: onExpandChange during the open swipe was ignored (windowLayoutFinished false).
-  The open drag now starts only after that flag is true.
-- A failed open drag no longer counts toward switching off the close drag.
+- onExpandChange is ignored while pendingState != 0; check it before the open drag.
+- Log pendingState, windowLayoutFinished and dragState on wait, ready and failure.
+- Includes v0.39.48 (wait for first window layout), which has no device log yet.
 Untested on device.
