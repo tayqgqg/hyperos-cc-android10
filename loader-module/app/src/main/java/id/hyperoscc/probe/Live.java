@@ -125,6 +125,23 @@ final class Live {
         userTouched = false;
         h.postDelayed(new Watch(opens), 500);
         if (!cardsDone) h.postDelayed(new FixCards(), 600);
+        if (!mediaDone) h.postDelayed(new FixMedia(), 1200);
+    }
+
+    // v0.39.27: media card follows the active media session. Disable with files/hypercc_nomedia.
+    private boolean mediaDone;
+    private int mediaTries;
+    private Media media;
+
+    private final class FixMedia implements Runnable {
+        @Override public void run() {
+            if (mediaDone || !shown || new File(filesDir, "hypercc_nomedia").exists()) return;
+            try {
+                if (media == null) media = new Media(sysui, out, plugin, content, view);
+                mediaDone = media.attach();
+            } catch (Throwable t) { out.line("MEDIA FAILED: " + Stage4.chain(t)); }
+            if (!mediaDone && ++mediaTries < 4) h.postDelayed(new FixMedia(), 1500);
+        }
     }
 
     // v0.39.22: WiFi / mobile data / Bluetooth cards. Disable with files/hypercc_nocards.

@@ -1,0 +1,251 @@
+package id.hyperoscc.probe;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.List;
+
+/**
+ * v0.39.27: the media card always said "Not playing". The plugin's MediaPlayerController gets its data from a
+ * MediaPlayerAdapter that the host is supposed to supply (the plugin only ships a MiPlay one). This class is that adapter:
+ * it follows the active MediaSession (YT Music, Spotify, ...) and feeds title, artist, cover and the play/pause icon into
+ * the controller's MediaInfoListener. The buttons (play/pause, previous, next, tap on the card) go to the session.
+ * Disable with files/hypercc_nomedia.
+ */
+final class Media {
+    private static final String PKG = "miui.systemui.controlcenter.media.";
+
+    private final Context sysui;
+    private final Contract.Sink out;
+    private final ClassLoader plugin;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Object content;
+    private final View view;
+
+    private Object controller;
+    private Object listener;          // MediaPlayerAdapter.MediaInfoListener of the plugin's controller
+    private Object adapter;           // our proxy
+    private MediaSessionManager msm;
+    private MediaController current;
+    private boolean attached;
+    private int pushLogged;
+    private int cbLogged;
+
+    Media(Context sysui, Contract.Sink out, ClassLoader plugin, Object content, View view) {
+        this.sysui = sysui; this.out = out; this.plugin = plugin; this.content = content; this.view = view;
+    }
+
+    /** Main thread. Returns true when there is nothing more to try. */
+    boolean attach() {
+        if (attached) return true;
+        try {
+            controller = new Cards(sysui, out, plugin).search(new Object[] { content, view }, ".panel.main.media.MediaPlayerController");
+            if (controller == null) { out.line("MEDIA controller not found"); return false; }
+            listener = Tiles.method(controller.getClass(), "getMediaInfoListener").invoke(controller);
+            Class<?> iface = plugin.loadClass(PKG + "MediaPlayerAdapter");
+            adapter = Proxy.newProxyInstance(plugin, new Class<?>[] { iface }, new Adapter());
+            wire();
+            msm = (MediaSessionManager) sysui.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            if (msm == null) { out.line("MEDIA no MediaSessionManager"); attached = true; return true; }
+            msm.addOnActiveSessionsChangedListener(new MediaSessionManager.OnActiveSessionsChangedListener() {
+                @Override public void onActiveSessionsChanged(List<MediaController> list) { pick(list); }
+            }, (ComponentName) null, main);
+            pick(msm.getActiveSessions((ComponentName) null));
+            attached = true;
+            out.line("MEDIA attached, listener=" + listener.getClass().getName());
+        } catch (Throwable t) {
+            out.line("MEDIA attach FAILED: " + Stage4.chain(t));
+            return false;
+        }
+        return true;
+    }
+
+    /** Give the controller our adapter the same way its own onCreate does (a Function1 over Optional.ifPresent). */
+    private void wire() throws Exception {
+        try {
+            Class<?> f1 = plugin.loadClass(controller.getClass().getName() + "$onCreate$1");
+            Constructor<?> c = f1.getDeclaredConstructor(controller.getClass());
+            c.setAccessible(true);
+            Object fn = c.newInstance(controller);
+            Method inv = null;
+            for (Method m : f1.getDeclaredMethods()) {
+                if (m.getName().equals("invoke") && m.getParameterTypes().length == 1 && m.getParameterTypes()[0].isInstance(adapter)) { inv = m; break; }
+            }
+            if (inv == null) throw new NoSuchMethodException("invoke(MediaPlayerAdapter)");
+            inv.setAccessible(true);
+            inv.invoke(fn, adapter);
+            out.line("MEDIA wired through onCreate$1");
+        } catch (Throwable t) {
+            out.line("MEDIA onCreate$1 route failed (" + Stage4.chain(t) + "), setting the field");
+            Field f = field(controller.getClass(), "mediaPlayerAdapter");
+            f.set(controller, adapter);
+            call(adapter, "setMediaInfoListener", listener);
+        }
+    }
+
+    private void pick(List<MediaController> list) {
+        try {
+            MediaController best = null;
+            if (list != null) {
+                for (MediaController c : list) {
+                    PlaybackState ps = c.getPlaybackState();
+                    if (ps != null && ps.getState() == PlaybackState.STATE_PLAYING) { best = c; break; }
+                    if (best == null && c.getMetadata() != null) best = c; // list is most recently active first
+                }
+            }
+            if (best != null && current != null && best.getSessionToken().equals(current.getSessionToken())) { push(); return; }
+            if (current != null) { try { current.unregisterCallback(cb); } catch (Throwable ignored) { } }
+            current = best;
+            if (current != null) current.registerCallback(cb, main);
+            out.line("MEDIA session " + (current == null ? "none" : current.getPackageName()) + " of " + (list == null ? 0 : list.size()));
+            push();
+        } catch (Throwable t) { if (cbLogged++ < 6) out.line("MEDIA pick FAILED: " + Stage4.chain(t)); }
+    }
+
+    private final MediaController.Callback cb = new MediaController.Callback() {
+        @Override public void onMetadataChanged(MediaMetadata m) { push(); }
+        @Override public void onPlaybackStateChanged(PlaybackState s) {
+            // a session that was paused may have been replaced by one that now plays
+            try { if (msm != null) { pick(msm.getActiveSessions((ComponentName) null)); return; } } catch (Throwable ignored) { }
+            push();
+        }
+        @Override public void onSessionDestroyed() {
+            try { if (msm != null) pick(msm.getActiveSessions((ComponentName) null)); } catch (Throwable ignored) { }
+        }
+    };
+
+    private boolean playing() {
+        if (current == null) return false;
+        PlaybackState ps = current.getPlaybackState();
+        return ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
+    }
+
+    private void push() {
+        if (listener == null) return;
+        try {
+            if (current == null) { call(listener, "disableMediaController"); return; }
+            MediaMetadata m = current.getMetadata();
+            CharSequence title = first(m, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+            CharSequence artist = first(m, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+            CharSequence album = first(m, MediaMetadata.METADATA_KEY_ALBUM);
+            Bitmap art = null;
+            long duration = 0;
+            String id = "";
+            if (m != null) {
+                art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+                if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
+                if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+                duration = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+                String mid = m.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+                if (mid != null) id = mid;
+            }
+            Class<?> dataCls = plugin.loadClass(PKG + "MediaPlayerMetaData");
+            Constructor<?> dc = dataCls.getDeclaredConstructor(CharSequence.class, CharSequence.class, CharSequence.class, Bitmap.class, long.class, String.class, String.class);
+            Object data;
+            try { data = dc.newInstance(artist, album, title, art, duration, id, ""); }
+            catch (InvocationTargetException e) { // art may be non-null in the plugin: retry with an empty cover
+                data = dc.newInstance(artist, album, title, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), duration, id, "");
+            }
+            call(listener, "updateMetaData", data);
+            call(listener, "updateIconsInfo", icons(playing()));
+            call(listener, "enableMediaController");
+            if (pushLogged++ < 8) out.line("MEDIA push " + current.getPackageName() + " title=" + title + " playing=" + playing() + " art=" + (art != null));
+        } catch (Throwable t) { if (pushLogged++ < 8) out.line("MEDIA push FAILED: " + Stage4.chain(t)); }
+    }
+
+    private static CharSequence first(MediaMetadata m, String... keys) {
+        if (m == null) return "";
+        for (String k : keys) { CharSequence s = m.getText(k); if (s != null && s.length() > 0) return s; }
+        return "";
+    }
+
+    /** MediaPlayerIconsInfo(playRes, prevRes, nextRes, deviceRes), ids looked up by name in the plugin's resources. */
+    private Object icons(boolean playing) throws Exception {
+        int play = res(playing ? new String[] { "ic_media_pause_animation", "ic_media_pause_light", "ic_media_pause_dark" } : new String[] { "ic_media_play", "ic_media_play_light", "ic_media_play_dark" });
+        int prev = res(new String[] { "ic_media_prev" });
+        int next = res(new String[] { "ic_media_next" });
+        int dev = res(new String[] { "ic_media_device_default" });
+        Class<?> c = plugin.loadClass(PKG + "MediaPlayerIconsInfo");
+        Constructor<?> k = c.getDeclaredConstructor(int.class, int.class, int.class, int.class);
+        return k.newInstance(play, prev, next, dev);
+    }
+
+    private int res(String[] names) {
+        for (String n : names) {
+            for (String pkg : new String[] { "miui.systemui.plugin", view.getContext().getPackageName() }) {
+                int id = view.getResources().getIdentifier(n, "drawable", pkg);
+                if (id != 0) return id;
+            }
+        }
+        return 0;
+    }
+
+    private final class Adapter implements InvocationHandler {
+        @Override public Object invoke(Object self, Method m, Object[] args) throws Throwable {
+            String n = m.getName();
+            if (m.getDeclaringClass() == Object.class) {
+                if (n.equals("hashCode")) return System.identityHashCode(self);
+                if (n.equals("equals")) return self == args[0];
+                return "HyperCC media adapter";
+            }
+            try {
+                if (n.equals("setMediaInfoListener")) { if (args != null && args[0] != null) listener = args[0]; }
+                else if (n.equals("setListening")) { if (args != null && Boolean.TRUE.equals(args[0])) main.post(new Runnable() { @Override public void run() { push(); } }); }
+                else if (current != null) {
+                    if (n.equals("onPlayClicked")) {
+                        if (playing()) current.getTransportControls().pause(); else current.getTransportControls().play();
+                    } else if (n.equals("onNextClicked")) current.getTransportControls().skipToNext();
+                    else if (n.equals("onPrevClicked")) current.getTransportControls().skipToPrevious();
+                    else if (n.equals("onPlayerClicked")) {
+                        android.app.PendingIntent pi = current.getSessionActivity();
+                        if (pi != null) pi.send();
+                    }
+                }
+            } catch (Throwable t) { out.line("MEDIA " + n + " FAILED: " + Stage4.chain(t)); }
+            return null; // every method of the adapter returns void
+        }
+    }
+
+    private static Object call(Object o, String name, Object... args) throws Exception {
+        for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (!m.getName().equals(name) || m.getParameterTypes().length != args.length) continue;
+                boolean ok = true;
+                for (int i = 0; i < args.length; i++) if (args[i] != null && !wrap(m.getParameterTypes()[i]).isInstance(args[i])) ok = false;
+                if (!ok) continue;
+                m.setAccessible(true);
+                try { return m.invoke(o, args); } catch (InvocationTargetException e) { throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e; }
+            }
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    private static Class<?> wrap(Class<?> c) {
+        if (!c.isPrimitive()) return c;
+        if (c == int.class) return Integer.class;
+        if (c == long.class) return Long.class;
+        if (c == boolean.class) return Boolean.class;
+        return c;
+    }
+
+    private static Field field(Class<?> c, String name) throws NoSuchFieldException {
+        for (; c != null; c = c.getSuperclass()) {
+            try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; }
+            catch (NoSuchFieldException ignored) { }
+        }
+        throw new NoSuchFieldException(name);
+    }
+}

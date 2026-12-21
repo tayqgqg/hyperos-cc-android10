@@ -69,6 +69,9 @@ final class Cards {
     /** Real SystemUI tiles that are not in the host's map, for long press. */
     static final Map<String, Object> REAL = new java.util.HashMap<String, Object>();
 
+    /** The plugin-side tile host (wraps SystemUI's tiles); set by fix(). TileState reads the wrapped tiles from it. */
+    static volatile Object BRIDGE;
+
     /** Main thread. Returns true when there is nothing more to try. */
     boolean fix(Object content, Object view) {
         try {
@@ -76,6 +79,7 @@ final class Cards {
             if (list == null) { out.line("CARDS list controller not found"); return false; }
             Field hostField = field(list.getClass(), "host");
             Object host = hostField.get(list);
+            BRIDGE = host;
             ArrayList<Object> extra = extras(host);
             if (extra.isEmpty()) return false;
             Class<?> hostType = hostField.getType();
@@ -141,7 +145,7 @@ final class Cards {
     private static Object get(Object o, String name) throws Exception { return field(o.getClass(), name).get(o); }
 
     /** Breadth-first search through the plugin's own objects (the dagger graph hangs off them). */
-    private Object search(Object[] start, String classSuffix) {
+    Object search(Object[] start, String classSuffix) {
         Map<Object, Boolean> seen = new IdentityHashMap<Object, Boolean>();
         LinkedList<Object> queue = new LinkedList<Object>();
         for (Object o : start) add(o, seen, queue);

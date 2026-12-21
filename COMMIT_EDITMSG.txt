@@ -1,9 +1,10 @@
-Probe v0.39.26: make tiles dim when switched off
+Probe v0.39.27: media card follows the active media session
 
-v0.39.25 log: every tile state change threw "NullPointerException: spec
-must not be null" in QSTileItemIconView.updateIconInternal (from
-QSTileItemView.onStateUpdated). TILEGUARD swallowed it, but the tile view
-never applied its new look, so a tile switched off (e.g. bluetooth) stayed
-bright. New TileState sets QSTile.State.spec on every tile's State when it
-is null and refreshes the tile once if its state had just changed.
+v0.39.26 log: no State with a spec field on SystemUI's own tiles, so
+TileState now also fixes the plugin-side tiles from the bridge and logs a
+one-time TILESTATE diag line per tile (state class, sameInstance, spec).
+
+New Media: a MediaPlayerAdapter proxy fed by MediaSessionManager (title,
+artist, cover, play/pause icon, play/prev/next/tap on card), wired through
+MediaPlayerController$onCreate$1. Disable with files/hypercc_nomedia.
 Untested on device.

@@ -28,6 +28,7 @@ final class TileState {
     private final Map<Class<?>, Field[]> stateFields = new HashMap<Class<?>, Field[]>();
     private final Map<Class<?>, Field[]> specFields = new HashMap<Class<?>, Field[]>();
     private int logged;
+    private boolean diagDone;
     private int fixedTotal;
 
     TileState(Context sysui, Contract.Sink out) { this.sysui = sysui; this.out = out; }
@@ -44,15 +45,51 @@ final class TileState {
         try {
             if (hostMap != null) all.putAll(hostMap);
             all.putAll(Cards.REAL);
-        } catch (Throwable t) { return; } // the map changed under us, try again next tick
+            // v0.39.26b: the v0.39.26 log showed no State with a spec field on SystemUI's own tiles, so also go through the
+            // plugin-side tiles the bridge hands to the panel: those are the ones whose State the plugin reads.
+            Object bridge = Cards.BRIDGE;
+            if (bridge != null) {
+                java.util.Collection<?> wrapped = (java.util.Collection<?>) Tiles.method(bridge.getClass(), "getTiles").invoke(bridge);
+                for (Object t : wrapped.toArray()) {
+                    String sp = String.valueOf(Tiles.method(t.getClass(), "getTileSpec").invoke(t));
+                    all.put(sp + "#plugin", t);
+                }
+            }
+        } catch (Throwable t) { if (logged++ < 12) out.line("TILESTATE collect FAILED: " + Stage4.chain(t)); return; }
+        if (!diagDone && !all.isEmpty()) { diagDone = true; diag(all); }
         for (Map.Entry<String, Object> e : all.entrySet()) {
             try { fixTile(e.getKey(), e.getValue()); }
             catch (Throwable t) { if (logged++ < 12) out.line("TILESTATE " + e.getKey() + " FAILED: " + Stage4.chain(t)); }
         }
     }
 
-    private void fixTile(String spec, Object tile) throws Exception {
-        if (tile == null || spec == null) return;
+    /** One-time description of the first few tiles, so the next log shows what the plugin really reads. */
+    private void diag(Map<String, Object> all) {
+        int n = 0;
+        for (Map.Entry<String, Object> e : all.entrySet()) {
+            if (n >= 40) break;
+            Object tile = e.getValue();
+            if (tile == null) continue;
+            try {
+                StringBuilder b = new StringBuilder("TILESTATE diag ").append(e.getKey()).append(" tile=").append(tile.getClass().getName());
+                Object s1 = null, s2 = null;
+                try { s1 = Tiles.method(tile.getClass(), "getState").invoke(tile); s2 = Tiles.method(tile.getClass(), "getState").invoke(tile); } catch (Throwable t) { b.append(" getState FAILED ").append(t.getClass().getSimpleName()); }
+                if (s1 != null) {
+                    Field sf = specField(s1.getClass());
+                    b.append(" state=").append(s1.getClass().getName()).append(" sameInstance=").append(s1 == s2);
+                    b.append(" specField=").append(sf != null);
+                    if (sf != null) b.append(" spec=").append(sf.get(s1));
+                }
+                b.append(" stateFields=").append(fieldsOf(tile.getClass()).length);
+                out.line(b.toString());
+            } catch (Throwable t) { out.line("TILESTATE diag " + e.getKey() + " FAILED: " + Stage4.chain(t)); }
+            n++;
+        }
+    }
+
+    private void fixTile(String key, Object tile) throws Exception {
+        if (tile == null || key == null) return;
+        String spec = key.endsWith("#plugin") ? key.substring(0, key.length() - 7) : key;
         boolean fixed = false;
         int stateNow = Integer.MIN_VALUE;
         for (Object st : states(tile)) {
