@@ -1,8 +1,6 @@
-Probe v0.39.23: add wifi, cell and bt; fix tile long press
+Probe v0.39.24: fix the empty panel
 
-v0.39.22 log: SystemUI's tile list has no wifi/cell/bt, so no card could
-be built. Create them in the real QSTileHost, let the bridge wrap them and
-give them to the card and grid controllers.
-Tile long press hit a LinkageError inside the plugin; call SystemUI's own
-tile.longClick() (or its long click intent) instead.
+v0.39.23 log: building the WiFi/data cards made QSCardItemView call into
+XdCaffeineTile, which fails to link, and the list layout aborted. Stop
+building cards; wifi, cell and bt are ordinary grid tiles now.
 Untested on device.
