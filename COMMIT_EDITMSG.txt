@@ -1,14 +1,11 @@
-Probe v0.39.28: tiles dim again, media buttons, media long press
+Probe v0.39.29: fix the build (stale TileState.java), same changes as 0.39.28
 
-v0.39.27 log: the tiles the panel gets from the bridge are Proxy objects
-and every getState()/callback State is a fresh copy with spec == null, so
-QSTileItemIconView still threw "spec must not be null". TileFix wraps each
-tile (and its callbacks) in a proxy that sets State.spec; Cards.Host hands
-those to the plugin and unwraps them again for the bridge.
+The v0.39.28 build failed at TileState.java:50 (Cards.BRIDGE): the old file
+from v0.39.27 stayed in the repo because unzip does not delete files. It is
+now an empty class so unzip -o overwrites it.
 
-Media: tap on the card opens the launcher activity of the playing session's
-package (not the session's own intent), a card click right after a button
-press is ignored, next/prev fall back to media keys when the session does
-not advertise skip actions, every adapter call is logged. Long press on the
-card (and the device button) opens the sound/volume panel.
-Untested on device.
+Same changes as v0.39.28: TileFix wraps tiles and their callbacks so
+State.spec is set (tiles dim again); media card: tap opens the playing
+app, card click right after a button press is ignored, next/prev fall back
+to media keys, long press opens the sound panel, every adapter call is
+logged. Untested on device.
