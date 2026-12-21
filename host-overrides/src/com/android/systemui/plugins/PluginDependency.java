@@ -331,10 +331,15 @@ public class PluginDependency {
     /** Copies a host QSTile.State into the plugin-side class, field by field; fields the host lacks stay at their default. */
     private static Object pluginState(Object host) throws Exception {
         if (host == null) return null;
-        boolean bool = false;
-        for (Class<?> k = host.getClass(); k != null; k = k.getSuperclass())
-            if (k.getName().equals("com.android.systemui.plugins.qs.QSTile$BooleanState")) bool = true;
-        Class<?> target = Class.forName("com.android.systemui.plugins.qs.QSTile$" + (bool ? "BooleanState" : "State"), true, tileLoader);
+        // nearest host class we have a plugin-side version of (tile-specific subclasses fall back to their parent)
+        String name = "State";
+        search:
+        for (Class<?> k = host.getClass(); k != null; k = k.getSuperclass()) {
+            for (String n : new String[] { "RestrictState", "TrafficState", "BooleanState" }) {
+                if (k.getName().equals("com.android.systemui.plugins.qs.QSTile$" + n)) { name = n; break search; }
+            }
+        }
+        Class<?> target = Class.forName("com.android.systemui.plugins.qs.QSTile$" + name, true, tileLoader);
         Object out = target.newInstance();
         for (Class<?> k = target; k != Object.class; k = k.getSuperclass()) {
             for (java.lang.reflect.Field f : k.getDeclaredFields()) {

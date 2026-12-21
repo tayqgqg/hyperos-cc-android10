@@ -41,9 +41,16 @@ public interface QSTile {
         public boolean isTransient;
         public String expandedAccessibilityClassName;
         public SlashState slash;
+        public int activeBgColor;
+        public boolean handlesLongClick = true;
+        public String spec;
+        public CharSequence stateDescription;
+        public boolean withAnimation;
 
         public State copy() {
-            State s = this instanceof BooleanState ? new BooleanState() : new State();
+            State s;
+            try { s = getClass().newInstance(); }
+            catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
             for (Class<?> k = getClass(); k != Object.class; k = k.getSuperclass()) {
                 for (java.lang.reflect.Field f : k.getDeclaredFields()) {
                     if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
@@ -55,6 +62,8 @@ public interface QSTile {
     }
 
     class BooleanState extends State { public boolean value; }
+    class RestrictState extends BooleanState { public boolean isRestricted; }
+    class TrafficState extends BooleanState { public boolean warning; }
 
     // Not overridden: these resolve to the host's classes.
     class Icon { }

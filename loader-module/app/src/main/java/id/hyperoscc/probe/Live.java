@@ -108,6 +108,7 @@ final class Live {
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
         h.postDelayed(new Task(Task.SHOW_PANEL, opens), 80);
         for (int delay : new int[] { 150, 700, 1800 }) h.postDelayed(new Task(Task.ROUND, opens), delay);
+        for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
         for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
@@ -117,7 +118,7 @@ final class Live {
 
     /** Delayed work scheduled by show(); each task is ignored when the panel was closed or reopened in the meantime. */
     private final class Task implements Runnable {
-        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5, ROUND = 6;
+        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5, ROUND = 6, LISTS = 7;
         private final int what;
         private final int openNo;
         Task(int what, int openNo) { this.what = what; this.openNo = openNo; }
@@ -129,6 +130,8 @@ final class Live {
                 call("showPanel", !new File(filesDir, "hypercc_noanim").exists(), true);
             } else if (openNo != opens) {
                 return;
+            } else if (what == LISTS) {
+                try { logLists(view); } catch (Throwable t) { out.line("LIVE list FAILED: " + t); }
             } else if (what == ROUND) {
                 try { out.line("LIVE round sliders: " + roundSliders(view)); }
                 catch (Throwable t) { out.line("LIVE round sliders FAILED: " + t); }
@@ -404,6 +407,23 @@ final class Live {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) reportSeekBars(g.getChildAt(i), depth + 1, budget);
         }
+    }
+
+    /** v0.39.10: items stayed 0x0 with real tiles; log each RecyclerView's layout state, then ask for a new layout pass. */
+    private void logLists(View v) {
+        if (!(v instanceof ViewGroup)) return;
+        ViewGroup g = (ViewGroup) v;
+        if (v.getClass().getSimpleName().contains("RecyclerView") && v.getWidth() > 0) {
+            String items = "?";
+            try {
+                Object a = v.getClass().getMethod("getAdapter").invoke(v);
+                if (a != null) items = String.valueOf(a.getClass().getMethod("getItemCount").invoke(a));
+            } catch (Throwable t) { items = t.toString(); }
+            out.line("LIVE list " + v.getClass().getSimpleName() + " items=" + items + " children=" + g.getChildCount()
+                + " layoutRequested=" + v.isLayoutRequested() + " inLayout=" + v.isInLayout());
+            v.requestLayout();
+        }
+        for (int i = 0; i < g.getChildCount(); i++) logLists(g.getChildAt(i));
     }
 
     private static final class RoundOutline extends android.view.ViewOutlineProvider {

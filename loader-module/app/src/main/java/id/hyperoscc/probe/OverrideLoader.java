@@ -15,7 +15,8 @@ final class OverrideLoader extends ClassLoader {
     static final String[] NAMES = { "miui.util.HapticFeedbackUtil", "miui.util.TypefaceUtils", "com.android.systemui.plugins.PluginDependency",
         "com.android.systemui.plugins.qs.QSTile",
         "com.android.systemui.plugins.qs.QSTile$Callback", "com.android.systemui.plugins.qs.QSTile$State",
-        "com.android.systemui.plugins.qs.QSTile$BooleanState" };
+        "com.android.systemui.plugins.qs.QSTile$BooleanState",
+        "com.android.systemui.plugins.qs.QSTile$RestrictState", "com.android.systemui.plugins.qs.QSTile$TrafficState" };
 
     private static final class Holder extends PathClassLoader {
         OverrideLoader owner;
