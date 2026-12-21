@@ -1247,9 +1247,42 @@ final class Live {
             } catch (Throwable t) { items = t.toString(); }
             out.line("LIVE list " + v.getClass().getSimpleName() + " items=" + items + " children=" + g.getChildCount()
                 + " layoutRequested=" + v.isLayoutRequested() + " inLayout=" + v.isInLayout());
+            logListItems(g);
             v.requestLayout();
         }
         for (int i = 0; i < g.getChildCount(); i++) logLists(g.getChildAt(i));
+    }
+
+    /** v0.39.59: which controllers/tiles does the panel really show? One line per child: class, size, visibility, first text or description. */
+    private int listItemsLogged;
+    private void logListItems(ViewGroup list) {
+        if (listItemsLogged >= 3) return; // only the first three lists/opens, the log stays small
+        listItemsLogged++;
+        int n = Math.min(list.getChildCount(), 40);
+        for (int i = 0; i < n; i++) {
+            View c = list.getChildAt(i);
+            String label = firstLabel(c, 0);
+            out.line("LIVE item " + i + " " + c.getClass().getName() + " " + c.getWidth() + "x" + c.getHeight()
+                + " vis=" + c.getVisibility() + (label.length() > 0 ? " label=\"" + label + "\"" : ""));
+        }
+    }
+
+    private static String firstLabel(View v, int depth) {
+        if (depth > 6) return "";
+        if (v instanceof android.widget.TextView) {
+            CharSequence t = ((android.widget.TextView) v).getText();
+            if (t != null && t.length() > 0) return t.toString().replace('\n', ' ');
+        }
+        CharSequence d = v.getContentDescription();
+        if (d != null && d.length() > 0) return d.toString().replace('\n', ' ');
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                String r = firstLabel(g.getChildAt(i), depth + 1);
+                if (r.length() > 0) return r;
+            }
+        }
+        return "";
     }
 
     // ------------------------------------------------------------------ v0.39.12: brightness and volume sliders
@@ -1370,6 +1403,7 @@ final class Live {
     // change and a 3 s main-thread stall (MAINWATCH in the v0.39.13 log). The plugin's listener is no longer touched at all: we only compare
     // getProgress() with the last value we saw; a difference that we did not cause ourselves is a user change.
     private final int[] seen = { -1, -1 };
+    private final int[] rawLogged = new int[2]; // v0.39.59: log the first 40 raw changes per bar to see whether the jumps come from the bar or from our writes
     private int syncTick;
 
     private void pollUser() {
@@ -1378,6 +1412,8 @@ final class Live {
             android.widget.ProgressBar pb = sliderBars.get(i);
             int p = pb.getProgress();
             if (p != seen[i]) {
+                if (rawLogged[i]++ < 40) out.line("SLIDERS raw bar " + i + " " + seen[i] + " -> " + p + "/" + pb.getMax() + " pressed=" + pb.isPressed()
+                    + " t=" + (System.currentTimeMillis() % 100000));
                 seen[i] = p;
                 updateFill(pb);
                 applySlider(i, p, pb.getMax());

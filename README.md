@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.58, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.59, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -71,7 +71,7 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 
 ## Log dan pemulihan
 
-Tiap run menulis satu file `hypercc_probe_<stamp>.txt` di folder files SystemUI (v0.39.58: disimpan 20 run terakhir, sebelumnya 6).
+Tiap run menulis satu file `hypercc_probe_<stamp>.txt` di folder files SystemUI (sejak v0.39.58: disimpan 20 run terakhir, sebelumnya 6).
 Dari Termux, `hcc-push.sh log` menyalin semua run itu ke `Download/hcc-logs/` dan mencatat satu baris per run di `INDEX.md`
 (versi, jumlah baris, hitungan `FAILED`, exception, `MAINWATCH`, `SLIDERS bars replaced`, selesai atau belum). Push juga dicatat di index yang sama.
 
