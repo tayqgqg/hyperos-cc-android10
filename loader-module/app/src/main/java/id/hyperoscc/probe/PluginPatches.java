@@ -47,6 +47,8 @@ final class PluginPatches {
         }
         try { guardControllerTree(plugin, out); }
         catch (Throwable t) { out.line("PATCH controller tree guard failed: " + t); }
+        try { patchKeyguardListener(plugin, out); }
+        catch (Throwable t) { out.line("PATCH keyguard listener failed: " + t); }
         try { patchTileViews(plugin, out); }
         catch (Throwable t) { out.line("PATCH tile views failed: " + t); }
         try { patchBlur(plugin, out); }
@@ -215,6 +217,39 @@ final class PluginPatches {
         try { n += hookAll(plugin, ios, "active", h, out); } catch (Throwable t) { out.line("IOS gate: hook Ios.active failed: " + t); }
         try { n += hookAll(plugin, plugin.loadClass("com.kashi.ios.IosLayout"), "on", h, out); } catch (Throwable t) { out.line("IOS gate: hook IosLayout.on failed: " + t); }
         out.line("IOS gate: hooked " + n + " method(s), disable=" + disable);
+    }
+
+    // ---------------------------------------------------------------- KeyguardManager.addKeyguardLockedStateListener (API 33)
+
+    /**
+     * v0.39.46 log: onCreate of the two entry controllers stops at this call, so the rest of ViewController.init never ran.
+     * End onCreate normally and ask for the two availability updates the class declares (assumed to be what onCreate would do next).
+     */
+    private static void patchKeyguardListener(final ClassLoader plugin, final Contract.Sink out) {
+        String[] classes = {
+            "miui.systemui.controlcenter.panel.main.devicecenter.entry.DeviceCenterEntryController",
+            "miui.systemui.controlcenter.panel.main.devicecontrol.DeviceControlsEntryController"
+        };
+        for (final String cn : classes) {
+            try {
+                XposedHelpers.findAndHookMethod(cn, plugin, "onCreate", new XC_MethodHook() {
+                    @Override protected void afterHookedMethod(MethodHookParam param) {
+                        try {
+                            Throwable t = param.getThrowable();
+                            if (!(t instanceof NoSuchMethodError) || !String.valueOf(t.getMessage()).contains("addKeyguardLockedStateListener")) return;
+                            param.setResult(null);
+                            String done = "";
+                            for (String n : new String[] { "updateAvailableOfSettings", "updateAvailableInKeyguard" }) {
+                                try { Method m = param.thisObject.getClass().getDeclaredMethod(n); m.setAccessible(true); m.invoke(param.thisObject); done += " " + n; }
+                                catch (Throwable x) { out.line("KGFIX " + n + " failed: " + x); }
+                            }
+                            out.line("KGFIX " + param.thisObject.getClass().getSimpleName() + ".onCreate continued, ran:" + done);
+                        } catch (Throwable ignored) {}
+                    }
+                });
+                out.line("PATCH hooked onCreate of " + cn.substring(cn.lastIndexOf('.') + 1));
+            } catch (Throwable t) { out.line("PATCH keyguard listener " + cn + " not applied: " + t); }
+        }
     }
 
     // ---------------------------------------------------------------- controller tree

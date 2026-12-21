@@ -96,6 +96,8 @@ final class Live {
             root.removeAllViews();
             cancelProgressAnim();
             dragOpen = drag;
+            pdActive = false;
+            openPdTried = false;
             closeMode = false;
             closeAnimating = false;
             cancelProgressAnim();
@@ -212,7 +214,8 @@ final class Live {
             if (what == FORCE_VISIBLE) {
                 try { view.setVisibility(View.VISIBLE); view.setAlpha(1f); } catch (Throwable ignored) { }
             } else if (what == SHOW_PANEL) {
-                call("showPanel", !new File(filesDir, "hypercc_noanim").exists(), true);
+                // v0.39.47: a finger-driven open needs the panel EXPANDED at once, then the drag lowers it through the plugin
+                call("showPanel", !(dragOpen && pluginOpenEnabled()) && !new File(filesDir, "hypercc_noanim").exists(), true);
             } else if (openNo != opens) {
                 return;
             } else if (what == LISTS) {
@@ -235,7 +238,7 @@ final class Live {
             } else if (what == FORCE_EXPAND) {
                 // v0.39.5: the plugin stays in EXPANDING and ignores touches; ask once more without animation.
                 String st = state();
-                if ("EXPANDING".equals(st) && !userTouched && !new File(filesDir, "hypercc_noforce").exists()) {
+                if ("EXPANDING".equals(st) && !userTouched && !openDragging && !pdActive && !new File(filesDir, "hypercc_noforce").exists()) {
                     out.line("LIVE state still EXPANDING -> showPanel(false,true)");
                     call("showPanel", false, true);
                 }
@@ -419,7 +422,10 @@ final class Live {
                                     openDragging = shown && !noDrag;
                                 }
                             }
-                            if (fired && openDragging && shown) setProgress((e.getRawY() - downY - slop * 2) / dragH());
+                            if (fired && openDragging && shown) {
+                                setProgress((e.getRawY() - downY - slop * 2) / dragH());
+                                pluginOpenDragTo(progress);
+                            }
                             return true;
                         }
                         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
@@ -495,8 +501,31 @@ final class Live {
         if (!shown) return;
         boolean open = !cancelled && (progress >= 0.4f || vy > 1200f) && vy > -800f;
         out.line("DRAG open released progress=" + progress + " vy=" + (int) vy + " -> " + (open ? "open" : "cancel"));
-        if (open) animateProgress(1f, 160, null);
+        boolean viaPlugin = pluginDragEnd(!open, vy);
+        if (open) {
+            animateProgress(1f, 160, null);
+            if (viaPlugin) h.postDelayed(new Recover(opens), 800);
+        }
         else animateProgress(0f, 160, new Runnable() { @Override public void run() { if (shown) hide("drag cancelled"); } });
+    }
+
+    // v0.39.47: opening is plugin-driven too. showPanel(false,true) expands at once; as soon as the plugin reports EXPANDED at full height
+    // the same calls as the proven close drag lower it to the finger's progress. A swipe released before that keeps the fade-only open.
+    // Disable with files/hypercc_nopluginopen.
+    private boolean openPdTried;
+
+    private boolean pluginOpenEnabled() {
+        return !pdBroken && !new File(filesDir, "hypercc_noplugindrag").exists() && !new File(filesDir, "hypercc_nopluginopen").exists();
+    }
+
+    private void pluginOpenDragTo(float p) {
+        if (!openPdTried) {
+            if (!pluginOpenEnabled() || !"EXPANDED".equals(state()) || expandHeight() <= 0f) return; // not ready yet, try on the next move
+            openPdTried = true;
+            out.line("PLUGINOPEN ready at progress=" + p);
+            pluginDragStart();
+        }
+        pluginDragTo(p);
     }
 
     // ------------------------------------------------------------------ v0.39.46: close drag driven by the plugin's own onExpandChange / onExpandFinish

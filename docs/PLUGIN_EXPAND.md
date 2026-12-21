@@ -37,6 +37,6 @@ Kalau `onExpandChange` dipanggil tanpa `onExpandFinish` sesudahnya, `tracking` t
 
 ## Pemakaian di modul (v0.39.46)
 
-Hanya gestur tutup. Tinggi plugin = `progress_kita * ExpandThresh`, jadi tile, blur, dan fade jendela bergerak bersama.
+Gestur tutup, dan sejak v0.39.47 juga gestur buka (`showPanel(false, true)` dulu, lalu tinggi diturunkan setelah `EXPANDED`; matikan dengan `hypercc_nopluginopen`). Tinggi plugin = `progress_kita * ExpandThresh`, jadi tile, blur, dan fade jendela bergerak bersama.
 Saat lepas jari, `Appearance` disamakan dengan keputusan kita (tutup: `expandHeight < ExpandThresh`; tetap: `expandHeight = ExpandThresh`), lalu `onExpandFinish(vy)`.
 Kalau tinggi plugin tidak mengikuti perubahan, drag memakai fade jendela saja dan log menulis `PLUGINDRAG height did not follow`.

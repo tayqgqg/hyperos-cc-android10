@@ -1,15 +1,7 @@
-Probe v0.39.46: close drag moves the tiles through the plugin's own onExpandChange / onExpandFinish
+Probe v0.39.47: open drag moves the tiles through the plugin; continue past the API 33 keyguard listener
 
-Read from the plugin APK (hash checked against the installed one): MainPanelTouchController calls
-onExpandChange(dy, 0f, false) while the finger moves and onExpandFinish(velocityY) on release. expandHeight
-accumulates dy, progress = expandHeight / ExpandThresh, tile rows and blur ratio follow, Appearance =
-expandHeight >= ExpandThresh. State sticks in EXPANDING only when onExpandFinish is missing (tracking stays true).
-
-- Our close drag now also sends the plugin its height (progress * ExpandThresh), and on release matches
-  Appearance to our close/stay decision, then calls onExpandFinish(vy).
-- After a stay, if the state is not EXPANDED 800 ms later: showPanel(false,true).
-- If the height does not follow, the drag falls back to the window fade only; two such drags in a row
-  or any exception turn the plugin drag off for the session.
-- files/hypercc_noplugindrag turns it off (v0.39.45 behaviour). Opening is unchanged (showPanel).
-- docs/PLUGIN_EXPAND.md: call order of the plugin's drag state machine.
+- Open drag: showPanel(false,true), then once EXPANDED the plugin height follows the finger
+  (onExpandChange / onExpandFinish). files/hypercc_nopluginopen turns it off.
+- DeviceCenterEntryController / DeviceControlsEntryController: onCreate no longer aborts at
+  addKeyguardLockedStateListener (missing on Android 10).
 Untested on device.
