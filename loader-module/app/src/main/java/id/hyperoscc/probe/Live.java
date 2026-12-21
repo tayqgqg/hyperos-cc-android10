@@ -125,11 +125,11 @@ final class Live {
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
         h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
-        h.postDelayed(new Task(Task.SYNC, opens), 1700);
+        h.postDelayed(new Task(Task.SYNC, opens), 250);
         fingerDown = drag; // the finger is still on the trigger window: the watchdog must not close the panel
         userTouched = false;
         h.postDelayed(new Watch(opens), 500);
-        h.postDelayed(new FixHeader(opens), 300);
+        h.postDelayed(new FixHeader(opens), 80);
         if (!cardsDone) h.postDelayed(new FixCards(), 600);
         if (!mediaDone) h.postDelayed(new FixMedia(), 1200);
     }
@@ -219,7 +219,7 @@ final class Live {
             } else if (what == SYNC) {
                 // v0.39.14: every 100 ms look for user changes of the two bars; every 10th tick copy the system value into them.
                 try {
-                    if (!slidersWired) { if (syncTick++ % 10 == 0) wireSliders(); }
+                    if (!slidersWired) { if (syncTick++ % 2 == 0) wireSliders(); }
                     else {
                         pollUser();
                         if (++syncTick % 10 == 0) syncSliders();
@@ -559,6 +559,7 @@ final class Live {
                     if (a != last) { last = a; d.setAlpha(a); }
                 }
             } catch (Throwable ignored) { }
+            try { if (!new File(filesDir, "hypercc_noheader").exists()) Header.keepVisible(out); } catch (Throwable ignored) { }
             h.postDelayed(this, 16);
         }
     }

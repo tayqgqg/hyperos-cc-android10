@@ -28,7 +28,7 @@ final class Header {
     private static StatusIcon sigIcon, wifiIcon;
     private static Context ctxRef;
     private static long statusAt, followLogAt;
-    private static int followLogged, lastAnchorTop = Integer.MIN_VALUE;
+    private static int followLogged, visLogged, lastAnchorTop = Integer.MIN_VALUE;
     private static boolean receiverSet;
     private static int logged;
 
@@ -109,6 +109,7 @@ final class Header {
         row.addView(icons, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         rowRef = row;
         boxRef = box;
+        visLogged = 0;
         ctxRef = sysui;
         statusAt = 0;
 
@@ -139,6 +140,35 @@ final class Header {
         int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
         b.set(Math.round(level * 100f / scale), charging);
+    }
+
+    /**
+     * v0.39.36: the header was added 300 ms after opening but only appeared ~1.5 s later (recording: panel open at 1.25 s, clock at 2.75 s),
+     * exactly when the forced showPanel(false,true) moved the plugin to EXPANDED. The container we put it in belongs to the plugin and is
+     * faded in by the plugin's own expand state, which our finger-driven open never completes. Called every 16 ms from BlurSync:
+     * keep the container and our row fully opaque and visible. Logs what it had to fix and any parent that is still faded.
+     */
+    static void keepVisible(Contract.Sink out) {
+        FrameLayout b = boxRef;
+        LinearLayout r = rowRef;
+        if (b == null || r == null || !b.isAttachedToWindow()) return;
+        boolean fixed = false;
+        float was = b.getAlpha();
+        if (b.getAlpha() < 1f) { b.setAlpha(1f); fixed = true; }
+        if (b.getVisibility() != View.VISIBLE) { b.setVisibility(View.VISIBLE); fixed = true; }
+        if (r.getAlpha() < 1f) { r.setAlpha(1f); fixed = true; }
+        if (visLogged >= 6) return;
+        String fadedParent = null;
+        float pa = 1f;
+        for (android.view.ViewParent p = b.getParent(); p instanceof View; p = p.getParent()) {
+            View v = (View) p;
+            if (v.getAlpha() < 0.99f && fadedParent == null) fadedParent = v.getClass().getSimpleName() + " alpha=" + v.getAlpha();
+            pa *= v.getAlpha();
+        }
+        if (fixed || fadedParent != null) {
+            visLogged++;
+            out.line("HEADER keepVisible fixed=" + fixed + " box.alpha was " + was + " visibility=" + b.getVisibility() + " parentsAlpha=" + pa + (fadedParent == null ? "" : " firstFadedParent=" + fadedParent));
+        }
     }
 
     /**
