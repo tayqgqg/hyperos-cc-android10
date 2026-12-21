@@ -176,3 +176,20 @@ v0.39.3:
 - Other findings (not fixed): `MiuiQSHost` and the other plugin dependencies fall back to no-op proxies (`QSHOST no QSTileHost found; roots=0`, no `getComponent`/`getServices`); `createContextAsUser` still missing for device controls (swallowed).
 - v0.39.6: `PluginPatches.patchBlur` hooks all methods of `miui.systemui.controlcenter.windowview.BlurController` and swallows `LinkageError`s (returns the default value for primitives), logging `BLURGUARD swallowed #n` (first 4). No blur is drawn. Live dump now also lists expand-controller method names and the fields of `expansionAnimator`.
 - Not compiled with Gradle and not run on the phone (javac only).
+
+# Probe result 39 (v0.39.11 run, panel drawn with real tiles) / v0.39.12
+
+- Commits v0.39.7 - v0.39.10 (see git log): rounded slider corners, `QSTileHost` found via `TunerService`, real tiles wrapped for the plugin, plugin-side `QSTile.State`, remaining state fields.
+- v0.39.11 works: `PATCH tile views: skipped a11y methods=1 guarded=2`, no more `NoClassDefFoundError ACTION_PRESS_AND_HOLD`. `LIVE list MainPanelRecyclerView items=31 children=31`; tree shows `MediaPlayerPanel 379x379`, two `ToggleSliderView 172x379`, `QSTileItemView 206x206` (before: everything 0x0). `QSHOST getTiles` returns 26 real tiles. Screenshots 13:11:18 / 13:11:38 show icons, active/inactive colours, media card and both sliders.
+- Closing works: a swipe up (`touches=14`) ends in `LIVE closed by plugin (COLLAPSED)`, and the panel can be reopened with the swipe trigger (`LIVE show #2`).
+- Still not working (all swallowed, no crash):
+  - Sliders are not connected: `BrightnessControllerBase` and `VolumeDialogController` are no-op proxies, so `progress=0/100` and `1000/15000` do not follow the real values and moving them changes nothing.
+  - No blur (`BLURGUARD ... BackgroundBlurDrawable`); the fixed 0x66000000 scrim is used instead.
+  - `DeviceCenterEntryController` and `DeviceControlsEntryController` die in `onCreate` (`KeyguardManager.addKeyguardLockedStateListener`, API 33); `DeviceControlPanelController` needs `Context.createContextAsUser(UserHandle,int)` (API 30); `SecurityController$networkCallback$1` needs `Network.getNetId()`.
+  - `FWM` / `STUBCHK` lists unchanged (7 missing framework classes, 82 stub problems).
+- The header of the report printed `v0.39.6` because `Probe.VERSION` had not been bumped since v0.39.6; it is now in step with `versionName`.
+
+v0.39.12 (`Live`):
+- `SYNC` task (every 1 s while the panel is open): finds the two `ToggleSliderView` bars (order: brightness, volume), wraps each `SeekBar`'s own `OnSeekBarChangeListener` (read from `mOnSeekBarChangeListener`, called first) and, for user drags only, writes `Settings.System.SCREEN_BRIGHTNESS` (1..255) or calls `AudioManager.setStreamVolume(STREAM_MUSIC, ..., 0)`. The same task copies the system value back into the bars (not while dragging).
+- Log lines: `SLIDERS bar N <class> progress=..`, `SLIDERS bar N original listener=..`, `SLIDERS brightness -> v/255`, `SLIDERS media volume -> v/max`, `SLIDERS ... FAILED` (first 6 only).
+- Not verified on the phone. Compiled with javac 17 against android.jar API 29 (all source roots); Gradle/AGP is run by CI.

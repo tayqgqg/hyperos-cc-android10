@@ -1,6 +1,9 @@
-Probe v0.39.11: stop the Android 11 accessibility call that broke panel layout
+Probe v0.39.12: connect the brightness and volume sliders to the system
 
-v0.39.10 log: list has 31 items but onBindViewHolder of the first tile threw
-NoClassDefFoundError (ACTION_PRESS_AND_HOLD is API 30), leaving every item
-0x0. Skip updateAccessibilityClickOperation and guard per-tile binding.
-Untested on device.
+v0.39.11 log: panel is fully drawn (31 items, real tiles, media card), but
+BrightnessControllerBase / VolumeDialogController are no-op proxies so the
+sliders neither show nor change the real values. Wrap each slider's own
+SeekBar listener and write SCREEN_BRIGHTNESS / STREAM_MUSIC on user drags,
+and sync the bars from the system once a second. Also bump Probe.VERSION
+(header still said 0.39.6) and add probe result 39 to the docs.
+Compiles with javac 17 against API 29; untested on device.

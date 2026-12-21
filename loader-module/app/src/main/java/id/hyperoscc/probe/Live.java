@@ -114,11 +114,12 @@ final class Live {
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
         h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
+        h.postDelayed(new Task(Task.SYNC, opens), 1700);
     }
 
     /** Delayed work scheduled by show(); each task is ignored when the panel was closed or reopened in the meantime. */
     private final class Task implements Runnable {
-        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5, ROUND = 6, LISTS = 7;
+        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5, ROUND = 6, LISTS = 7, SYNC = 8;
         private final int what;
         private final int openNo;
         Task(int what, int openNo) { this.what = what; this.openNo = openNo; }
@@ -135,6 +136,11 @@ final class Live {
             } else if (what == ROUND) {
                 try { out.line("LIVE round sliders: " + roundSliders(view)); }
                 catch (Throwable t) { out.line("LIVE round sliders FAILED: " + t); }
+            } else if (what == SYNC) {
+                // v0.39.12: wire the two sliders once, then keep them in step with the system every second while the panel is open.
+                try { if (!slidersWired) wireSliders(); else syncSliders(); }
+                catch (Throwable t) { out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
+                h.postDelayed(new Task(SYNC, openNo), 1000);
             } else if (what == STATE) {
                 logState("t+");
             } else if (what == FORCE_EXPAND) {
@@ -424,6 +430,121 @@ final class Live {
             v.requestLayout();
         }
         for (int i = 0; i < g.getChildCount(); i++) logLists(g.getChildAt(i));
+    }
+
+    // ------------------------------------------------------------------ v0.39.12: brightness and volume sliders
+
+    private final java.util.ArrayList<android.widget.ProgressBar> sliderBars = new java.util.ArrayList<android.widget.ProgressBar>();
+    private boolean slidersWired;
+    private int wireTries;
+    private int applyLogged;
+    private volatile boolean dragging;
+
+    private static android.widget.ProgressBar findBar(View v) {
+        if (v instanceof android.widget.ProgressBar) return (android.widget.ProgressBar) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                android.widget.ProgressBar r = findBar(g.getChildAt(i));
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    private static void collectSliders(View v, java.util.List<android.widget.ProgressBar> into) {
+        if (v.getClass().getSimpleName().equals("ToggleSliderView")) {
+            android.widget.ProgressBar pb = findBar(v);
+            if (pb != null) into.add(pb);
+            return;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectSliders(g.getChildAt(i), into);
+        }
+    }
+
+    /** Order in the tree is brightness first, volume second (v0.39.11 log: progress=0/100 then 1000/15000; sun icon left, speaker right). */
+    private void wireSliders() {
+        wireTries++;
+        java.util.ArrayList<android.widget.ProgressBar> bars = new java.util.ArrayList<android.widget.ProgressBar>();
+        collectSliders(view, bars);
+        if (bars.size() < 2) {
+            if (wireTries <= 3) out.line("SLIDERS found " + bars.size() + " (try " + wireTries + ")");
+            return;
+        }
+        sliderBars.clear();
+        sliderBars.add(bars.get(0));
+        sliderBars.add(bars.get(1));
+        for (int i = 0; i < 2; i++) {
+            android.widget.ProgressBar pb = sliderBars.get(i);
+            out.line("SLIDERS bar " + i + " " + pb.getClass().getName() + " progress=" + pb.getProgress() + "/" + pb.getMax());
+            if (!(pb instanceof android.widget.SeekBar)) { out.line("SLIDERS bar " + i + " is not a SeekBar, only synced"); continue; }
+            android.widget.SeekBar sb = (android.widget.SeekBar) pb;
+            android.widget.SeekBar.OnSeekBarChangeListener orig = null;
+            try {
+                java.lang.reflect.Field f = android.widget.SeekBar.class.getDeclaredField("mOnSeekBarChangeListener");
+                f.setAccessible(true);
+                orig = (android.widget.SeekBar.OnSeekBarChangeListener) f.get(sb);
+            } catch (Throwable t) { out.line("SLIDERS bar " + i + " original listener not readable: " + t); }
+            out.line("SLIDERS bar " + i + " original listener=" + (orig == null ? "none" : orig.getClass().getName()));
+            sb.setOnSeekBarChangeListener(new BarListener(i, orig));
+        }
+        slidersWired = true;
+        syncSliders();
+    }
+
+    /** Calls the plugin's own listener first (it animates and notifies its controller), then pushes the value to the system. */
+    private final class BarListener implements android.widget.SeekBar.OnSeekBarChangeListener {
+        private final int kind;
+        private final android.widget.SeekBar.OnSeekBarChangeListener orig;
+        BarListener(int kind, android.widget.SeekBar.OnSeekBarChangeListener orig) { this.kind = kind; this.orig = orig; }
+        @Override public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
+            if (orig != null) { try { orig.onProgressChanged(s, p, fromUser); } catch (Throwable t) { out.line("SLIDERS plugin listener FAILED: " + t); } }
+            if (fromUser) applySlider(kind, p, s.getMax());
+        }
+        @Override public void onStartTrackingTouch(android.widget.SeekBar s) {
+            dragging = true;
+            if (orig != null) { try { orig.onStartTrackingTouch(s); } catch (Throwable ignored) { } }
+        }
+        @Override public void onStopTrackingTouch(android.widget.SeekBar s) {
+            dragging = false;
+            if (orig != null) { try { orig.onStopTrackingTouch(s); } catch (Throwable ignored) { } }
+        }
+    }
+
+    private void applySlider(int kind, int p, int max) {
+        if (max <= 0) return;
+        try {
+            if (kind == 0) {
+                int v = Math.max(1, Math.min(255, Math.round(p * 255f / max)));
+                android.provider.Settings.System.putInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, v);
+                if (applyLogged++ < 6) out.line("SLIDERS brightness -> " + v + "/255");
+            } else {
+                android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
+                int sm = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                int v = Math.max(0, Math.min(sm, Math.round(p * (float) sm / max)));
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0);
+                if (applyLogged++ < 6) out.line("SLIDERS media volume -> " + v + "/" + sm);
+            }
+        } catch (Throwable t) { if (applyLogged++ < 6) out.line("SLIDERS apply FAILED kind=" + kind + ": " + Stage4.chain(t)); }
+    }
+
+    private void syncSliders() {
+        if (sliderBars.size() < 2 || dragging) return;
+        try {
+            android.widget.ProgressBar b = sliderBars.get(0);
+            int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
+            int p = Math.round(cur * (float) b.getMax() / 255f);
+            if (!b.isPressed() && b.getProgress() != p) b.setProgress(p);
+            android.widget.ProgressBar vb = sliderBars.get(1);
+            android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
+            int sm = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+            if (sm > 0) {
+                int vp = Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * (float) vb.getMax() / sm);
+                if (!vb.isPressed() && vb.getProgress() != vp) vb.setProgress(vp);
+            }
+        } catch (Throwable t) { if (applyLogged++ < 6) out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
     }
 
     private static final class RoundOutline extends android.view.ViewOutlineProvider {
