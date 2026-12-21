@@ -29,6 +29,7 @@ final class Header {
     private static Context ctxRef;
     private static long statusAt, followLogAt, createdAt;
     private static int settledTop;
+    private static boolean closing;
     private static int followLogged, visLogged, lastAnchorTop = Integer.MIN_VALUE;
     private static boolean receiverSet;
     private static int logged;
@@ -144,7 +145,10 @@ final class Header {
     }
 
     /** Called by Live when a panel is shown: restart the header's own open animation and forget the old content height. */
+    static void setClosing(boolean c) { closing = c; }
+
     static void restart() {
+        closing = false;
         createdAt = System.currentTimeMillis();
         settledTop = 0;
         lastAnchorTop = Integer.MIN_VALUE;
@@ -155,14 +159,13 @@ final class Header {
      * v0.39.37: per-frame header (called every 16 ms from BlurSync).
      * - position: the clock/date row ends 8 dp above the brightness slider, so it follows the plugin's content (v0.39.35);
      * - open animation: fade in and slide down 16 dp over 250 ms from the moment the panel is shown;
-     * - close animation: the plugin closes by moving its content up. The header fades and slides up with it, relative to the highest position
-     *   the slider reached during this open (so a closing panel, or a list scrolled up, fades the header out instead of leaving it solid).
+     * - close: since v0.39.38 Live fades the whole window root in 200 ms (header included) and freezes the header (setClosing).
      * The v0.39.36 log showed the container's own alpha was always 1.0 (nothing to fix there), so only our row is animated.
      */
     static void frame(Contract.Sink out, View anchor) {
         LinearLayout row = rowRef;
         FrameLayout box = boxRef;
-        if (row == null || box == null || !row.isAttachedToWindow() || box.getHeight() <= 0) return;
+        if (row == null || box == null || !row.isAttachedToWindow() || box.getHeight() <= 0 || closing) return;
         float d = row.getResources().getDisplayMetrics().density;
         float t = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - createdAt) / 250f));
         float ease = t * (2f - t);
@@ -181,8 +184,6 @@ final class Header {
             }
             lastAnchorTop = anchorTop;
             if (row.getPaddingBottom() != want) row.setPadding(row.getPaddingLeft(), 0, row.getPaddingRight(), want);
-            float low = settledTop * 0.2f;
-            if (settledTop > 0 && settledTop > low) close = Math.max(0f, Math.min(1f, (anchorTop - low) / (settledTop - low)));
         }
         row.setAlpha(Math.min(open, close));
         row.setTranslationY(-Math.max(1f - open, 1f - close) * 16f * d);

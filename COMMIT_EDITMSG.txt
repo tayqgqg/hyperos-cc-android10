@@ -1,13 +1,14 @@
-Probe v0.39.37: header open and close animation, per-frame follow
+Probe v0.39.38: one short, coordinated close
 
-v0.39.36 log: the header container's alpha was always 1.0 (keepVisible never
-had to fix anything), so it is removed. On close the header stayed solid
-while the plugin's tiles faded and moved up.
+v0.39.37 recording: the plugin closes over ~0.6 s; tiles, blur backdrop and
+header fade at different speeds and leave ghosts over the launcher, and the
+header followed the content upward on its own.
 
-- Header.frame (every 16 ms, BlurSync loop; was 100 ms in the SYNC task):
-  * open: row fades in and slides down 16 dp over 250 ms from show
-  * close: row fades and slides up with the plugin's content, measured against
-    the highest slider position of this open
-  * still follows the slider top so the date does not hit the media card
-- Header.restart() on every show.
+- BlurSync watches ExpandController.getAppearance(): when it turns false after
+  having been true, the window root fades 1 -> 0 in 200 ms with a small slide
+  (3% of the height; 12% is only used for the finger-driven open) so tiles,
+  blur and header leave together. If the plugin reopens (Appearance true), the
+  root fades back in 120 ms.
+- Header: per-anchor close fade removed; frozen while closing.
+- hypercc_noclosefade restores the plugin's own close.
 Untested on device.

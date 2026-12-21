@@ -96,6 +96,8 @@ final class Live {
             root.removeAllViews();
             cancelProgressAnim();
             dragOpen = drag;
+            closeMode = false;
+            cancelProgressAnim();
             setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             applyBackdrop(); // before addView, so the panel is not in the picture
@@ -438,6 +440,7 @@ final class Live {
 
     private boolean dragOpen, openDragging;
     private float progress = 1f;
+    private boolean closeMode;
     private android.animation.ValueAnimator progressAnim;
 
     private float dragH() { return 0.30f * sysui.getResources().getDisplayMetrics().heightPixels; }
@@ -446,7 +449,7 @@ final class Live {
         progress = Math.max(0f, Math.min(1f, p));
         if (root == null) return;
         root.setAlpha(progress);
-        root.setTranslationY(-(1f - progress) * 0.12f * sysui.getResources().getDisplayMetrics().heightPixels);
+        root.setTranslationY(-(1f - progress) * (closeMode ? 0.03f : 0.12f) * sysui.getResources().getDisplayMetrics().heightPixels);
     }
 
     private void cancelProgressAnim() {
@@ -545,9 +548,22 @@ final class Live {
         } catch (Throwable t) { return -1f; }
     }
 
+    private java.lang.reflect.Method appearanceMethod;
+
+    /** 1 while the plugin wants the panel shown, 0 once it starts closing (log: Appearance=false, ExpandHeight=0), -1 unknown. */
+    private int appearance() {
+        try {
+            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            if (ec == null) return -1;
+            if (appearanceMethod == null || !appearanceMethod.getDeclaringClass().isInstance(ec)) appearanceMethod = ec.getClass().getMethod("getAppearance");
+            return Boolean.TRUE.equals(appearanceMethod.invoke(ec)) ? 1 : 0;
+        } catch (Throwable t) { return -1; }
+    }
+
     private final class BlurSync implements Runnable {
         private final int openNo;
         private int last = -1;
+        private boolean seenAppearance, closing;
         BlurSync(int openNo) { this.openNo = openNo; }
         @Override public void run() {
             if (!added || openNo != opens || root == null) return;
@@ -557,6 +573,20 @@ final class Live {
                 if (d != null && r >= 0f) {
                     int a = Math.round(Math.max(0f, Math.min(1f, r)) * 255f);
                     if (a != last) { last = a; d.setAlpha(a); }
+                }
+            } catch (Throwable ignored) { }
+            try {
+                // v0.39.38: one short close for everything. The plugin's own close takes ~0.6 s and fades tiles, blur and header apart.
+                int ap = appearance();
+                if (ap == 1) {
+                    seenAppearance = true;
+                    if (closing) { closing = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
+                } else if (ap == 0 && seenAppearance && !closing && progress >= 0.99f && !openDragging && !new File(filesDir, "hypercc_noclosefade").exists()) {
+                    closing = true;
+                    closeMode = true;
+                    Header.setClosing(true);
+                    out.line("CLOSE fade started (plugin Appearance=false), root alpha 1 -> 0 in 200 ms");
+                    animateProgress(0f, 200, null);
                 }
             } catch (Throwable ignored) { }
             try {
