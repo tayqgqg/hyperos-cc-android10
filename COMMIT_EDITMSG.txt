@@ -1,12 +1,16 @@
-Probe v0.39.43: close drag log per move, hardware layer while fading
+Probe v0.39.44: slow close swipe no longer races the plugin
 
-v0.39.42 log: the close drag works (check armed -> started -> released ->
-close) but every swipe in that log was a fast flick (vy -8000..-16000 px/s) that
-reached progress 0.0 before release, so a slow close was not sampled.
+v0.39.43 log, slow swipes: the plugin started its own close after ~22 px
+(Appearance=false, state EXPANDING) before our drag took over at 44 px. That
+started our 280 ms fade with the finger still down, then DRAG close started
+cancelled it, the plugin kept collapsing (tiles alpha 0, COLLAPSED) while the
+finger moved and the panel looked empty and stiff; the watchdog then hid it.
 
-- Each close drag logs its first 12 moves: "DRAG close move t=<ms> y=<px>
-  progress=<p>". A slow swipe now shows in the log whether progress follows the
-  finger smoothly.
-- The window root uses a hardware layer while progress < 1 (set back to none
-  at 1), so the alpha fade does not re-render all children each frame.
+- Close drag takes over at max(10 px, 0.7 slop) instead of 2 slop, so it
+  sends ACTION_CANCEL to the plugin before the plugin's own gesture fires.
+- The plugin's Appearance=false does not start our timed close while a finger
+  is down or our drag runs (it starts on release instead).
+- A COLLAPSED callback during our drag is ignored.
+- closeAnimating is reset when the drag starts (cancelling the animation does
+  not run its end callback).
 Untested on device.

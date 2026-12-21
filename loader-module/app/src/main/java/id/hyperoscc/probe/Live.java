@@ -367,6 +367,7 @@ final class Live {
                         if (m.getName().equals("onExpandStateChanged") && args != null && args.length == 1 && String.valueOf(args[0]).equals("COLLAPSED") && shown) {
                             h.post(new Runnable() { @Override public void run() {
                                 if (!shown) return;
+                                if (closeDragging) { out.line("LIVE closed by plugin (COLLAPSED) during our close drag, ignored"); return; }
                                 if (closeAnimating) { out.line("LIVE closed by plugin (COLLAPSED), our close animation finishes first"); return; } // v0.39.39: this used to cut the fade
                                 if (closeAnimEnabled() && progress >= 0.5f) { closeAnimated("plugin COLLAPSED"); return; }
                                 shown = false; removeNow(); out.line("LIVE closed by plugin (COLLAPSED)");
@@ -508,7 +509,7 @@ final class Live {
     }
 
     /** v0.39.39: the open in reverse. Alpha 1 -> 0 and slide up 12% of the screen (the open slides down the same way), then the window goes away. */
-    private boolean closeAnimating;
+    private boolean closeAnimating, closeDragging;
 
     private void closeAnimated(String why) {
         if (closeAnimating) return;
@@ -639,7 +640,7 @@ final class Live {
                 if (ap == 1) {
                     seenAppearance = true;
                     if (closeAnimating) { cancelProgressAnim(); closeAnimating = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
-                } else if (ap == 0 && seenAppearance && !closeAnimating && progress >= 0.99f && !openDragging && closeAnimEnabled()) {
+                } else if (ap == 0 && seenAppearance && !closeAnimating && progress >= 0.99f && !openDragging && !closeDragging && !fingerDown && closeAnimEnabled()) { // v0.39.44: not while the finger is down (a slow swipe made the plugin collapse first)
                     closeAnimated("plugin Appearance=false");
                 }
             } catch (Throwable ignored) { }
@@ -769,6 +770,8 @@ final class Live {
         private float cdx, cdy;
         private boolean cArmed, cTaking;
         private int cMoves;
+
+        private float cTrig() { return Math.max(10f, slop * 0.7f); }
         private android.view.VelocityTracker cvt;
 
         LiveRoot(Context c) {
@@ -792,7 +795,7 @@ final class Live {
             if (cvt != null) cvt.addMovement(e);
             if (act == MotionEvent.ACTION_MOVE && cArmed && !cTaking) {
                 float dy = e.getRawY() - cdy, dx = e.getRawX() - cdx;
-                if (dy < -slop * 2 && -dy > Math.abs(dx) * 1.2f) {
+                if (dy < -cTrig() && -dy > Math.abs(dx) * 1.2f) { // v0.39.44: was slop*2; the plugin starts its own close at about 1 slop and raced us
                     cTaking = true;
                     longPress.stop();
                     cancelProgressAnim();
@@ -803,17 +806,20 @@ final class Live {
                     closeMode = true;
                     Header.setClosing(true);
                     cMoves = 0;
+                    closeAnimating = false; // cancelProgressAnim() above stopped a close animation that the plugin's own gesture may have started
+                    closeDragging = true;
                     out.line("DRAG close started");
                 }
             }
             if (!cTaking) return false;
             if (act == MotionEvent.ACTION_MOVE) {
-                setProgress(1f + (e.getRawY() - cdy + slop * 2) / dragH());
+                setProgress(1f + (e.getRawY() - cdy + cTrig()) / dragH());
                 if (cMoves++ < 12) out.line("DRAG close move t=" + (e.getEventTime() - e.getDownTime()) + "ms y=" + (int) e.getRawY() + " progress=" + progress);
             } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                 float vy = 0f;
                 if (cvt != null) { cvt.computeCurrentVelocity(1000); vy = cvt.getYVelocity(); cvt.recycle(); cvt = null; }
                 cTaking = false;
+                closeDragging = false;
                 finishCloseDrag(vy, act == MotionEvent.ACTION_CANCEL);
             }
             return true;
