@@ -204,3 +204,14 @@ v0.39.13:
 - `Live.MainWatch`: daemon thread pings the main looper every second; when the ack is older than 2.5 s it logs `MAINWATCH main thread stuck for N ms` plus 24 frames of the main thread stack (max 6 dumps). If the ANR returns, this names the blocking call.
 - `Probe.line` is synchronized and `write` uses a snapshot, because lines now come from several threads.
 - Compiled with javac 17 against API 29; not run on the phone.
+
+# Probe result 41 (v0.39.13 run, no ANR but sliders broken) / v0.39.14
+
+- Cause of the v0.39.12 ANR found by `MAINWATCH` (`main thread stuck for 3041 ms`): infinite recursion `Live$BarListener.onProgressChanged` -> `VerticalSeekBar$1.onProgressChanged` -> `Live$BarListener.onProgressChanged` ... ending in `StackOverflowError: stack size 8192KB` (`SLIDERS plugin listener FAILED` x10). `SLIDERS bar N original listener=VerticalSeekBar$1`: that is the listener VerticalSeekBar installs on itself; it forwards to the listener set last, which after `setOnSeekBarChangeListener(ours)` was ours, which called `$1` again. v0.39.13's worker thread did not touch this, so it still looped (no ANR only because the main-thread stall stayed under the ANR limit) and the plugin never got a clean progress change, so the sliders did not follow the finger.
+- Initial sync works: `SLIDERS bar 0 ... progress=0/100` becomes `100/100` (system brightness), `LIVE slider ... 100/100` and `1000/15000` in the reports.
+- Everything else in the run is unchanged (tiles, media card, swipe open/close; one open ended with `ExpandHeight=0` after the broken sliders).
+
+v0.39.14 (`Live`):
+- The plugin's `OnSeekBarChangeListener` is no longer touched. A 100 ms tick compares each bar's `getProgress()` with the last value seen; a change we did not cause is a user change and goes to the throttled worker (`applySlider`). Every 10th tick the system value is copied into the bars (`seen[]` is updated so that is not taken for a user change; suppressed for 1.5 s after the last user change and while the bar `isPressed()`).
+- Log lines: `SLIDERS bar N ... (watched, listener untouched)`, `SLIDERS brightness -> v/255 (worker)`, `SLIDERS media volume -> v/max (worker)`.
+- Compiled with javac 17 against API 29; not run on the phone.

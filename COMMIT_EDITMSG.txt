@@ -1,7 +1,9 @@
-Probe v0.39.13: slider writes off the main thread, log main-thread stalls
+Probe v0.39.14: stop wrapping the slider listener, poll the bars instead
 
-v0.39.12: brightness slider works, but SystemUI later showed the ANR dialog.
-Write Settings/AudioManager values from one worker thread (coalesced), keep
-the sync from overwriting a value just dragged, and add a main-thread stall
-watchdog that logs the main thread stack. Probe.line is now synchronized.
+v0.39.13 log (MAINWATCH): BarListener -> VerticalSeekBar$1 -> BarListener
+recursion ended in StackOverflowError on every slider change. VerticalSeekBar
+installs $1 on itself and $1 forwards to the listener set last, so wrapping it
+looped. Leave the plugin's listener alone; every 100 ms compare getProgress()
+with the last seen value and send real changes to the worker thread. Sync
+from the system still runs every second.
 Compiles with javac 17 against API 29; untested on device.

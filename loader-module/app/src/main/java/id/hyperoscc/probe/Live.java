@@ -138,10 +138,12 @@ final class Live {
                 try { out.line("LIVE round sliders: " + roundSliders(view)); }
                 catch (Throwable t) { out.line("LIVE round sliders FAILED: " + t); }
             } else if (what == SYNC) {
-                // v0.39.12: wire the two sliders once, then keep them in step with the system every second while the panel is open.
-                try { if (!slidersWired) wireSliders(); else syncSliders(); }
-                catch (Throwable t) { out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
-                h.postDelayed(new Task(SYNC, openNo), 1000);
+                // v0.39.14: every 100 ms look for user changes of the two bars; every 10th tick copy the system value into them.
+                try {
+                    if (!slidersWired) { if (syncTick++ % 10 == 0) wireSliders(); }
+                    else { pollUser(); if (++syncTick % 10 == 0) syncSliders(); }
+                } catch (Throwable t) { out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
+                h.postDelayed(new Task(SYNC, openNo), 100);
             } else if (what == STATE) {
                 logState("t+");
             } else if (what == FORCE_EXPAND) {
@@ -439,7 +441,6 @@ final class Live {
     private boolean slidersWired;
     private int wireTries;
     private int applyLogged;
-    private volatile boolean dragging;
 
     private static android.widget.ProgressBar findBar(View v) {
         if (v instanceof android.widget.ProgressBar) return (android.widget.ProgressBar) v;
@@ -479,38 +480,29 @@ final class Live {
         sliderBars.add(bars.get(1));
         for (int i = 0; i < 2; i++) {
             android.widget.ProgressBar pb = sliderBars.get(i);
-            out.line("SLIDERS bar " + i + " " + pb.getClass().getName() + " progress=" + pb.getProgress() + "/" + pb.getMax());
-            if (!(pb instanceof android.widget.SeekBar)) { out.line("SLIDERS bar " + i + " is not a SeekBar, only synced"); continue; }
-            android.widget.SeekBar sb = (android.widget.SeekBar) pb;
-            android.widget.SeekBar.OnSeekBarChangeListener orig = null;
-            try {
-                java.lang.reflect.Field f = android.widget.SeekBar.class.getDeclaredField("mOnSeekBarChangeListener");
-                f.setAccessible(true);
-                orig = (android.widget.SeekBar.OnSeekBarChangeListener) f.get(sb);
-            } catch (Throwable t) { out.line("SLIDERS bar " + i + " original listener not readable: " + t); }
-            out.line("SLIDERS bar " + i + " original listener=" + (orig == null ? "none" : orig.getClass().getName()));
-            sb.setOnSeekBarChangeListener(new BarListener(i, orig));
+            seen[i] = pb.getProgress();
+            out.line("SLIDERS bar " + i + " " + pb.getClass().getName() + " progress=" + pb.getProgress() + "/" + pb.getMax() + " (watched, listener untouched)");
         }
         slidersWired = true;
         syncSliders();
     }
 
-    /** Calls the plugin's own listener first (it animates and notifies its controller), then pushes the value to the system. */
-    private final class BarListener implements android.widget.SeekBar.OnSeekBarChangeListener {
-        private final int kind;
-        private final android.widget.SeekBar.OnSeekBarChangeListener orig;
-        BarListener(int kind, android.widget.SeekBar.OnSeekBarChangeListener orig) { this.kind = kind; this.orig = orig; }
-        @Override public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
-            if (orig != null) { try { orig.onProgressChanged(s, p, fromUser); } catch (Throwable t) { out.line("SLIDERS plugin listener FAILED: " + t); } }
-            if (fromUser) applySlider(kind, p, s.getMax());
-        }
-        @Override public void onStartTrackingTouch(android.widget.SeekBar s) {
-            dragging = true;
-            if (orig != null) { try { orig.onStartTrackingTouch(s); } catch (Throwable ignored) { } }
-        }
-        @Override public void onStopTrackingTouch(android.widget.SeekBar s) {
-            dragging = false;
-            if (orig != null) { try { orig.onStopTrackingTouch(s); } catch (Throwable ignored) { } }
+    // v0.39.14: v0.39.12/13 replaced the SeekBar's OnSeekBarChangeListener. VerticalSeekBar$1 (the listener it installs itself) forwards to
+    // whatever listener was set last, i.e. to our wrapper, which called VerticalSeekBar$1 again: endless recursion, StackOverflowError on every
+    // change and a 3 s main-thread stall (MAINWATCH in the v0.39.13 log). The plugin's listener is no longer touched at all: we only compare
+    // getProgress() with the last value we saw; a difference that we did not cause ourselves is a user change.
+    private final int[] seen = { -1, -1 };
+    private int syncTick;
+
+    private void pollUser() {
+        if (sliderBars.size() < 2) return;
+        for (int i = 0; i < 2; i++) {
+            android.widget.ProgressBar pb = sliderBars.get(i);
+            int p = pb.getProgress();
+            if (p != seen[i]) {
+                seen[i] = p;
+                applySlider(i, p, pb.getMax());
+            }
         }
     }
 
@@ -600,7 +592,7 @@ final class Live {
                 if (late > 2500 && now - lastDump > 2500) {
                     dumps++;
                     lastDump = now;
-                    out.line("MAINWATCH main thread stuck for " + late + " ms (shown=" + shown + ", dragging=" + dragging + ")");
+                    out.line("MAINWATCH main thread stuck for " + late + " ms (shown=" + shown + ")");
                     StackTraceElement[] st = Looper.getMainLooper().getThread().getStackTrace();
                     for (int i = 0; i < st.length && i < 24; i++) out.line("  main stack: " + st[i]);
                 }
@@ -609,18 +601,18 @@ final class Live {
     }
 
     private void syncSliders() {
-        if (sliderBars.size() < 2 || dragging || System.currentTimeMillis() - lastUserMs < 1500) return;
+        if (sliderBars.size() < 2 || System.currentTimeMillis() - lastUserMs < 1500) return;
         try {
             android.widget.ProgressBar b = sliderBars.get(0);
             int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
             int p = Math.round(cur * (float) b.getMax() / 255f);
-            if (!b.isPressed() && b.getProgress() != p) b.setProgress(p);
+            if (!b.isPressed() && b.getProgress() != p) { b.setProgress(p); seen[0] = b.getProgress(); }
             android.widget.ProgressBar vb = sliderBars.get(1);
             android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
             int sm = musicMax();
             if (sm > 0) {
                 int vp = Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * (float) vb.getMax() / sm);
-                if (!vb.isPressed() && vb.getProgress() != vp) vb.setProgress(vp);
+                if (!vb.isPressed() && vb.getProgress() != vp) { vb.setProgress(vp); seen[1] = vb.getProgress(); }
             }
         } catch (Throwable t) { if (applyLogged++ < 6) out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
     }
