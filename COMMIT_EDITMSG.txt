@@ -1,6 +1,5 @@
-Probe v0.39.51: keep tile rows visible during plugin drag
+Probe v0.39.52: do not collapse a kept-open panel after plugin drag
 
-- Below ExpandThresh the plugin calls changeItemVisible(false). Show the rows
-  again without animation, and restore that state when the window is removed.
-- Plugin drag stays opt-in (files/hypercc_plugindrag).
+- v0.39.51 log: height 199.99998 on release, plugin finished at height 0.
+- Read the real expandHeight on release and end 1px past ExpandThresh.
 Untested on device.

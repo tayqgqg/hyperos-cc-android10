@@ -648,9 +648,13 @@ final class Live {
         if (!pdActive) return false;
         pdActive = false;
         try {
+            // v0.39.52: use the plugin's real height. Summed float deltas can end at 199.99998, which counts as below the threshold
+            // and made onExpandFinish collapse a panel we meant to keep open. Aim 1px past the threshold.
+            float real = ecFloat(pdCtl, "getExpandHeight");
+            if (real >= 0f) pdH = real;
             float target = pdH;
             if (close && pdH >= pdThresh) target = pdThresh - 1f;
-            else if (!close && pdH < pdThresh) target = pdThresh;
+            else if (!close && pdH < pdThresh + 1f) target = pdThresh + 1f;
             if (Math.abs(target - pdH) > 0.01f) { pdChange.invoke(pdCtl, target - pdH, 0f, false); pdH = target; }
             keepRows(pdH < pdThresh);
             pdFinish.invoke(pdCtl, vy);
