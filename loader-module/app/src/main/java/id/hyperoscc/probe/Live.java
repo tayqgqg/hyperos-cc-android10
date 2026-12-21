@@ -277,6 +277,10 @@ final class Live {
         if (!added) return;
         try { wm.removeViewImmediate(root != null ? root : view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
         added = false;
+        if (rowsKept) { // back to the plugin's own state, so the next open animates the rows again
+            rowsKept = false;
+            try { setRowsVisible(false); } catch (Throwable t) { out.line("PLUGINDRAG rows restore FAILED: " + Stage4.chain(t)); }
+        }
         if (root != null) root.setBackground(null);
     }
 
@@ -583,7 +587,7 @@ final class Live {
 
     private void pluginDragStart() {
         pdActive = false;
-        // v0.39.50: opt-in. Below ExpandThresh the plugin hides every tile row, so the panel looks empty while the finger is down.
+        // v0.39.50: opt-in. v0.39.51 keeps the tile rows visible (keepRows), not yet tested on a device.
         if (pdBroken || !new File(filesDir, "hypercc_plugindrag").exists() || new File(filesDir, "hypercc_noplugindrag").exists()) return;
         try {
             Object ec = content.getClass().getMethod("getExpandController").invoke(content);
@@ -598,6 +602,23 @@ final class Live {
             pdActive = true;
             out.line("PLUGINDRAG start thresh=" + pdThresh + " height=" + pdH + " appearance=" + appearance() + " state=" + state());
         } catch (Throwable t) { pdBroken = true; pdActive = false; out.line("PLUGINDRAG start FAILED, off for this session: " + Stage4.chain(t)); }
+    }
+
+    // v0.39.51: below ExpandThresh the plugin calls changeItemVisible(false), which hides every tile row. Show them again at once
+    // (no animation) so they stay on screen while SpreadRowsAnimator moves them with expandHeight.
+    private boolean rowsKept;
+
+    private void setRowsVisible(boolean visible) throws Exception {
+        Method m = pdCtl.getClass().getDeclaredMethod("changeItemVisible", boolean.class, boolean.class, boolean.class);
+        m.setAccessible(true);
+        m.invoke(pdCtl, visible, false, false);
+    }
+
+    private void keepRows(boolean belowThresh) {
+        if (!belowThresh) { rowsKept = false; return; } // the plugin shows the rows itself above the threshold
+        if (rowsKept) return;
+        try { setRowsVisible(true); rowsKept = true; out.line("PLUGINDRAG rows kept visible"); }
+        catch (Throwable t) { out.line("PLUGINDRAG rows FAILED: " + Stage4.chain(t)); }
     }
 
     /** p = our progress 0..1. Sends the difference to the plugin's expandHeight. */
@@ -618,6 +639,7 @@ final class Live {
                 return;
             }
             pdH = target;
+            keepRows(target < pdThresh);
         } catch (Throwable t) { pdActive = false; pdBroken = true; out.line("PLUGINDRAG move FAILED, off for this session: " + Stage4.chain(t)); }
     }
 
@@ -630,6 +652,7 @@ final class Live {
             if (close && pdH >= pdThresh) target = pdThresh - 1f;
             else if (!close && pdH < pdThresh) target = pdThresh;
             if (Math.abs(target - pdH) > 0.01f) { pdChange.invoke(pdCtl, target - pdH, 0f, false); pdH = target; }
+            keepRows(pdH < pdThresh);
             pdFinish.invoke(pdCtl, vy);
             pdFails = 0;
             out.line("PLUGINDRAG end " + (close ? "close" : "stay") + " vy=" + (int) vy + " -> height=" + ecFloat(pdCtl, "getExpandHeight") + " appearance=" + appearance() + " state=" + state());

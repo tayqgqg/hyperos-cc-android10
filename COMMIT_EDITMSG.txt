@@ -1,7 +1,6 @@
-Probe v0.39.50: plugin-driven drag is now opt-in
+Probe v0.39.51: keep tile rows visible during plugin drag
 
-- v0.39.49 screen recording: tiles disappear while the finger holds the drag, because
-  the plugin hides all rows below ExpandThresh.
-- Open and close drags use the window fade and slide again. files/hypercc_plugindrag
-  turns the plugin drag back on.
+- Below ExpandThresh the plugin calls changeItemVisible(false). Show the rows
+  again without animation, and restore that state when the window is removed.
+- Plugin drag stays opt-in (files/hypercc_plugindrag).
 Untested on device.

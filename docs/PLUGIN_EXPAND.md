@@ -46,3 +46,5 @@ Kalau tinggi plugin tidak mengikuti perubahan, drag memakai fade jendela saja da
 v0.39.49: drag buka juga menunggu `pendingState == 0`. Selama menunggu log menulis `PLUGINOPEN wait` beserta nilai `pendingState`, `windowLayoutFinished`, dan `dragState`.
 
 v0.39.50: drag plugin dimatikan secara default (aktifkan dengan `hypercc_plugindrag`). Rekaman layar v0.39.49: di bawah `ExpandThresh` semua baris tile disembunyikan, panel tampak kosong selama jari ditahan.
+
+v0.39.51: baris tile hilang karena `onExpandChange` memanggil `changeVisible(false)` saat `Appearance` berubah. Modul memanggil `changeItemVisible(true, false, false)` sesudahnya, dan mengembalikannya saat jendela dilepas. Masih opt-in (`hypercc_plugindrag`), belum diuji di perangkat.
