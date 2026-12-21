@@ -101,6 +101,11 @@ final class Live {
             closeMode = false;
             closeAnimating = false;
             cancelProgressAnim();
+            cascade = !new File(filesDir, "hypercc_nocascade").exists();
+            shownP = 0f;
+            root.setAlpha(1f); root.setTranslationY(0f); root.setLayerType(View.LAYER_TYPE_NONE, null);
+            if (!cascade) view.setTransitionAlpha(1f);
+            else view.setTransitionAlpha(0f);
             setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             applyBackdrop(); // before addView, so the panel is not in the picture
@@ -469,11 +474,81 @@ final class Live {
     private void setProgress(float p) {
         progress = Math.max(0f, Math.min(1f, p));
         if (root == null) return;
+        if (cascade) { startCascade(); return; }
         root.setAlpha(progress);
         // v0.39.43: fading a big window with many children makes Android draw it into an offscreen buffer on every frame; keep one hardware layer while it is partly faded
         int want = progress < 0.999f ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
         if (root.getLayerType() != want) root.setLayerType(want, null);
         root.setTranslationY(-(1f - progress) * 0.12f * sysui.getResources().getDisplayMetrics().heightPixels); // v0.39.39: close = open in reverse, same 12% slide
+    }
+
+    // v0.39.54: cascade open/close (reference video): blur first, then the items drop into place from the top row down.
+    // shownP chases progress with a limited speed, so a fast flick still plays the whole cascade. Items are moved with
+    // setAnimationMatrix / setTransitionAlpha, which the plugin's own animators do not touch. Disable with files/hypercc_nocascade.
+    private boolean cascade, cascadeRunning;
+    private float shownP;
+    private long cascadeAt;
+    private final android.graphics.Matrix cascadeMatrix = new android.graphics.Matrix();
+    private final Runnable cascadeFrame = new Runnable() {
+        @Override public void run() {
+            cascadeRunning = false;
+            if (root == null || !cascade) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            float dt = Math.max(1f, Math.min(34f, now - cascadeAt));
+            cascadeAt = now;
+            float diff = progress - shownP;
+            float max = dt / (diff > 0f ? 420f : 220f); // full open takes at least 420 ms, full close 220 ms
+            float step = diff * (1f - (float) Math.exp(-dt / 45f));
+            if (Math.abs(diff) > 0.02f) step = Math.signum(diff) * Math.min(max, Math.max(Math.abs(step), max * 0.6f));
+            shownP = Math.abs(diff) < 0.004f ? progress : shownP + step;
+            applyCascade(shownP);
+            if (shownP != progress || (shownP < 1f && added)) startCascadeFrame();
+        }
+    };
+
+    private void startCascade() { if (!cascadeRunning) { cascadeAt = android.os.SystemClock.uptimeMillis(); startCascadeFrame(); } }
+
+    private void startCascadeFrame() { cascadeRunning = true; root.postOnAnimation(cascadeFrame); }
+
+    private static float unit(float v) { return Math.max(0f, Math.min(1f, v)); }
+
+    private static float backdropStage(float p) { return unit(p / 0.35f); }
+
+    private void applyCascade(float p) {
+        view.setTransitionAlpha(backdropStage(p));
+        android.graphics.drawable.Drawable bg = root.getBackground();
+        if (bg != null && p < 1f) bg.setAlpha(Math.round(backdropStage(p) * 255f));
+        cascadeItems(view, p);
+    }
+
+    private void cascadeItems(View v, float p) {
+        if (!(v instanceof ViewGroup)) return;
+        ViewGroup g = (ViewGroup) v;
+        if (v.getClass().getSimpleName().contains("RecyclerView")) {
+            int[] at = new int[2];
+            v.getLocationOnScreen(at);
+            for (int i = 0; i < g.getChildCount(); i++) { View c = g.getChildAt(i); cascadeItem(c, at[1] + c.getTop(), p); }
+            return;
+        }
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if ("hypercc_header".equals(c.getTag())) cascadeItem(c, 0, p);
+            else cascadeItems(c, p);
+        }
+    }
+
+    private void cascadeItem(View c, int top, float p) {
+        if (p >= 0.999f) { c.setAnimationMatrix(null); c.setTransitionAlpha(1f); return; }
+        android.util.DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
+        float start = 0.18f + 0.42f * unit(top / (float) dm.heightPixels);
+        float q = unit((p - start) / 0.40f);
+        float t = q - 1f, e = 1f + t * t * (2.4f * t + 1.4f); // ease out with a small overshoot
+        float scale = 0.80f + 0.20f * e;
+        cascadeMatrix.reset();
+        cascadeMatrix.postScale(scale, scale, c.getWidth() / 2f, c.getHeight() / 2f);
+        cascadeMatrix.postTranslate(0f, -(1f - e) * 48f * dm.density);
+        c.setAnimationMatrix(cascadeMatrix);
+        c.setTransitionAlpha(unit(q * 1.8f));
     }
 
     private void cancelProgressAnim() {
@@ -526,7 +601,7 @@ final class Live {
     private boolean openPdTried;
 
     private boolean pluginOpenEnabled() {
-        return !pdBroken && new File(filesDir, "hypercc_plugindrag").exists() && !new File(filesDir, "hypercc_noplugindrag").exists() && !new File(filesDir, "hypercc_nopluginopen").exists();
+        return !pdBroken && !cascade && new File(filesDir, "hypercc_plugindrag").exists() && !new File(filesDir, "hypercc_noplugindrag").exists() && !new File(filesDir, "hypercc_nopluginopen").exists();
     }
 
     private boolean layoutFinished() {
@@ -595,7 +670,7 @@ final class Live {
     private void pluginDragStart() {
         pdActive = false;
         // v0.39.50: opt-in. v0.39.51 keeps the tile rows visible (keepRows), not yet tested on a device.
-        if (pdBroken || !new File(filesDir, "hypercc_plugindrag").exists() || new File(filesDir, "hypercc_noplugindrag").exists()) return;
+        if (pdBroken || cascade || !new File(filesDir, "hypercc_plugindrag").exists() || new File(filesDir, "hypercc_noplugindrag").exists()) return;
         try {
             Object ec = content.getClass().getMethod("getExpandController").invoke(content);
             if (ec == null) return;
@@ -741,6 +816,7 @@ final class Live {
         closeViaPlugin = why != null && why.startsWith("plugin Appearance");
         closeMode = true;
         Header.setClosing(true);
+        if (cascade) ms = Math.max(ms, 260L); // let the items finish leaving before the window is removed
         final int no = opens;
         out.line("CLOSE reverse-open started (" + why + "), progress " + progress + " -> 0 in " + ms + " ms");
         animateProgress(0f, ms, ip, new Runnable() {
@@ -850,6 +926,7 @@ final class Live {
                 android.graphics.drawable.Drawable d = root.getBackground();
                 float r = blurRatio();
                 if (d != null && r >= 0f) {
+                    if (cascade && shownP < 1f) r = backdropStage(shownP);
                     int a = Math.round(Math.max(0f, Math.min(1f, r)) * 255f);
                     if (a != last) { last = a; d.setAlpha(a); }
                 }
