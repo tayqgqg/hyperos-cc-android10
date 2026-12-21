@@ -37,6 +37,14 @@ public class PluginDependency {
         return t.getClass().getSimpleName() + ": " + t.getMessage();
     }
 
+    /**
+     * Host objects the plugin must not talk to. v0.39 log: the plugin registered its VolumeDialogController$Callbacks with the real
+     * VolumeDialogControllerImpl; the host then called callback methods the plugin's callback does not implement (AbstractMethodError,
+     * onVolumeChanged(int,boolean) / onShowRequested(int,boolean,int)) on SystemUI's main thread and SystemUI died.
+     */
+    private static final java.util.Set<String> ISOLATED = new java.util.HashSet<String>(java.util.Arrays.asList(
+        "com.android.systemui.plugins.VolumeDialogController"));
+
     @SuppressWarnings("unchecked")
     public static <T> T get(Plugin p, Class<T> cls) {
         ClassLoader host = PluginDependency.class.getClassLoader().getParent();
@@ -48,6 +56,10 @@ public class PluginDependency {
             how = o == null ? "Dependency.get returned null" : "Dependency.get -> " + o.getClass().getName();
         } catch (Throwable t) {
             how = "Dependency.get failed (" + root(t) + ")";
+        }
+        if (o != null && ISOLATED.contains(cls.getName())) {
+            how += "; ISOLATED, using no-op proxy instead";
+            o = proxy(cls);
         }
         if (o == null) {
             if (cls.isInterface()) { o = proxy(cls); how += "; using no-op proxy"; }
@@ -96,25 +108,66 @@ public class PluginDependency {
     private static Object realQsHost;
     private static boolean qsHostSearched;
 
-    /** SystemUIApplication.getComponent(StatusBar.class), then the StatusBar field typed QSTileHost. Null when not (yet) available. */
+    private static final String QSTILEHOST = "com.android.systemui.qs.QSTileHost";
+
+    /** Looks for a non-null field typed QSTileHost on o, then (depth > 0) inside o's non-primitive field values. */
+    private static Object scanForHost(Object o, int depth, java.util.Set<Object> seen) {
+        if (o == null || !seen.add(o)) return null;
+        for (Class<?> k = o.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+            for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                if (f.getType().isPrimitive() || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                try {
+                    f.setAccessible(true);
+                    Object v = f.get(o);
+                    if (v == null) continue;
+                    if (f.getType().getName().equals(QSTILEHOST)) { log("QSHOST found QSTileHost via " + o.getClass().getName() + "." + f.getName()); return v; }
+                    if (depth > 0 && v.getClass().getName().startsWith("com.android.systemui.")) {
+                        Object r = scanForHost(v, depth - 1, seen);
+                        if (r != null) return r;
+                    }
+                } catch (Throwable ignored) { }
+            }
+        }
+        return null;
+    }
+
+    private static Object invokeAny(Object target, String name, Class<?> argType, Object arg) throws Exception {
+        for (Class<?> k = target.getClass(); k != null; k = k.getSuperclass()) {
+            try {
+                Method m = argType == null ? k.getDeclaredMethod(name) : k.getDeclaredMethod(name, argType);
+                m.setAccessible(true);
+                return argType == null ? m.invoke(target) : m.invoke(target, arg);
+            } catch (NoSuchMethodException ignored) { }
+        }
+        throw new NoSuchMethodException(target.getClass().getName() + "." + name);
+    }
+
+    /**
+     * Finds SystemUI's own QSTileHost. v0.39 log: Application.getComponent(Class) is not a public method on this host, so use declared
+     * methods up the hierarchy, then Dependency.get, then the SystemUI service array. Null when not (yet) available.
+     */
     private static synchronized Object findQsHost() {
         if (realQsHost != null) return realQsHost;
+        StringBuilder why = new StringBuilder();
         try {
             ClassLoader host = PluginDependency.class.getClassLoader().getParent();
             Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
             Class<?> sb = Class.forName("com.android.systemui.statusbar.phone.StatusBar", false, host);
-            Object bar = app.getClass().getMethod("getComponent", Class.class).invoke(app, sb);
-            if (bar == null) { if (!qsHostSearched) log("QSHOST StatusBar component not available yet"); qsHostSearched = true; return null; }
-            for (Class<?> k = bar.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
-                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
-                    if (f.getType().getName().equals("com.android.systemui.qs.QSTileHost")) {
-                        f.setAccessible(true);
-                        Object v = f.get(bar);
-                        if (v != null) { realQsHost = v; log("QSHOST found QSTileHost via StatusBar." + f.getName() + " -> " + v.getClass().getName()); return v; }
-                    }
-                }
+            java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+            java.util.List<Object> roots = new java.util.ArrayList<Object>();
+            try { Object r = invokeAny(app, "getComponent", Class.class, sb); if (r != null) roots.add(r); else why.append(" getComponent=null;"); }
+            catch (Throwable t) { why.append(" getComponent:").append(root(t)).append(';'); }
+            try { Object r = Class.forName("com.android.systemui.Dependency", true, host).getMethod("get", Class.class).invoke(null, sb); if (r != null) roots.add(r); }
+            catch (Throwable t) { why.append(" Dependency(StatusBar):").append(root(t)).append(';'); }
+            try {
+                Object svc = invokeAny(app, "getServices", null, null);
+                if (svc instanceof Object[]) for (Object x : (Object[]) svc) if (x != null && sb.isInstance(x)) roots.add(x);
+            } catch (Throwable t) { why.append(" getServices:").append(root(t)).append(';'); }
+            for (Object r : roots) {
+                Object v = scanForHost(r, 2, seen);
+                if (v != null) { realQsHost = v; log("QSHOST QSTileHost = " + v.getClass().getName()); return v; }
             }
-            if (!qsHostSearched) log("QSHOST StatusBar has no non-null QSTileHost field yet");
+            if (!qsHostSearched) log("QSHOST no QSTileHost found; roots=" + roots.size() + why);
         } catch (Throwable t) { if (!qsHostSearched) log("QSHOST lookup failed: " + root(t)); }
         qsHostSearched = true;
         return null;

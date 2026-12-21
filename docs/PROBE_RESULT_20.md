@@ -136,3 +136,16 @@ v0.39:
 - Reproduced locally with Temurin 17 + the real `android.jar` (API 34, sorted source order like Gradle) and bisected: `Live.java` triggered it. Cause: `host-shims` defines a top-level `android.app.KeyguardManager$KeyguardLockedStateListener` (placeholder for the API 35 nested type). Naming `android.app.KeyguardManager` in source makes javac complete the real class and collide with that `$` name. v0.38 never named `KeyguardManager`, so it was fine.
 - Fix: `Live.keyguardBlocksOpen()` reads `isKeyguardLocked` by reflection and never names the type. The delayed work in `Live.show()` also moved from anonymous Runnables into a small named `Task` class (behaviour unchanged).
 - Verified: whole module (all four source roots) compiles with javac 17.0.13 and javac 21 against the real android.jar, the same way that crashed before. The Gradle/AGP build itself was not run (no network for it); CI does that.
+
+# Probe result 35 (v0.39.1 run, first live run) / v0.39.3
+
+- CI build OK, plugin attaches in live mode, panel shows (`LIVE report: view 1080x2157 vis=0 attached=true`).
+- Sliders are filled now: `LIVE slider VerticalSeekBar progress=0/100`, `progress=2000/15000` (the FrameCallbackProvider16 patch works).
+- SystemUI then died: `UNCAUGHT on thread "main": AbstractMethodError: VolumeDialogController$Callbacks.onVolumeChanged(int, boolean)`. The plugin got the real `VolumeDialogControllerImpl` from `Dependency.get` and registered its own callbacks; the host (MIUI 12) calls callback methods the plugin's callback does not implement. Same family earlier: `StreamState.name` NoSuchFieldError, `onShowRequested(int,boolean,int)` AbstractMethodError.
+- Tiles still empty: `QSHOST lookup failed: NoSuchMethodException Application.getComponent(Class)` (not a public method on this host).
+- Not fixed yet (swallowed, visible in log): `BackgroundBlurDrawable` missing (no blur), `Context.createContextAsUser` missing (device controls panel), `DeviceCenterEntryController` needs `addKeyguardLockedStateListener` (API 33).
+
+v0.39.3:
+- `PluginDependency.get`: `VolumeDialogController` is ISOLATED: the plugin gets a no-op proxy instead of the real host object (set `ISOLATED` to add more such interfaces). Volume column will not follow the real volume until a proper adapter exists.
+- `findQsHost`: tries declared (non-public) `getComponent` up the class hierarchy, `Dependency.get(StatusBar)`, and the SystemUI service array; then scans fields (2 levels) for a `QSTileHost`. The log line `QSHOST QSTileHost = ...` or `QSHOST no QSTileHost found; roots=N ...` says what happened.
+- Probe VERSION string is now 0.39.3 (the header said 0.39.1 before although the build was newer).

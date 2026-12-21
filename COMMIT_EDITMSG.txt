@@ -1,1 +1,1 @@
-Probe v0.39.2: fix the CI build crash (javac 17 internal NPE). Naming android.app.KeyguardManager collided with the host-shims KeyguardManager$KeyguardLockedStateListener placeholder; Live now reads isKeyguardLocked by reflection. Drops the no-op javac flag from v0.39.1.
+Probe v0.39.3: stop SystemUI crash (AbstractMethodError) by giving the plugin a no-op VolumeDialogController instead of the real host one; find QSTileHost without the public getComponent.
