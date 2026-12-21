@@ -1,6 +1,9 @@
-Probe v0.39.25: keep wifi and cell as small tiles
+Probe v0.39.26: make tiles dim when switched off
 
-v0.39.24 log: the panel was still empty. The plugin's FreeLayout gives wifi
-and cell a large size, so they were drawn with QSCardItemView, which fails
-to link. Set them to 1x1 and only add a tile that reports 1x1.
+v0.39.25 log: every tile state change threw "NullPointerException: spec
+must not be null" in QSTileItemIconView.updateIconInternal (from
+QSTileItemView.onStateUpdated). TILEGUARD swallowed it, but the tile view
+never applied its new look, so a tile switched off (e.g. bluetooth) stayed
+bright. New TileState sets QSTile.State.spec on every tile's State when it
+is null and refreshes the tile once if its state had just changed.
 Untested on device.
