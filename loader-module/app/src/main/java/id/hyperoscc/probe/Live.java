@@ -82,6 +82,7 @@ final class Live {
 
     private void show(String why) {
         if (shown) return;
+        removeNow(); // the previous close may still be waiting to remove the window
         if (keyguardBlocksOpen()) { out.line("LIVE open ignored (keyguard locked)"); return; }
         shown = true;
         opens++;
@@ -118,6 +119,34 @@ final class Live {
         h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
         h.postDelayed(new Task(Task.SYNC, opens), 1700);
+        fingerDown = false;
+        h.postDelayed(new Watch(opens), 3000);
+    }
+
+    // v0.39.20: the panel sometimes stays on screen after closing and ignores touches. Only the plugin's COLLAPSED callback removed our
+    // window. Now also check the state every 500 ms: if it is not EXPANDED for 2 s with no finger on the screen, remove the window.
+    private boolean fingerDown;
+
+    private final class Watch implements Runnable {
+        private final int openNo;
+        private String last = "";
+        private int bad, changes;
+        Watch(int openNo) { this.openNo = openNo; }
+        @Override public void run() {
+            if (!shown || openNo != opens) return;
+            String st = state();
+            if (!st.equals(last)) {
+                last = st;
+                if (changes++ < 12) logState("watch");
+            }
+            bad = "EXPANDED".equals(st) || fingerDown ? 0 : bad + 1;
+            if (bad >= 4) {
+                logState("watch stuck");
+                hide("watchdog, state " + st);
+                return;
+            }
+            h.postDelayed(this, 500);
+        }
     }
 
     /** Delayed work scheduled by show(); each task is ignored when the panel was closed or reopened in the meantime. */
@@ -433,6 +462,8 @@ final class Live {
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             boolean r = false;
             int act = e.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) fingerDown = true;
+            else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) fingerDown = false;
             try { r = super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("LIVE touch dispatch FAILED: " + Stage4.chain(t)); }
             try {
                 if (act == MotionEvent.ACTION_DOWN) fallbackActive = false;

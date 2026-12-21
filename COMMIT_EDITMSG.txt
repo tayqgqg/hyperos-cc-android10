@@ -1,5 +1,7 @@
-Probe v0.39.19: close the panel when the screen turns off
+Probe v0.39.20: remove a panel that stays on screen after closing
 
-The panel window stayed open above the lockscreen after locking the phone.
-Register an ACTION_SCREEN_OFF receiver that hides and removes it.
+Reported: the panel sometimes remains, ignores touches and needs the back
+gesture. The cause is not in the logs. Add a 500 ms watchdog that logs state
+changes and removes the window when the plugin is not EXPANDED for 2 s with
+no finger down. Also remove a pending window before reopening.
 Compiles with javac 17 against API 29; untested on device.
