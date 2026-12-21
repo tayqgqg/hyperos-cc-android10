@@ -1,15 +1,7 @@
-Probe v0.39.40: iOS 27 battery icon, close drag arming
+Probe v0.39.41: fix v0.39.40 build (protected computeVerticalScroll*)
 
-v0.39.39 log: the close animation ran on every plugin-driven close
-("CLOSE reverse-open started ... CLOSE done"), but the finger close drag never
-started: swipes up from y=1540 went to the plugin (state EXPANDING) and the log
-has no "DRAG close started".
-
-- canCloseFrom no longer refuses when MainPanelRecyclerView.canScrollVertically(1)
-  is merely true; it only refuses when the list really scrolls (range - extent
-  above 12 dp and more than 12 dp left below). Each decision is logged as
-  "DRAG close check ... armed / not armed: <reason>" (first 12 per SystemUI start).
-- Header battery: iOS 27 style capsule (level fills edge to edge, percentage
-  inside, bolt inside while charging, green when charging, red at 20% or less).
-  hypercc_battery16 restores the iOS 16 icon.
-Untested on device. The iOS 27 look is based on text reports only.
+CI of v0.39.40 failed: View.computeVerticalScrollRange/Extent/Offset are
+protected, so canCloseFrom could not call them. They are read by reflection now
+(scrollMetric); on failure the list counts as not scrolling.
+No other change from v0.39.40 (iOS 27 battery icon, close drag arming).
+Untested on device.
