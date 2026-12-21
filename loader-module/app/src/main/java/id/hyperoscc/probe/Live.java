@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import java.io.File;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -36,6 +37,10 @@ final class Live {
     private boolean added;
     private View trigger;
     private int opens;
+    private LiveRoot root;
+    private int touchLogged;
+    private boolean fallbackActive;
+    private int fallbackSent;
 
     private Live(Context sysui, File filesDir, Contract.Sink out, Object content, View view, ClassLoader plugin) {
         this.sysui = sysui; this.filesDir = filesDir; this.out = out; this.content = content; this.view = view; this.plugin = plugin;
@@ -81,11 +86,15 @@ final class Live {
         out.line("LIVE show #" + opens + " (" + why + ")");
         try {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            if (root == null) root = new LiveRoot(sysui);
+            root.removeAllViews();
+            root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                    | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
+                    | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT);
             lp.setTitle("HyperCCPanel");
-            wm.addView(view, lp);
+            touchLogged = 0; fallbackActive = false; fallbackSent = 0;
+            wm.addView(root, lp);
             added = true;
             try { view.requestFocus(); } catch (Throwable ignored) { }
         } catch (Throwable t) {
@@ -98,12 +107,16 @@ final class Live {
         long[] delays = { 0, 60, 200, 500, 1200 };
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
         h.postDelayed(new Task(Task.SHOW_PANEL, opens), 80);
+        long[] st = { 300, 900, 1800, 2800, 5000 };
+        for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
+        h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
+        h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
     }
 
     /** Delayed work scheduled by show(); each task is ignored when the panel was closed or reopened in the meantime. */
     private final class Task implements Runnable {
-        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2;
+        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5;
         private final int what;
         private final int openNo;
         Task(int what, int openNo) { this.what = what; this.openNo = openNo; }
@@ -112,8 +125,21 @@ final class Live {
             if (what == FORCE_VISIBLE) {
                 try { view.setVisibility(View.VISIBLE); view.setAlpha(1f); } catch (Throwable ignored) { }
             } else if (what == SHOW_PANEL) {
-                call("showPanel", true, true);
-            } else if (openNo == opens) {
+                call("showPanel", !new File(filesDir, "hypercc_noanim").exists(), true);
+            } else if (openNo != opens) {
+                return;
+            } else if (what == STATE) {
+                logState("t+");
+            } else if (what == FORCE_EXPAND) {
+                // v0.39.5: the plugin stays in EXPANDING and ignores touches; ask once more without animation.
+                String st = state();
+                if ("EXPANDING".equals(st) && !new File(filesDir, "hypercc_noforce").exists()) {
+                    out.line("LIVE state still EXPANDING -> showPanel(false,true)");
+                    call("showPanel", false, true);
+                }
+            } else if (what == DUMP) {
+                dumpWhy();
+            } else {
                 report();
             }
         }
@@ -143,7 +169,7 @@ final class Live {
 
     private void removeNow() {
         if (!added) return;
-        try { wm.removeViewImmediate(view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
+        try { wm.removeViewImmediate(root != null ? root : view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
         added = false;
     }
 
@@ -231,6 +257,110 @@ final class Live {
                 poll();
             }
         }, 1500);
+    }
+
+
+    // ------------------------------------------------------------------ v0.39.5: why is the panel not touchable?
+
+    private String state() {
+        try { Object st = content.getClass().getMethod("getExpandState").invoke(content); return String.valueOf(st); }
+        catch (Throwable t) { return "ERR " + t; }
+    }
+
+    private void logState(String tag) {
+        StringBuilder b = new StringBuilder("LIVE state ").append(tag).append(": ").append(state());
+        try {
+            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            if (ec != null) {
+                b.append(" ctl=").append(ec.getClass().getSimpleName());
+                String[] ms = { "getExpandHeight", "getExpandThresh", "getVisible", "getAppearance", "getBlurRatio" };
+                for (int i = 0; i < ms.length; i++) {
+                    try { b.append(' ').append(ms[i].substring(3)).append('=').append(ec.getClass().getMethod(ms[i]).invoke(ec)); } catch (Throwable ignored) { }
+                }
+            }
+        } catch (Throwable ignored) { }
+        b.append(" touches=").append(touchLogged).append(" fallbackSent=").append(fallbackSent);
+        out.line(b.toString());
+    }
+
+    private void dumpWhy() {
+        try {
+            logState("dump");
+            dumpObject("content", content);
+            try { dumpObject("expandController", content.getClass().getMethod("getExpandController").invoke(content)); } catch (Throwable ignored) { }
+            dumpTree(view, 0, new int[] { 40 });
+        } catch (Throwable t) { out.line("LIVE dump FAILED: " + Stage4.chain(t)); }
+    }
+
+    private void dumpObject(String tag, Object o) {
+        if (o == null) { out.line("LIVE obj " + tag + " = null"); return; }
+        StringBuilder b = new StringBuilder("LIVE obj ").append(tag).append(' ').append(o.getClass().getName()).append(':');
+        int n = 0;
+        for (Class<?> c = o.getClass(); c != null && c != Object.class && n < 60; c = c.getSuperclass()) {
+            java.lang.reflect.Field[] fs = c.getDeclaredFields();
+            for (int i = 0; i < fs.length && n < 60; i++) {
+                java.lang.reflect.Field f = fs[i];
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                try {
+                    f.setAccessible(true);
+                    Object v = f.get(o);
+                    String sv = String.valueOf(v);
+                    if (sv.length() > 48) sv = sv.substring(0, 48);
+                    b.append(' ').append(f.getName()).append('=').append(sv.replace('\n', ' '));
+                } catch (Throwable ignored) { }
+                n++;
+            }
+        }
+        out.line(b.toString());
+    }
+
+    private void dumpTree(View v, int depth, int[] budget) {
+        if (budget[0] <= 0 || depth > 3) return;
+        budget[0]--;
+        StringBuilder ind = new StringBuilder();
+        for (int i = 0; i < depth; i++) ind.append("  ");
+        out.line("LIVE tree " + ind + v.getClass().getSimpleName() + " " + v.getWidth() + "x" + v.getHeight() + " vis=" + v.getVisibility()
+            + " a=" + v.getAlpha() + " en=" + v.isEnabled() + " clk=" + v.isClickable() + " tY=" + v.getTranslationY());
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount() && i < 8; i++) dumpTree(g.getChildAt(i), depth + 1, budget);
+        }
+    }
+
+    /** Window root: logs how the plugin view reacts to touches and, if it ignores them, hands them to handleExternalTouchEvent. */
+    private final class LiveRoot extends FrameLayout {
+        LiveRoot(Context c) { super(c); }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent e) {
+            boolean r = false;
+            int act = e.getActionMasked();
+            try { r = super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("LIVE touch dispatch FAILED: " + Stage4.chain(t)); }
+            try {
+                if (act == MotionEvent.ACTION_DOWN) fallbackActive = false;
+                if (touchLogged < 14) {
+                    touchLogged++;
+                    out.line("LIVE touch act=" + act + " x=" + (int) e.getRawX() + " y=" + (int) e.getRawY() + " handled=" + r + " state=" + state());
+                }
+                if (!r && !new File(filesDir, "hypercc_nofallback").exists()) {
+                    if (act == MotionEvent.ACTION_DOWN) fallbackActive = true;
+                    if (fallbackActive) {
+                        boolean fr = Boolean.TRUE.equals(content.getClass().getMethod("handleExternalTouchEvent", MotionEvent.class).invoke(content, e));
+                        fallbackSent++;
+                        if (fallbackSent <= 6) out.line("LIVE touch fallback handleExternalTouchEvent act=" + act + " -> " + fr);
+                        if (fr) r = true;
+                    }
+                }
+            } catch (Throwable t) { out.line("LIVE touch fallback FAILED: " + Stage4.chain(t)); }
+            return r;
+        }
+
+        @Override public boolean dispatchKeyEvent(KeyEvent e) {
+            if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                if (e.getAction() == KeyEvent.ACTION_UP) hide("back key");
+                return true;
+            }
+            return super.dispatchKeyEvent(e);
+        }
     }
 
     // ------------------------------------------------------------------ diagnostics for the next iteration

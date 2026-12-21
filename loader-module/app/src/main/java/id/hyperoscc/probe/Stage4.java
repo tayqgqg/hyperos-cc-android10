@@ -843,6 +843,11 @@ final class Stage4 {
     private static void installGuards(ClassLoader plugin, Contract.Sink bout) {
         // v0.16 log: Network.getNetId() does not exist on Android 10 (ConnectivityThread); unregisterReceiver of an unregistered receiver (PluginBg).
         guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onAvailable", "android.net.Network");
+        // v0.39.3 log: the same callback also uses Network.getNetId() in onLost (ConnectivityThread, not covered by the onAvailable guard) and killed SystemUI.
+        guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onLost", "android.net.Network");
+        guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onCapabilitiesChanged", "android.net.Network", "android.net.NetworkCapabilities");
+        guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onLinkPropertiesChanged", "android.net.Network", "android.net.LinkProperties");
+        guard(plugin, bout, "miui.systemui.controlcenter.policy.SecurityController$networkCallback$1", "onLosing", "android.net.Network", int.class);
         guard(plugin, bout, "miui.systemui.broadcast.UserBroadcastDispatcher$RegisterReceiverRunnable", "run");
         // v0.25 log: secondary panels (media, volume) initialise from a MessageQueue idle handler on the main thread; an exception there kills SystemUI.
         guardIdle(plugin, bout, "miui.systemui.controlcenter.panel.secondary.volume.a");

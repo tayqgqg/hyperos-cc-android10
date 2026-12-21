@@ -149,3 +149,21 @@ v0.39.3:
 - `PluginDependency.get`: `VolumeDialogController` is ISOLATED: the plugin gets a no-op proxy instead of the real host object (set `ISOLATED` to add more such interfaces). Volume column will not follow the real volume until a proper adapter exists.
 - `findQsHost`: tries declared (non-public) `getComponent` up the class hierarchy, `Dependency.get(StatusBar)`, and the SystemUI service array; then scans fields (2 levels) for a `QSTileHost`. The log line `QSHOST QSTileHost = ...` or `QSHOST no QSTileHost found; roots=N ...` says what happened.
 - Probe VERSION string is now 0.39.3 (the header said 0.39.1 before although the build was newer).
+
+# Probe result 36 (v0.39.3 run) / v0.39.4
+
+- The volume crash is gone (no `AbstractMethodError`), but the run ended before the panel was opened: SystemUI died earlier on `UNCAUGHT on thread "ConnectivityThread": NoSuchMethodError Network.getNetId()` in `SecurityController$networkCallback$1.onLost`. Only `onAvailable` of that callback had a guard.
+- v0.39.4: also guard `onLost`, `onCapabilitiesChanged`, `onLinkPropertiesChanged`, `onLosing` of that callback (a guard that cannot find its method just logs `guard failed`).
+- Still untested: the `ISOLATED` volume proxy and the new `QSHOST` lookup with the panel opened (needs a run that survives to `LIVE show`).
+
+# Probe result 37 (v0.39.4 run, panel visible but not touchable) / v0.39.5
+
+- User report: the panel is drawn but taps do nothing. Earlier log lines show `getExpandState` stuck at `EXPANDING` and never reaching `EXPANDED`; the plugin probably ignores touches while it believes an expand animation is running (the host normally drives the expand controller, here nothing does).
+- Not verified on the phone: the plugin APK is not in this repo, so the cause could not be confirmed offline. v0.39.5 therefore both tries fixes and logs what is needed to find the real one.
+- v0.39.5 (`Live`):
+  - The plugin view now sits inside `LiveRoot` (a FrameLayout used as the window root). `LIVE touch act=.. handled=.. state=..` lists the first 14 touches. If the plugin view does not handle a gesture, the events are passed to `content.handleExternalTouchEvent` (`LIVE touch fallback ...`). Marker `hypercc_nofallback` turns this off.
+  - Window flag `FLAG_KEEP_SCREEN_ON` while the panel is open (screen no longer dims during the test).
+  - `LIVE state t+: ...` at +0.3/0.9/1.8/2.8/5 s with ExpandHeight/ExpandThresh/Visible/Appearance from `getExpandController()`.
+  - If the state is still `EXPANDING` at +1.6 s, `showPanel(false,true)` is called once (marker `hypercc_noforce` disables it). Marker `hypercc_noanim` makes the first call non-animated.
+  - At +3.5 s: `LIVE obj content ...` / `LIVE obj expandController ...` (field values) and `LIVE tree ...` (top 3 levels of the view tree with visibility, alpha, enabled, clickable).
+- Compiles with javac 21 (`-source 17`) against android.jar API 34; Gradle/AGP and the phone were not run.
