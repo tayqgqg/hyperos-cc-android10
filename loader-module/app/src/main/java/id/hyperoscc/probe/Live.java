@@ -456,6 +456,9 @@ final class Live {
         progress = Math.max(0f, Math.min(1f, p));
         if (root == null) return;
         root.setAlpha(progress);
+        // v0.39.43: fading a big window with many children makes Android draw it into an offscreen buffer on every frame; keep one hardware layer while it is partly faded
+        int want = progress < 0.999f ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
+        if (root.getLayerType() != want) root.setLayerType(want, null);
         root.setTranslationY(-(1f - progress) * 0.12f * sysui.getResources().getDisplayMetrics().heightPixels); // v0.39.39: close = open in reverse, same 12% slide
     }
 
@@ -765,6 +768,7 @@ final class Live {
         private final int slop;
         private float cdx, cdy;
         private boolean cArmed, cTaking;
+        private int cMoves;
         private android.view.VelocityTracker cvt;
 
         LiveRoot(Context c) {
@@ -798,12 +802,14 @@ final class Live {
                     fingerDown = true;
                     closeMode = true;
                     Header.setClosing(true);
+                    cMoves = 0;
                     out.line("DRAG close started");
                 }
             }
             if (!cTaking) return false;
             if (act == MotionEvent.ACTION_MOVE) {
                 setProgress(1f + (e.getRawY() - cdy + slop * 2) / dragH());
+                if (cMoves++ < 12) out.line("DRAG close move t=" + (e.getEventTime() - e.getDownTime()) + "ms y=" + (int) e.getRawY() + " progress=" + progress);
             } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                 float vy = 0f;
                 if (cvt != null) { cvt.computeCurrentVelocity(1000); vy = cvt.getYVelocity(); cvt.recycle(); cvt = null; }

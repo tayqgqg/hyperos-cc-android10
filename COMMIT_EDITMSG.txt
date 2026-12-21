@@ -1,10 +1,12 @@
-Probe v0.39.42: close drag armed when the list only overflows a little
+Probe v0.39.43: close drag log per move, hardware layer while fading
 
-v0.39.41 log: every "DRAG close check" said "not armed: list scrolls
-range=2299 extent=2157 off=0". The tile list is only 142 px (about 52 dp)
-longer than its viewport, which is enough for the 12 dp limit to refuse every
-swipe up, so the plugin's own close ran instead of ours.
+v0.39.42 log: the close drag works (check armed -> started -> released ->
+close) but every swipe in that log was a fast flick (vy -8000..-16000 px/s) that
+reached progress 0.0 before release, so a slow close was not sampled.
 
-- canCloseFrom now treats the list as scrolling only when more than 80 dp is
-  left to scroll below (both the total overflow and the remainder).
+- Each close drag logs its first 12 moves: "DRAG close move t=<ms> y=<px>
+  progress=<p>". A slow swipe now shows in the log whether progress follows the
+  finger smoothly.
+- The window root uses a hardware layer while progress < 1 (set back to none
+  at 1), so the alpha fade does not re-render all children each frame.
 Untested on device.
