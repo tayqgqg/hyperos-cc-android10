@@ -1,7 +1,6 @@
-Probe v0.39.54: cascade open and close animation
+Probe v0.39.55: remove a panel window that outlives a close (dim home)
 
-- Blur fades in first, then items drop into place from the top row down.
-- A fast flick still plays the full cascade.
-- Replaces the plugin-driven row drag. files/hypercc_nocascade restores
-  the previous behaviour.
+- removeNow() now also acts when the root view is still attached although `added` says no.
+- A 1.5 s check removes the panel window when it is not supposed to be open (log: REAPER).
+- Logs CLOSE verify after every close. files/hypercc_noreaper turns the check off.
 Untested on device.

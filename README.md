@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.54, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.55, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -59,6 +59,7 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 | `hypercc_nomedia` | Mematikan sambungan kartu media ke sesi media. |
 | `hypercc_nocards` | Mematikan tambahan tile WiFi, data seluler, dan Bluetooth. |
 | `hypercc_nocascade` | Mematikan animasi buka bertahap (kembali ke fade dan geser). |
+| `hypercc_noreaper` | Mematikan pembersih jendela panel yang tertinggal (penyebab home redup). |
 | `hypercc_noblur` | Mematikan blur latar. |
 | `hypercc_nodrag` | Mematikan drag buka yang mengikuti jari (kembali ke buka dengan animasi penuh). |
 | `hypercc_noplugindrag` | Gestur tutup tidak lagi memanggil `onExpandChange` / `onExpandFinish` plugin (hanya fade jendela kita, seperti v0.39.45). |

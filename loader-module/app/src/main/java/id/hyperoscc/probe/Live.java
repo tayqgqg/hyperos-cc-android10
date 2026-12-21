@@ -278,8 +278,12 @@ final class Live {
         h.postDelayed(new Runnable() { @Override public void run() { if (!shown) removeNow(); } }, 450);
     }
 
+    private boolean rootAttached() {
+        try { return root != null && root.isAttachedToWindow(); } catch (Throwable t) { return false; }
+    }
+
     private void removeNow() {
-        if (!added) return;
+        if (!added && !rootAttached()) return; // v0.39.55: `added` can disagree with the window manager; trust the view
         try { wm.removeViewImmediate(root != null ? root : view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
         added = false;
         if (rowsKept) { // back to the plugin's own state, so the next open animates the rows again
@@ -829,6 +833,9 @@ final class Live {
                 removeNow();
                 Header.setClosing(false);
                 out.line("CLOSE done");
+                h.postDelayed(new Runnable() { @Override public void run() {
+                    if (!shown) out.line("CLOSE verify: window attached=" + rootAttached() + " added=" + added);
+                } }, 700);
             }
         });
     }
@@ -965,6 +972,22 @@ final class Live {
         }
     }
 
+    // v0.39.55: the home screen stayed dimmed (the plugin view has a 40% black background) when our panel window outlived a close.
+    // Every 1.5 s: if the panel is not supposed to be open but its window is still attached, remove it after two checks in a row.
+    // The log line REAPER tells whether this was the cause. Disable with files/hypercc_noreaper.
+    private int stuckChecks;
+
+    private void reapStuckWindow() {
+        try {
+            boolean stuck = !shown && !closeAnimating && !closeDragging && !fingerDown && (added || rootAttached());
+            if (!stuck || new File(filesDir, "hypercc_noreaper").exists()) { stuckChecks = 0; return; }
+            if (++stuckChecks < 2) return;
+            stuckChecks = 0;
+            out.line("REAPER removed a stuck panel window (added=" + added + " attached=" + rootAttached() + ")");
+            removeNow();
+        } catch (Throwable t) { out.line("REAPER FAILED: " + Stage4.chain(t)); }
+    }
+
     // ------------------------------------------------------------------ marker-file control
 
     private void poll() {
@@ -975,6 +998,7 @@ final class Live {
                     if (hide.exists()) { hide.delete(); open.delete(); if (shown) hide("hypercc_hide file"); else removeNow(); }
                     else if (open.exists()) { if (!shown) show("hypercc_open file"); open.delete(); }
                 } catch (Throwable ignored) { }
+                reapStuckWindow();
                 poll();
             }
         }, 1500);
