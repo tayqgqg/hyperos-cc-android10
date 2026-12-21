@@ -121,7 +121,7 @@ final class Media {
             if (list != null) {
                 for (MediaController c : list) {
                     PlaybackState ps = c.getPlaybackState();
-                    if (ps != null && ps.getState() == PlaybackState.STATE_PLAYING) { best = c; break; }
+                    if (active(ps)) { best = c; break; }
                     if (best == null && c.getMetadata() != null) best = c; // list is most recently active first
                 }
             }
@@ -148,8 +148,16 @@ final class Media {
 
     private boolean playing() {
         if (current == null) return false;
-        PlaybackState ps = current.getPlaybackState();
-        return ps != null && ps.getState() == PlaybackState.STATE_PLAYING;
+        return active(current.getPlaybackState());
+    }
+
+    /** v0.39.31: YT Music reports BUFFERING for a moment after next/previous; the icon must stay on "pause" then. */
+    private static boolean active(PlaybackState ps) {
+        if (ps == null) return false;
+        int st = ps.getState();
+        return st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING || st == PlaybackState.STATE_CONNECTING
+            || st == PlaybackState.STATE_FAST_FORWARDING || st == PlaybackState.STATE_REWINDING || st == PlaybackState.STATE_SKIPPING_TO_NEXT
+            || st == PlaybackState.STATE_SKIPPING_TO_PREVIOUS || st == PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM;
     }
 
     private void push() {
@@ -181,9 +189,11 @@ final class Media {
             call(listener, "updateMetaData", data);
             call(listener, "updateIconsInfo", icons(playing()));
             call(listener, "enableMediaController");
-            if (pushLogged++ < 8) out.line("MEDIA push " + current.getPackageName() + " title=" + title + " playing=" + playing() + " art=" + (art != null));
+            if (pushLogged++ < 40) out.line("MEDIA push " + current.getPackageName() + " title=" + title + " state=" + stateOf() + " playing=" + playing() + " art=" + (art != null));
         } catch (Throwable t) { if (pushLogged++ < 8) out.line("MEDIA push FAILED: " + Stage4.chain(t)); }
     }
+
+    private int stateOf() { PlaybackState ps = current == null ? null : current.getPlaybackState(); return ps == null ? -1 : ps.getState(); }
 
     private static CharSequence first(MediaMetadata m, String... keys) {
         if (m == null) return "";

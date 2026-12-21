@@ -3,13 +3,15 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.30, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.31, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
 - Panel dibuka dengan swipe ke bawah di sisi kanan status bar.
 - Tile, kartu media, dan slider tampil.
 - Kartu media mengikuti sesi media yang aktif (YT Music, Spotify, dll): judul, artis, sampul, dan tombol play/pause/sebelumnya/berikutnya. Ketuk kartu membuka aplikasi pemutarnya, ketuk tombol play/pause/sebelumnya/berikutnya mengendalikan sesi yang diputar; tahan lama kartu (atau tombol perangkat) membuka panel suara/keluaran.
+- Panel mengikuti jari: tarik ke bawah dari sisi kanan status bar untuk membuka, geser ke atas untuk menutup (fade dan geser; blur latar ikut memudar).
+- Header berisi jam, tanggal, dan level baterai.
 - Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level.
 - Latar belakang panel diblur.
 
@@ -56,6 +58,8 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 | `hypercc_nomedia` | Mematikan sambungan kartu media ke sesi media. |
 | `hypercc_nocards` | Mematikan tambahan tile WiFi, data seluler, dan Bluetooth. |
 | `hypercc_noblur` | Mematikan blur latar. |
+| `hypercc_nodrag` | Mematikan drag yang mengikuti jari (kembali ke animasi buka bawaan plugin dan gestur tutup bawaan). |
+| `hypercc_noheader` | Mematikan header jam, tanggal, dan baterai. |
 | `hypercc_notrigger` | Mematikan area swipe (berlaku setelah restart SystemUI). |
 
 ## Log dan pemulihan

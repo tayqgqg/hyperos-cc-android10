@@ -1,15 +1,16 @@
-Probe v0.39.30: media card taps handled by the module
+Probe v0.39.31: drag follows the finger, header, buffering icon
 
-The v0.39.29 log had no "MEDIA call" line at all: the plugin never called our
-MediaPlayerAdapter for play/prev/next or a card tap, and opened the stock music
-app (com.miui.player) instead.
+v0.39.30 log: media card taps now work (play/prev/next, card opens YT Music).
 
-LongPress now catches a short tap inside MediaPlayerPanel on ACTION_UP, cancels
-the touch for the plugin and calls Media.tap(): the button under the finger is
-found by its icon resource (ImageView.mResource), its id / content description,
-or by position (three small icons in the lower half = prev, play, next), and
-the playing MediaSession is controlled directly. A tap that is not on a button
-opens the launcher activity of the playing session's app (YT Music, ...).
-The card's view tree is logged ("MEDIA tree", 2 x after attach and on the
-first 3 taps) so that a missed button can be fixed from the next log.
+- Drag: the trigger swipe opens the panel without the plugin's animation and
+  our window root fades/slides with the finger (release: open or cancel by
+  progress and velocity). A swipe up on the panel closes it the same way, unless
+  it starts on a slider, in edit mode, or the tile list can still scroll.
+  The plugin's own onExpandChange/onExpandFinish are not used (they got stuck
+  in EXPANDING). Marker hypercc_nodrag restores the old behaviour.
+- Blur backdrop is part of the window root, so it fades with the drag.
+- Header.java: time, date, battery level in the empty 302 px header space.
+  Marker hypercc_noheader.
+- Media: BUFFERING/CONNECTING/skipping count as playing (icon stays on pause
+  after next/prev); MEDIA push log now 40 lines and includes the state.
 Untested on device.

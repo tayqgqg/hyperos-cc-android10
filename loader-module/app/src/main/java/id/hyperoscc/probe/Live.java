@@ -80,7 +80,10 @@ final class Live {
 
     // ------------------------------------------------------------------ open / close
 
-    private void show(String why) {
+    private void show(String why) { show(why, false); }
+
+    /** drag = the panel follows the finger of the trigger swipe (v0.39.31): no plugin animation, our window root fades and slides instead. */
+    private void show(String why, boolean drag) {
         if (shown) return;
         removeNow(); // the previous close may still be waiting to remove the window
         if (keyguardBlocksOpen()) { out.line("LIVE open ignored (keyguard locked)"); return; }
@@ -91,6 +94,9 @@ final class Live {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
             if (root == null) root = new LiveRoot(sysui);
             root.removeAllViews();
+            cancelProgressAnim();
+            dragOpen = drag;
+            setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
@@ -110,7 +116,7 @@ final class Live {
         // Named inner class instead of anonymous Runnables: javac 17 (CI) crashes with an internal NPE (TransTypes.visitMethodDef) on the anonymous classes that used to be here.
         long[] delays = { 0, 60, 200, 500, 1200 };
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
-        h.postDelayed(new Task(Task.SHOW_PANEL, opens), 80);
+        h.postDelayed(new Task(Task.SHOW_PANEL, opens), drag ? 0 : 80);
         for (int delay : new int[] { 150, 700, 1800 }) h.postDelayed(new Task(Task.ROUND, opens), delay);
         for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
@@ -119,9 +125,10 @@ final class Live {
         h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
         h.postDelayed(new Task(Task.SYNC, opens), 1700);
-        fingerDown = false;
+        fingerDown = drag; // the finger is still on the trigger window: the watchdog must not close the panel
         userTouched = false;
         h.postDelayed(new Watch(opens), 500);
+        h.postDelayed(new FixHeader(opens), 300);
         if (!cardsDone) h.postDelayed(new FixCards(), 600);
         if (!mediaDone) h.postDelayed(new FixMedia(), 1200);
     }
@@ -200,7 +207,7 @@ final class Live {
             if (what == FORCE_VISIBLE) {
                 try { view.setVisibility(View.VISIBLE); view.setAlpha(1f); } catch (Throwable ignored) { }
             } else if (what == SHOW_PANEL) {
-                call("showPanel", !new File(filesDir, "hypercc_noanim").exists(), true);
+                call("showPanel", !dragOpen && !new File(filesDir, "hypercc_noanim").exists(), true);
             } else if (openNo != opens) {
                 return;
             } else if (what == LISTS) {
@@ -375,18 +382,37 @@ final class Live {
             trigger = new View(sysui);
             trigger.setOnTouchListener(new View.OnTouchListener() {
                 float downX, downY; boolean fired;
+                android.view.VelocityTracker vt;
                 @Override public boolean onTouch(View v, MotionEvent e) {
                     try {
-                        switch (e.getActionMasked()) {
-                            case MotionEvent.ACTION_DOWN: downX = e.getRawX(); downY = e.getRawY(); fired = false; return true;
-                            case MotionEvent.ACTION_MOVE:
-                                if (!fired) {
-                                    float dy = e.getRawY() - downY, dx = Math.abs(e.getRawX() - downX);
-                                    if (dy > slop * 2 && dy > dx) { fired = true; show("swipe"); }
-                                }
-                                return true;
-                            default: return true;
+                        int act = e.getActionMasked();
+                        if (act == MotionEvent.ACTION_DOWN) {
+                            downX = e.getRawX(); downY = e.getRawY(); fired = false; openDragging = false;
+                            if (vt != null) vt.recycle();
+                            vt = android.view.VelocityTracker.obtain();
+                            vt.addMovement(e);
+                            return true;
                         }
+                        if (vt != null) vt.addMovement(e);
+                        if (act == MotionEvent.ACTION_MOVE) {
+                            if (!fired) {
+                                float dy = e.getRawY() - downY, dx = Math.abs(e.getRawX() - downX);
+                                if (dy > slop * 2 && dy > dx) {
+                                    fired = true;
+                                    boolean noDrag = new File(filesDir, "hypercc_nodrag").exists();
+                                    show("swipe", !noDrag);
+                                    openDragging = shown && !noDrag;
+                                }
+                            }
+                            if (fired && openDragging && shown) setProgress((e.getRawY() - downY - slop * 2) / dragH());
+                            return true;
+                        }
+                        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                            float vy = 0f;
+                            if (vt != null) { vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); vt.recycle(); vt = null; }
+                            if (fired && openDragging) { openDragging = false; finishOpenDrag(vy, act == MotionEvent.ACTION_CANCEL); }
+                        }
+                        return true;
                     } catch (Throwable t) { out.line("LIVE trigger touch FAILED: " + Stage4.chain(t)); return false; }
                 }
             });
@@ -398,6 +424,118 @@ final class Live {
             wm.addView(trigger, lp);
             out.line("LIVE trigger window added: " + (sw / 2) + "x" + sbh + " top-right");
         } catch (Throwable t) { out.line("LIVE trigger FAILED: " + Stage4.chain(t)); }
+    }
+
+    // ------------------------------------------------------------------ v0.39.31: drag that follows the finger
+    // The plugin's own drag state machine (onExpandChange / onExpandFinish) got stuck in EXPANDING in earlier logs, so it is not used.
+    // The panel is opened or closed by the plugin without animation, and our window root fades and slides with the finger instead.
+    // Disable with files/hypercc_nodrag (then the old animated open and the plugin's own close gesture are used).
+
+    private boolean dragOpen, openDragging;
+    private float progress = 1f;
+    private android.animation.ValueAnimator progressAnim;
+
+    private float dragH() { return 0.30f * sysui.getResources().getDisplayMetrics().heightPixels; }
+
+    private void setProgress(float p) {
+        progress = Math.max(0f, Math.min(1f, p));
+        if (root == null) return;
+        root.setAlpha(progress);
+        root.setTranslationY(-(1f - progress) * 0.12f * sysui.getResources().getDisplayMetrics().heightPixels);
+    }
+
+    private void cancelProgressAnim() {
+        if (progressAnim != null) { progressAnim.cancel(); progressAnim = null; }
+    }
+
+    private void animateProgress(float to, long ms, final Runnable end) {
+        cancelProgressAnim();
+        final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(progress, to);
+        a.setDuration(ms);
+        a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator va) { setProgress((Float) va.getAnimatedValue()); }
+        });
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator an) { cancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator an) { if (!cancelled && end != null) end.run(); }
+        });
+        progressAnim = a;
+        a.start();
+    }
+
+    private void finishOpenDrag(float vy, boolean cancelled) {
+        fingerDown = false;
+        if (!shown) return;
+        boolean open = !cancelled && (progress >= 0.4f || vy > 1200f) && vy > -800f;
+        out.line("DRAG open released progress=" + progress + " vy=" + (int) vy + " -> " + (open ? "open" : "cancel"));
+        if (open) animateProgress(1f, 160, null);
+        else animateProgress(0f, 160, new Runnable() { @Override public void run() { if (shown) hide("drag cancelled"); } });
+    }
+
+    private void finishCloseDrag(float vy, boolean cancelled) {
+        fingerDown = false;
+        if (!shown) return;
+        boolean close = !cancelled && (progress <= 0.65f || vy < -1000f) && vy < 800f;
+        out.line("DRAG close released progress=" + progress + " vy=" + (int) vy + " -> " + (close ? "close" : "stay"));
+        if (close) {
+            animateProgress(0f, 150, new Runnable() {
+                @Override public void run() {
+                    if (!shown) return;
+                    shown = false;
+                    call("hidePanel", false, true);
+                    removeNow();
+                    out.line("DRAG closed");
+                }
+            });
+        } else animateProgress(1f, 160, null);
+    }
+
+    private static boolean viewAt(View v, int x, int y, String name) {
+        if (v.getVisibility() != View.VISIBLE) return false;
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return false;
+        if (v.getClass().getSimpleName().equals(name)) return true;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (viewAt(g.getChildAt(i), x, y, name)) return true;
+        }
+        return false;
+    }
+
+    private static View firstByName(View v, String name) {
+        if (v.getClass().getSimpleName().equals(name)) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { View r = firstByName(g.getChildAt(i), name); if (r != null) return r; }
+        }
+        return null;
+    }
+
+    /** A swipe up may close the panel unless it starts on a slider, the panel is in edit mode, or the tile list can still scroll down. */
+    private boolean canCloseFrom(int x, int y) {
+        if (new File(filesDir, "hypercc_nodrag").exists()) return false;
+        if (viewAt(view, x, y, "ToggleSliderView")) return false;
+        View edit = firstByName(view, "CustomizePanel");
+        if (edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) return false;
+        View rv = firstByName(view, "MainPanelRecyclerView");
+        if (rv != null && rv.canScrollVertically(1)) return false;
+        return true;
+    }
+
+    // ------------------------------------------------------------------ v0.39.31: header (clock, date, battery)
+
+    private final class FixHeader implements Runnable {
+        private final int openNo;
+        private int tries;
+        FixHeader(int openNo) { this.openNo = openNo; }
+        @Override public void run() {
+            if (!shown || openNo != opens || new File(filesDir, "hypercc_noheader").exists()) return;
+            boolean ok = false;
+            try { ok = Header.fix(sysui, out, view); } catch (Throwable t) { out.line("HEADER FAILED: " + Stage4.chain(t)); }
+            if (!ok && ++tries < 6) h.postDelayed(this, 500);
+        }
     }
 
     // ------------------------------------------------------------------ marker-file control
@@ -498,10 +636,53 @@ final class Live {
     /** Window root: logs how the plugin view reacts to touches and, if it ignores them, hands them to handleExternalTouchEvent. */
     private final class LiveRoot extends FrameLayout implements LongPress.Owner {
         private final LongPress longPress;
+        private final int slop;
+        private float cdx, cdy;
+        private boolean cArmed, cTaking;
+        private android.view.VelocityTracker cvt;
 
         LiveRoot(Context c) {
             super(c);
             longPress = new LongPress(c, h, out, this, this);
+            slop = ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        /** v0.39.31: swipe up closes the panel and follows the finger. True = the touch belongs to us. */
+        private boolean closeDrag(MotionEvent e) {
+            int act = e.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                cTaking = false;
+                cdx = e.getRawX(); cdy = e.getRawY();
+                cArmed = canCloseFrom((int) cdx, (int) cdy);
+                if (cvt != null) cvt.recycle();
+                cvt = android.view.VelocityTracker.obtain();
+                cvt.addMovement(e);
+                return false;
+            }
+            if (cvt != null) cvt.addMovement(e);
+            if (act == MotionEvent.ACTION_MOVE && cArmed && !cTaking) {
+                float dy = e.getRawY() - cdy, dx = e.getRawX() - cdx;
+                if (dy < -slop * 2 && -dy > Math.abs(dx) * 1.2f) {
+                    cTaking = true;
+                    longPress.stop();
+                    cancelProgressAnim();
+                    MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                    cancelTouch(c);
+                    c.recycle();
+                    fingerDown = true;
+                    out.line("DRAG close started");
+                }
+            }
+            if (!cTaking) return false;
+            if (act == MotionEvent.ACTION_MOVE) {
+                setProgress(1f + (e.getRawY() - cdy + slop * 2) / dragH());
+            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                float vy = 0f;
+                if (cvt != null) { cvt.computeCurrentVelocity(1000); vy = cvt.getYVelocity(); cvt.recycle(); cvt = null; }
+                cTaking = false;
+                finishCloseDrag(vy, act == MotionEvent.ACTION_CANCEL);
+            }
+            return true;
         }
 
         @Override public void cancelTouch(MotionEvent cancel) {
@@ -528,6 +709,7 @@ final class Live {
             int act = e.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) { fingerDown = true; userTouched = true; }
             else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) fingerDown = false;
+            try { if (closeDrag(e)) return true; } catch (Throwable t) { cTaking = false; out.line("DRAG close FAILED: " + Stage4.chain(t)); }
             try { if (longPress.onTouch(e)) return true; } catch (Throwable t) { out.line("LONGPRESS touch FAILED: " + Stage4.chain(t)); }
             try { r = super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("LIVE touch dispatch FAILED: " + Stage4.chain(t)); }
             try {
