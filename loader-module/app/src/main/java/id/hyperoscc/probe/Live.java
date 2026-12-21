@@ -583,7 +583,7 @@ final class Live {
             // v0.39.39: canScrollVertically(1) alone was too strict (v0.39.39 first log: no close drag ever started). Block only when the list really scrolls.
             int range = scrollMetric(rv, "computeVerticalScrollRange"), extent = scrollMetric(rv, "computeVerticalScrollExtent"), off = scrollMetric(rv, "computeVerticalScrollOffset");
             float dp = sysui.getResources().getDisplayMetrics().density;
-            if (range - extent > 12 * dp && range - extent - off > 12 * dp) no = "list scrolls range=" + range + " extent=" + extent + " off=" + off;
+            if (range - extent > 80 * dp && range - extent - off > 80 * dp) no = "list scrolls range=" + range + " extent=" + extent + " off=" + off;
         }
         if (closeLogged++ < 12) out.line("DRAG close check x=" + x + " y=" + y + " -> " + (no == null ? "armed" : "not armed: " + no));
         return no == null;

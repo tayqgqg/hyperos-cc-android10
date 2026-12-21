@@ -1,7 +1,10 @@
-Probe v0.39.41: fix v0.39.40 build (protected computeVerticalScroll*)
+Probe v0.39.42: close drag armed when the list only overflows a little
 
-CI of v0.39.40 failed: View.computeVerticalScrollRange/Extent/Offset are
-protected, so canCloseFrom could not call them. They are read by reflection now
-(scrollMetric); on failure the list counts as not scrolling.
-No other change from v0.39.40 (iOS 27 battery icon, close drag arming).
+v0.39.41 log: every "DRAG close check" said "not armed: list scrolls
+range=2299 extent=2157 off=0". The tile list is only 142 px (about 52 dp)
+longer than its viewport, which is enough for the 12 dp limit to refuse every
+swipe up, so the plugin's own close ran instead of ours.
+
+- canCloseFrom now treats the list as scrolling only when more than 80 dp is
+  left to scroll below (both the total overflow and the remainder).
 Untested on device.
