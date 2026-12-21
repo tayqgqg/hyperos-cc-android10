@@ -120,17 +120,27 @@ final class Live {
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
         h.postDelayed(new Task(Task.SYNC, opens), 1700);
         fingerDown = false;
-        h.postDelayed(new Watch(opens), 3000);
+        userTouched = false;
+        h.postDelayed(new Watch(opens), 500);
     }
 
     // v0.39.20: the panel sometimes stays on screen after closing and ignores touches. Only the plugin's COLLAPSED callback removed our
     // window. Now also check the state every 500 ms: if it is not EXPANDED for 2 s with no finger on the screen, remove the window.
-    private boolean fingerDown;
+    // v0.39.21 (v0.39.20 log): closing during the opening animation left the state EXPANDING, FORCE_EXPAND reopened it, and the panel ended
+    // up EXPANDED with ExpandHeight 0. So no forced reopen after a touch, and height 0 also counts as stuck.
+    private boolean fingerDown, userTouched;
+
+    private float expandHeight() {
+        try {
+            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            return ((Number) ec.getClass().getMethod("getExpandHeight").invoke(ec)).floatValue();
+        } catch (Throwable t) { return -1f; } // unknown: do not treat as collapsed
+    }
 
     private final class Watch implements Runnable {
         private final int openNo;
         private String last = "";
-        private int bad, changes;
+        private int bad, flat, changes;
         Watch(int openNo) { this.openNo = openNo; }
         @Override public void run() {
             if (!shown || openNo != opens) return;
@@ -140,12 +150,13 @@ final class Live {
                 if (changes++ < 12) logState("watch");
             }
             bad = "EXPANDED".equals(st) || fingerDown ? 0 : bad + 1;
-            if (bad >= 4) {
+            flat = expandHeight() != 0f || fingerDown ? 0 : flat + 1;
+            if (bad >= 10 || flat >= 3) { // 2.5 s not expanded (opening takes about 1.5 s), or 0.75 s at height 0
                 logState("watch stuck");
                 hide("watchdog, state " + st);
                 return;
             }
-            h.postDelayed(this, 500);
+            h.postDelayed(this, 250);
         }
     }
 
@@ -180,7 +191,7 @@ final class Live {
             } else if (what == FORCE_EXPAND) {
                 // v0.39.5: the plugin stays in EXPANDING and ignores touches; ask once more without animation.
                 String st = state();
-                if ("EXPANDING".equals(st) && !new File(filesDir, "hypercc_noforce").exists()) {
+                if ("EXPANDING".equals(st) && !userTouched && !new File(filesDir, "hypercc_noforce").exists()) {
                     out.line("LIVE state still EXPANDING -> showPanel(false,true)");
                     call("showPanel", false, true);
                 }
@@ -462,7 +473,7 @@ final class Live {
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             boolean r = false;
             int act = e.getActionMasked();
-            if (act == MotionEvent.ACTION_DOWN) fingerDown = true;
+            if (act == MotionEvent.ACTION_DOWN) { fingerDown = true; userTouched = true; }
             else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) fingerDown = false;
             try { r = super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("LIVE touch dispatch FAILED: " + Stage4.chain(t)); }
             try {

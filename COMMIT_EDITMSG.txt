@@ -1,7 +1,8 @@
-Probe v0.39.20: remove a panel that stays on screen after closing
+Probe v0.39.21: fix the panel stuck after a quick close
 
-Reported: the panel sometimes remains, ignores touches and needs the back
-gesture. The cause is not in the logs. Add a 500 ms watchdog that logs state
-changes and removes the window when the plugin is not EXPANDED for 2 s with
-no finger down. Also remove a pending window before reopening.
+v0.39.20 log: closing during the opening animation left the state EXPANDING,
+the forced reopen 1.6 s after the swipe brought it back, and it stayed
+EXPANDED with ExpandHeight 0, ignoring touches. Skip the forced reopen once
+the user has touched the panel, and let the watchdog also close a panel at
+height 0.
 Compiles with javac 17 against API 29; untested on device.
