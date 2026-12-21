@@ -287,7 +287,19 @@ final class Live {
         try {
             logState("dump");
             dumpObject("content", content);
-            try { dumpObject("expandController", content.getClass().getMethod("getExpandController").invoke(content)); } catch (Throwable ignored) { }
+            try {
+                Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+                dumpObject("expandController", ec);
+                if (ec != null) {
+                    java.util.TreeSet<String> ms = new java.util.TreeSet<String>();
+                    for (java.lang.reflect.Method m : ec.getClass().getDeclaredMethods()) ms.add(m.getName() + m.getParameterTypes().length);
+                    out.line("LIVE methods expandController: " + ms);
+                    for (Class<?> k = ec.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+                        try { java.lang.reflect.Field f = k.getDeclaredField("expansionAnimator"); f.setAccessible(true); dumpObject("expansionAnimator", f.get(ec)); break; }
+                        catch (NoSuchFieldException ignored) { }
+                    }
+                }
+            } catch (Throwable ignored) { }
             dumpTree(view, 0, new int[] { 40 });
         } catch (Throwable t) { out.line("LIVE dump FAILED: " + Stage4.chain(t)); }
     }

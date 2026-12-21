@@ -167,3 +167,12 @@ v0.39.3:
   - If the state is still `EXPANDING` at +1.6 s, `showPanel(false,true)` is called once (marker `hypercc_noforce` disables it). Marker `hypercc_noanim` makes the first call non-animated.
   - At +3.5 s: `LIVE obj content ...` / `LIVE obj expandController ...` (field values) and `LIVE tree ...` (top 3 levels of the view tree with visibility, alpha, enabled, clickable).
 - Compiles with javac 21 (`-source 17`) against android.jar API 34; Gradle/AGP and the phone were not run.
+
+# Probe result 38 (v0.39.5 run, first run with the panel really open) / v0.39.6
+
+- Earlier screenshots of a "panel" (11:57) were the stock MIUI 12 control center, not ours: live mode was off in that run.
+- Live run `120233`: `LIVE show #1` works. Touches reach the plugin (`handled=true`), but the state never leaves `EXPANDING`: `expansion=0.0876`, `BlurRatio` 0.089 -> 1.0, `ExpandHeight=ExpandThresh=200`, rows `a=0.0` with negative `translationY` (tree dump), so nothing visible reacts.
+- Cause: `MAINGUARD swallowed #1: NoClassDefFoundError BackgroundBlurDrawable` at `BlurController.setBlurRatio` <- `BlurController$animListener$1.onUpdate` <- `miuix.animation ... AnimManager.onUpdate`. The exception aborts the Folme animation frame, so the expand animation (expansion -> 1) never completes. `showPanel(false,true)` (retry) fails at the same place (`BlurController.showBlur`).
+- Other findings (not fixed): `MiuiQSHost` and the other plugin dependencies fall back to no-op proxies (`QSHOST no QSTileHost found; roots=0`, no `getComponent`/`getServices`); `createContextAsUser` still missing for device controls (swallowed).
+- v0.39.6: `PluginPatches.patchBlur` hooks all methods of `miui.systemui.controlcenter.windowview.BlurController` and swallows `LinkageError`s (returns the default value for primitives), logging `BLURGUARD swallowed #n` (first 4). No blur is drawn. Live dump now also lists expand-controller method names and the fields of `expansionAnimator`.
+- Not compiled with Gradle and not run on the phone (javac only).

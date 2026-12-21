@@ -47,6 +47,54 @@ final class PluginPatches {
         }
         try { guardControllerTree(plugin, out); }
         catch (Throwable t) { out.line("PATCH controller tree guard failed: " + t); }
+        try { patchBlur(plugin, out); }
+        catch (Throwable t) { out.line("PATCH BlurController failed: " + t); }
+    }
+
+    // ---------------------------------------------------------------- blur (BackgroundBlurDrawable is Android 12, missing on Android 10)
+
+    private static int blurSwallowed;
+
+    /**
+     * v0.39.5 log: the panel stays at expansion ~0.09 / ExpandState.EXPANDING, items at alpha 0, and touches do nothing. Cause:
+     * the expand animation (miuix/Folme) calls BlurController$animListener$1.onUpdate -> BlurController.setBlurRatio, which names
+     * com.android.internal.graphics.drawable.BackgroundBlurDrawable (not on Android 10). NoClassDefFoundError inside the animation
+     * update aborts the animation frame, so expansion never reaches 1. Every BlurController method now swallows linkage errors
+     * (the blur itself is simply not drawn), so the animation can finish.
+     */
+    private static void patchBlur(final ClassLoader plugin, final Contract.Sink out) throws Throwable {
+        Class<?> c = plugin.loadClass("miui.systemui.controlcenter.windowview.BlurController");
+        XC_MethodHook h = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    if (!param.hasThrowable()) return;
+                    Throwable t = param.getThrowable();
+                    boolean linkage = false;
+                    for (Throwable x = t; x != null; x = x.getCause()) if (x instanceof LinkageError) linkage = true;
+                    if (!linkage) return;
+                    synchronized (REPORTED) { blurSwallowed++; if (blurSwallowed <= 4) out.line("BLURGUARD swallowed #" + blurSwallowed + " in " + param.method + ": " + t); }
+                    Object r = null;
+                    if (param.method instanceof Method) {
+                        Class<?> rt = ((Method) param.method).getReturnType();
+                        if (rt == boolean.class) r = Boolean.FALSE;
+                        else if (rt == int.class) r = Integer.valueOf(0);
+                        else if (rt == float.class) r = Float.valueOf(0f);
+                        else if (rt == long.class) r = Long.valueOf(0L);
+                        else if (rt == double.class) r = Double.valueOf(0d);
+                        else if (rt == short.class) r = Short.valueOf((short) 0);
+                        else if (rt == byte.class) r = Byte.valueOf((byte) 0);
+                        else if (rt == char.class) r = Character.valueOf((char) 0);
+                    }
+                    param.setResult(r);
+                } catch (Throwable ignored) {}
+            }
+        };
+        java.util.TreeSet<String> names = new java.util.TreeSet<String>();
+        for (Method m : c.getDeclaredMethods()) names.add(m.getName());
+        StringBuilder sb = new StringBuilder("PATCH hooked BlurController:");
+        int total = 0;
+        for (String n : names) { int k = hookAll(plugin, c, n, h, out); total += k; if (k > 0) sb.append(' ').append(n).append(" x").append(k); }
+        out.line(sb.toString() + " (total " + total + ")");
     }
 
     // ---------------------------------------------------------------- miuix animation frame provider

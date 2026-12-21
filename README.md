@@ -2,7 +2,7 @@
 
 Upaya membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 
-**Status: v0.39.5 "live": panel plugin bisa dibuka dengan swipe di status bar kanan (mode eksperimen, marker `hypercc_live`). Lihat `docs/PROBE_RESULT_20.md`.**
+**Status: v0.39.6 "live": panel plugin bisa dibuka dengan swipe di status bar kanan (mode eksperimen, marker `hypercc_live`). Lihat `docs/PROBE_RESULT_20.md`.**
 
 ## Isi
 
