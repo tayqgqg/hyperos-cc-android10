@@ -1,8 +1,7 @@
-Probe v0.39.16: clip the slider fill so the bars show their level
+Probe v0.39.17: visible slider track, dark icon over the fill
 
-toggle_slider_item_view.xml relies on android:clipToOutline="true" for
-toggle_slider_inner and the white progress view. Android 10 ignores that XML
-attribute, so both bars were always solid white. Enable it from code,
-invalidate the outline on every progress change, hide the fill at 0, and drop
-the v0.39.15 BARDUMP diagnostics.
+v0.39.16 shows the slider level. The empty part (progress_bg, 40% black) is
+invisible without the Android 12 blur behind it, and the white sun icon
+disappears on the white fill. Recolour the track to 25% white and tint the
+icon grey once the fill covers its centre.
 Compiles with javac 17 against API 29; untested on device.

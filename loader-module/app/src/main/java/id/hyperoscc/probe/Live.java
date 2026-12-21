@@ -488,6 +488,7 @@ final class Live {
             boolean inner = clipChild(pb, "toggle_slider_inner") != null;
             boolean fill = clipChild(pb, "progress") != null;
             out.line("SLIDERS clip bar " + i + " inner=" + inner + " fill=" + fill);
+            showTrack(pb);
             updateFill(pb);
         }
         slidersWired = true;
@@ -506,7 +507,7 @@ final class Live {
             try { if (c.getId() != View.NO_ID && name.equals(c.getResources().getResourceEntryName(c.getId()))) found = c; }
             catch (android.content.res.Resources.NotFoundException ignored) { }
         }
-        if (found != null) found.setClipToOutline(true);
+        if (found != null && (name.equals("progress") || name.equals("toggle_slider_inner"))) found.setClipToOutline(true);
         return found;
     }
 
@@ -516,6 +517,24 @@ final class Live {
         if (fill == null) return;
         fill.setClipBounds(bar.getProgress() <= 0 ? new android.graphics.Rect() : null);
         fill.invalidateOutline();
+        // v0.39.17: a white icon disappears on the white fill; darken it once the fill reaches the icon's centre.
+        View icon = clipChild(bar, "icon");
+        View box = (View) bar.getParent();
+        if (icon instanceof android.widget.ImageView && box.getHeight() > 0 && bar.getMax() > 0) {
+            float centreFromBottom = box.getHeight() - (icon.getTop() + icon.getBottom()) / 2f;
+            android.widget.ImageView image = (android.widget.ImageView) icon;
+            if (bar.getProgress() / (float) bar.getMax() * box.getHeight() > centreFromBottom) image.setColorFilter(0xFF6B6B70);
+            else image.clearColorFilter();
+        }
+    }
+
+    /** progress_bg is 40% black, made to sit on the blurred backdrop that Android 10 lacks: invisible over dark content. */
+    private static void showTrack(android.widget.ProgressBar bar) {
+        View track = clipChild(bar, "progress_bg");
+        if (track != null && track.getBackground() instanceof android.graphics.drawable.GradientDrawable) {
+            // Recolour in place: the fill's outline reads the corner radius from this drawable.
+            ((android.graphics.drawable.GradientDrawable) track.getBackground().mutate()).setColor(0x40FFFFFF);
+        }
     }
 
     // v0.39.14: v0.39.12/13 replaced the SeekBar's OnSeekBarChangeListener. VerticalSeekBar$1 (the listener it installs itself) forwards to
@@ -636,6 +655,8 @@ final class Live {
         if (sliderBars.size() < 2 || System.currentTimeMillis() - lastUserMs < 1500) return;
         try {
             android.widget.ProgressBar b = sliderBars.get(0);
+            updateFill(b);
+            updateFill(sliderBars.get(1));
             int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
             int p = Math.round(cur * (float) b.getMax() / 255f);
             if (!b.isPressed() && b.getProgress() != p) { b.setProgress(p); seen[0] = b.getProgress(); updateFill(b); }
