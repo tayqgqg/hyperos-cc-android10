@@ -141,6 +141,8 @@ final class Probe {
                 PathClassLoader moduleLoader = new PathClassLoader(moduleApk, host);
                 over = new OverrideLoader(moduleApk, host, moduleLoader);
                 bridge = over;
+                try { over.loadClass("com.android.systemui.plugins.PluginDependency").getField("tileLoader").set(null, over); }
+                catch (Throwable t) { line("tile wrapper setup failed: " + brief(t)); }
             } catch (Throwable t) { line("cannot build bridge loader: " + brief(t)); return; }
             hostIfaces("pass2", bridge);
             line("plugin loader: child-first (plugin's own bundled libraries win over SystemUI's)");

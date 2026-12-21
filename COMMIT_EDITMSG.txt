@@ -1,6 +1,6 @@
-Probe v0.39.7: find QSTileHost via TunerService, round slider corners
+Probe v0.39.8: wrap real QS tiles so the plugin can build the tile grid
 
-v0.39.6 log: panel reaches EXPANDED and takes touch, but QSHOST found no
-QSTileHost (tile grid empty) and the sliders draw square white corners.
-Look the host up among TunerService's tunables, and clip ToggleSliderView
-to a rounded outline. Untested on device.
+v0.39.7 log: QSControlTileHost found (26 tiles), slider corners fixed, but
+QSListController.distributeTiles died with NoSuchMethodError
+QSTile.isConnected. Give the plugin loader its own QSTile interface and
+wrap host tiles in a proxy. Untested on device.

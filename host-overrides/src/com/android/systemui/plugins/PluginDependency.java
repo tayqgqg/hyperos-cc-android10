@@ -238,6 +238,61 @@ public class PluginDependency {
         });
     }
 
+    // ---------------------------------------------------------------- v0.39.8: tile wrappers
+    /** Set by Probe: the plugin-side loader, where QSTile is the module's override (has isConnected etc.). */
+    public static volatile ClassLoader tileLoader;
+    private static final java.util.Map<Object, Object> TILE_WRAP = new java.util.IdentityHashMap<Object, Object>();
+    private static final java.util.Map<Object, Object> TILE_REAL = new java.util.IdentityHashMap<Object, Object>();
+
+    private static Object wrapTiles(Object r, Object realHost) {
+        if (r == null || tileLoader == null) return r;
+        try {
+            Class<?> hostTile = Class.forName("com.android.systemui.plugins.qs.QSTile", false, realHost.getClass().getClassLoader());
+            if (hostTile.isInstance(r)) return wrapTile(r);
+            if (r instanceof java.util.Collection) {
+                java.util.ArrayList<Object> out = new java.util.ArrayList<Object>();
+                for (Object o : (java.util.Collection<?>) r) out.add(hostTile.isInstance(o) ? wrapTile(o) : o);
+                return out;
+            }
+        } catch (Throwable t) { log("QSTILE wrap FAILED: " + root(t)); }
+        return r;
+    }
+
+    private static synchronized Object wrapTile(final Object real) throws Exception {
+        Object w = TILE_WRAP.get(real);
+        if (w != null) return w;
+        Class<?> iface = Class.forName("com.android.systemui.plugins.qs.QSTile", false, tileLoader);
+        w = Proxy.newProxyInstance(tileLoader, new Class<?>[] { iface }, new InvocationHandler() {
+            @Override public Object invoke(Object self, Method m, Object[] args) throws Throwable {
+                String n = m.getName();
+                if (m.getDeclaringClass() == Object.class) {
+                    if (n.equals("hashCode")) return System.identityHashCode(self);
+                    if (n.equals("equals")) return self == args[0];
+                    return "QSTileWrapper(" + real + ")";
+                }
+                Method t = findByNameAndArgs(real.getClass(), n, args);
+                if (t != null) {
+                    t.setAccessible(true);
+                    try { return t.invoke(real, args); }
+                    catch (java.lang.reflect.InvocationTargetException x) { throw x.getCause(); }
+                }
+                if (firstTime("qstile." + n)) log("QSTILE " + n + " missing on " + real.getClass().getName() + " -> default");
+                if (n.equals("isConnected")) return Boolean.TRUE;
+                return defaultFor(m.getReturnType(), "qstile." + n);
+            }
+        });
+        TILE_WRAP.put(real, w);
+        TILE_REAL.put(w, real);
+        return w;
+    }
+
+    private static synchronized Object[] unwrapTiles(Object[] args) {
+        if (args == null) return null;
+        Object[] out = args.clone();
+        for (int i = 0; i < out.length; i++) { Object real = TILE_REAL.get(out[i]); if (real != null) out[i] = real; }
+        return out;
+    }
+
     private static Object qsHostBridge(final Class<?> c) {
         ClassLoader cl = c.getClassLoader();
         if (cl == null) cl = PluginDependency.class.getClassLoader();
@@ -271,7 +326,7 @@ public class PluginDependency {
                             Method t = findByNameAndArgs(real.getClass(), name, args);
                             if (t != null) {
                                 t.setAccessible(true);
-                                Object r = t.invoke(real, args);
+                                Object r = wrapTiles(t.invoke(real, unwrapTiles(args)), real);
                                 if (firstTime("qs." + name)) log("QSHOST " + name + " -> real QSTileHost: " + (r instanceof java.util.Collection ? "Collection size " + ((java.util.Collection<?>) r).size() : String.valueOf(r)));
                                 return r;
                             }
