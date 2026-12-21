@@ -442,8 +442,9 @@ final class Live {
     }
 
     // ------------------------------------------------------------------ v0.39.31: drag that follows the finger
-    // The plugin's own drag state machine (onExpandChange / onExpandFinish) got stuck in EXPANDING in earlier logs, so it is not used.
-    // The panel is opened or closed by the plugin without animation, and our window root fades and slides with the finger instead.
+    // Opening: the plugin's showPanel() runs without its own drag, and our window root fades and slides with the finger.
+    // Closing (v0.39.46): the same fade, plus the plugin's own onExpandChange / onExpandFinish (see pluginDragStart below); earlier versions
+    // did not use them because the plugin once stayed in EXPANDING.
     // Disable with files/hypercc_nodrag (then the old animated open and the plugin's own close gesture are used).
 
     private boolean dragOpen, openDragging;
@@ -498,14 +499,106 @@ final class Live {
         else animateProgress(0f, 160, new Runnable() { @Override public void run() { if (shown) hide("drag cancelled"); } });
     }
 
+    // ------------------------------------------------------------------ v0.39.46: close drag driven by the plugin's own onExpandChange / onExpandFinish
+    // Read from MIUISystemUIPlugin.apk 17.1.5 (MainPanelTouchController.handleMotionEvent -> ControlCenterExpandController, see docs/PLUGIN_EXPAND.md):
+    //   while the finger moves the plugin calls onExpandChange(dy, 0f, false) with the finger delta since the last event: expandHeight += dy,
+    //   progress = clamp(expandHeight, 0, ExpandThresh) / ExpandThresh, the tile rows follow (SpreadRowsAnimator) and the blur ratio follows.
+    //   Appearance = expandHeight >= ExpandThresh (any upward pixel makes it false). On release the plugin calls onExpandFinish(velocityY): the rows
+    //   animate to the end value, then handleAnimFinish() reports COLLAPSED / EXPANDED once tracking is false and the animators are done.
+    // Our drag maps its own progress (1 open .. 0 closed) to plugin height progress * ExpandThresh, so tiles, blur and our fade move together.
+    // Opening still uses showPanel(); only closing is plugin-driven. If the plugin ignores a change the drag falls back to our fade only.
+    // Disable with files/hypercc_noplugindrag.
+
+    private Object pdCtl;
+    private Method pdChange, pdFinish;
+    private boolean pdActive, pdBroken;
+    private float pdH, pdThresh;
+    private int pdLogged, pdFails;
+
+    private static float ecFloat(Object ec, String getter) {
+        try { return ((Number) ec.getClass().getMethod(getter).invoke(ec)).floatValue(); } catch (Throwable t) { return -1f; }
+    }
+
+    private void pluginDragStart() {
+        pdActive = false;
+        if (pdBroken || new File(filesDir, "hypercc_noplugindrag").exists()) return;
+        try {
+            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            if (ec == null) return;
+            pdCtl = ec;
+            pdChange = ec.getClass().getMethod("onExpandChange", float.class, float.class, boolean.class);
+            pdFinish = ec.getClass().getMethod("onExpandFinish", float.class);
+            pdThresh = ecFloat(ec, "getExpandThresh");
+            pdH = ecFloat(ec, "getExpandHeight");
+            pdLogged = 0;
+            if (pdThresh <= 0f || pdH < 0f) { out.line("PLUGINDRAG not started: thresh=" + pdThresh + " height=" + pdH); return; }
+            pdActive = true;
+            out.line("PLUGINDRAG start thresh=" + pdThresh + " height=" + pdH + " appearance=" + appearance() + " state=" + state());
+        } catch (Throwable t) { pdBroken = true; pdActive = false; out.line("PLUGINDRAG start FAILED, off for this session: " + Stage4.chain(t)); }
+    }
+
+    /** p = our progress 0..1. Sends the difference to the plugin's expandHeight. */
+    private void pluginDragTo(float p) {
+        if (!pdActive) return;
+        try {
+            float target = Math.max(0f, Math.min(1f, p)) * pdThresh;
+            float d = target - pdH;
+            if (Math.abs(d) < 0.5f) return;
+            pdChange.invoke(pdCtl, d, 0f, false);
+            float eh = ecFloat(pdCtl, "getExpandHeight");
+            if (pdLogged++ < 8) out.line("PLUGINDRAG move progress=" + p + " delta=" + d + " -> height=" + eh + " appearance=" + appearance() + " blur=" + blurRatio());
+            if (Math.abs(eh - target) > 2f) { // the plugin ignored it (pendingState != 0 or window layout not finished)
+                out.line("PLUGINDRAG height did not follow (wanted " + target + ", got " + eh + "), plugin drag off for this drag");
+                pdActive = false;
+                if (++pdFails >= 2) { pdBroken = true; out.line("PLUGINDRAG off for this session (2 drags in a row)"); }
+                try { pdFinish.invoke(pdCtl, 0f); } catch (Throwable ignored) { } // reset dragState / tracking
+                return;
+            }
+            pdH = target;
+        } catch (Throwable t) { pdActive = false; pdBroken = true; out.line("PLUGINDRAG move FAILED, off for this session: " + Stage4.chain(t)); }
+    }
+
+    /** Release: make Appearance match our decision, then let the plugin finish (rows animate to the end). True when the plugin was driven. */
+    private boolean pluginDragEnd(boolean close, float vy) {
+        if (!pdActive) return false;
+        pdActive = false;
+        try {
+            float target = pdH;
+            if (close && pdH >= pdThresh) target = pdThresh - 1f;
+            else if (!close && pdH < pdThresh) target = pdThresh;
+            if (Math.abs(target - pdH) > 0.01f) { pdChange.invoke(pdCtl, target - pdH, 0f, false); pdH = target; }
+            pdFinish.invoke(pdCtl, vy);
+            pdFails = 0;
+            out.line("PLUGINDRAG end " + (close ? "close" : "stay") + " vy=" + (int) vy + " -> height=" + ecFloat(pdCtl, "getExpandHeight") + " appearance=" + appearance() + " state=" + state());
+            return true;
+        } catch (Throwable t) { pdBroken = true; out.line("PLUGINDRAG end FAILED, off for this session: " + Stage4.chain(t)); return false; }
+    }
+
+    /** After a plugin-driven stay: if the plugin did not reach EXPANDED by itself, ask once without animation (same as FORCE_EXPAND). */
+    private final class Recover implements Runnable {
+        private final int openNo;
+        Recover(int openNo) { this.openNo = openNo; }
+        @Override public void run() {
+            if (!shown || openNo != opens || closeAnimating || closeDragging || fingerDown) return;
+            String st = state();
+            if ("EXPANDED".equals(st)) { out.line("PLUGINDRAG stay ok: EXPANDED height=" + expandHeight()); return; }
+            out.line("PLUGINDRAG recover: state " + st + " after stay -> showPanel(false,true)");
+            call("showPanel", false, true);
+        }
+    }
+
     private void finishCloseDrag(float vy, boolean cancelled) {
         fingerDown = false;
         if (!shown) return;
         // v0.39.39: mirror of finishOpenDrag (open commits at progress >= 0.4, close at <= 0.6)
         boolean close = !cancelled && (progress <= 0.6f || vy < -1000f) && vy < 800f;
         out.line("DRAG close released progress=" + progress + " vy=" + (int) vy + " -> " + (close ? "close" : "stay"));
+        boolean viaPlugin = pluginDragEnd(close, vy);
         if (close) closeTo(Math.round(90 + 130 * progress), new android.view.animation.DecelerateInterpolator(1.5f), "drag released");
-        else { Header.setClosing(false); animateProgress(1f, 160, null); }
+        else {
+            Header.setClosing(false); animateProgress(1f, 160, null);
+            if (viaPlugin) h.postDelayed(new Recover(opens), 800);
+        }
     }
 
     /** v0.39.39: the open in reverse. Alpha 1 -> 0 and slide up 12% of the screen (the open slides down the same way), then the window goes away. */
@@ -813,11 +906,13 @@ final class Live {
                     closeAnimating = false; // cancelProgressAnim() above stopped a close animation that the plugin's own gesture may have started
                     closeDragging = true;
                     out.line("DRAG close started");
+                    pluginDragStart();
                 }
             }
             if (!cTaking) return false;
             if (act == MotionEvent.ACTION_MOVE) {
                 setProgress(1f + (e.getRawY() - cdy + cTrig()) / dragH());
+                pluginDragTo(progress);
                 if (cMoves++ < 12) out.line("DRAG close move t=" + (e.getEventTime() - e.getDownTime()) + "ms y=" + (int) e.getRawY() + " progress=" + progress);
             } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                 float vy = 0f;

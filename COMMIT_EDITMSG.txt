@@ -1,16 +1,15 @@
-Probe v0.39.45: swipe close no longer undone by the reopen check
+Probe v0.39.46: close drag moves the tiles through the plugin's own onExpandChange / onExpandFinish
 
-v0.39.44 log: every "DRAG close released ... -> close" and
-"CLOSE reverse-open started (drag released)" has no "CLOSE done" after it, and
-in the recording the panel snaps back open after a fast or slow swipe up; only
-a tap on empty space closes it.
+Read from the plugin APK (hash checked against the installed one): MainPanelTouchController calls
+onExpandChange(dy, 0f, false) while the finger moves and onExpandFinish(velocityY) on release. expandHeight
+accumulates dy, progress = expandHeight / ExpandThresh, tile rows and blur ratio follow, Appearance =
+expandHeight >= ExpandThresh. State sticks in EXPANDING only when onExpandFinish is missing (tracking stays true).
 
-Cause: BlurSync treats "plugin Appearance=true while a close animation runs" as
-"the plugin reopened" and animates back to 1 in 120 ms. That is right for a
-close the plugin started, but our own closes (drag release, back key, hide
-marker, app opened from the media card) never tell the plugin, so Appearance
-stays true and the check cancelled each of them.
-
-- closeViaPlugin is set only for closes started by Appearance=false; the
-  reopen check runs only then.
+- Our close drag now also sends the plugin its height (progress * ExpandThresh), and on release matches
+  Appearance to our close/stay decision, then calls onExpandFinish(vy).
+- After a stay, if the state is not EXPANDED 800 ms later: showPanel(false,true).
+- If the height does not follow, the drag falls back to the window fade only; two such drags in a row
+  or any exception turn the plugin drag off for the session.
+- files/hypercc_noplugindrag turns it off (v0.39.45 behaviour). Opening is unchanged (showPanel).
+- docs/PLUGIN_EXPAND.md: call order of the plugin's drag state machine.
 Untested on device.

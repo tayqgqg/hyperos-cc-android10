@@ -3,14 +3,14 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.45, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.46, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
 - Panel dibuka dengan swipe ke bawah di sisi kanan status bar.
 - Tile, kartu media, dan slider tampil.
 - Kartu media mengikuti sesi media yang aktif (YT Music, Spotify, dll): judul, artis, sampul, dan tombol play/pause/sebelumnya/berikutnya. Ketuk kartu membuka aplikasi pemutarnya, ketuk tombol play/pause/sebelumnya/berikutnya mengendalikan sesi yang diputar; tahan lama kartu (atau tombol perangkat) membuka panel suara/keluaran.
-- Panel mengikuti jari saat dibuka: tarik ke bawah dari sisi kanan status bar. Animasi tile bawaan plugin tetap jalan. Menutup adalah kebalikan dari membuka: geser ke atas dan panel mengikuti jari (memudar dan naik 12% tinggi layar), lepas jari lalu panel menyelesaikan gerakannya. Ketuk area kosong, tombol kembali, dan menutup lewat plugin memakai animasi balik yang sama (120-280 ms).
+- Panel mengikuti jari saat dibuka: tarik ke bawah dari sisi kanan status bar. Animasi tile bawaan plugin tetap jalan. Menutup adalah kebalikan dari membuka: geser ke atas dan panel mengikuti jari (memudar dan naik 12% tinggi layar), lepas jari lalu panel menyelesaikan gerakannya. Sejak v0.39.46 gestur tutup juga menggerakkan tile lewat `onExpandChange` / `onExpandFinish` milik plugin (tile melipat mengikuti jari seperti HyperOS asli); membuka masih lewat `showPanel`. Ketuk area kosong, tombol kembali, dan menutup lewat plugin memakai animasi balik yang sama (120-280 ms).
 - Latar blur mengikuti rasio blur plugin: memudar saat membuka/menutup dan hilang saat slider kecerahan ditahan.
 - Header (animasi buka: memudar dan turun 16 dp dalam 250 ms; animasi tutup: seluruh panel memudar dan naik bersama, kebalikan animasi buka) berisi jam, tanggal, ikon sinyal, WiFi, dan baterai ala iOS 27 (kapsul terisi penuh dari tepi ke tepi, angka di dalam ikon, hijau saat mengisi, merah di 20% ke bawah). Header mengikuti posisi atas slider, jadi tidak menabrak kartu media kalau konten panel bergeser.
 - Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level. Slider kecerahan memakai rentang kecerahan MIUI dan kurva gamma yang sama dengan slider sistem, jadi posisinya sama.
@@ -60,6 +60,7 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 | `hypercc_nocards` | Mematikan tambahan tile WiFi, data seluler, dan Bluetooth. |
 | `hypercc_noblur` | Mematikan blur latar. |
 | `hypercc_nodrag` | Mematikan drag buka yang mengikuti jari (kembali ke buka dengan animasi penuh). |
+| `hypercc_noplugindrag` | Gestur tutup tidak lagi memanggil `onExpandChange` / `onExpandFinish` plugin (hanya fade jendela kita, seperti v0.39.45). |
 | `hypercc_noclosedrag` | Mematikan gestur tutup buatan modul (kebalikan drag buka); gestur tutup bawaan plugin dipakai lagi. |
 | `hypercc_battery16` | Memakai ikon baterai ala iOS 16 lagi. |
 | `hypercc_noheader` | Mematikan header jam, tanggal, dan baterai. |
@@ -85,7 +86,7 @@ Kalau log menulis `part B skipped`, percobaan sebelumnya tidak selesai. Hapus `h
 - `magisk/` pembuat modul payload plugin.
 - `host-interfaces/`, `host-shims/`, `host-overrides/` stub dan pengganti untuk API yang tidak ada di Android 10.
 - `tools/`, `data/` skrip dan hasil audit.
-- `docs/` audit (`FEASIBILITY.md`), tahap probe awal (`STAGE1.md`), dan catatan hasil probe.
+- `docs/` audit (`FEASIBILITY.md`), tahap probe awal (`STAGE1.md`), catatan hasil probe, dan `PLUGIN_EXPAND.md` (urutan panggilan gerakan buka/tutup plugin).
 - `.github/workflows/ci.yml` CI: kompilasi stub, build APK, dan audit bila APK ada di `inputs/`.
 
 ## Menjalankan ulang audit
