@@ -117,6 +117,7 @@ final class Live {
         long[] delays = { 0, 60, 200, 500, 1200 };
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
         h.postDelayed(new Task(Task.SHOW_PANEL, opens), drag ? 0 : 80);
+        h.post(new BlurSync(opens));
         for (int delay : new int[] { 150, 700, 1800 }) h.postDelayed(new Task(Task.ROUND, opens), delay);
         for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
@@ -207,7 +208,7 @@ final class Live {
             if (what == FORCE_VISIBLE) {
                 try { view.setVisibility(View.VISIBLE); view.setAlpha(1f); } catch (Throwable ignored) { }
             } else if (what == SHOW_PANEL) {
-                call("showPanel", !dragOpen && !new File(filesDir, "hypercc_noanim").exists(), true);
+                call("showPanel", !new File(filesDir, "hypercc_noanim").exists(), true);
             } else if (openNo != opens) {
                 return;
             } else if (what == LISTS) {
@@ -295,7 +296,7 @@ final class Live {
             soft.setPixels(px, 0, w, 0, 0, w, hh);
             android.graphics.drawable.BitmapDrawable bg = new android.graphics.drawable.BitmapDrawable(sysui.getResources(), soft);
             root.setBackground(bg);
-            android.animation.ObjectAnimator.ofInt(bg, "alpha", 0, 255).setDuration(220).start();
+            bg.setAlpha(0); // BlurSync raises it with the plugin's blur ratio
             if (opens <= 3) out.line("BLUR backdrop " + w + "x" + hh + " in " + (System.currentTimeMillis() - t0) + " ms");
         } catch (Throwable t) { out.line("BLUR FAILED: " + Stage4.chain(t)); }
     }
@@ -515,13 +516,47 @@ final class Live {
 
     /** A swipe up may close the panel unless it starts on a slider, the panel is in edit mode, or the tile list can still scroll down. */
     private boolean canCloseFrom(int x, int y) {
-        if (new File(filesDir, "hypercc_nodrag").exists()) return false;
+        // The plugin's own close gesture works (v0.39.31 log: ExpandHeight follows the finger in the side margins) and keeps its tile animation,
+        // so ours is opt-in: files/hypercc_closedrag.
+        if (!new File(filesDir, "hypercc_closedrag").exists() || new File(filesDir, "hypercc_nodrag").exists()) return false;
         if (viewAt(view, x, y, "ToggleSliderView")) return false;
         View edit = firstByName(view, "CustomizePanel");
         if (edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) return false;
         View rv = firstByName(view, "MainPanelRecyclerView");
         if (rv != null && rv.canScrollVertically(1)) return false;
         return true;
+    }
+
+    // ------------------------------------------------------------------ v0.39.32: backdrop follows the plugin's blur ratio
+
+    private java.lang.reflect.Method blurRatioMethod;
+
+    /** The plugin cannot draw its own blur on Android 10 (BackgroundBlurDrawable) but it still computes the ratio: 0 closed .. 1 open, 0 while a slider is held. */
+    private float blurRatio() {
+        try {
+            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            if (ec == null) return -1f;
+            if (blurRatioMethod == null || !blurRatioMethod.getDeclaringClass().isInstance(ec)) blurRatioMethod = ec.getClass().getMethod("getBlurRatio");
+            return ((Number) blurRatioMethod.invoke(ec)).floatValue();
+        } catch (Throwable t) { return -1f; }
+    }
+
+    private final class BlurSync implements Runnable {
+        private final int openNo;
+        private int last = -1;
+        BlurSync(int openNo) { this.openNo = openNo; }
+        @Override public void run() {
+            if (!added || openNo != opens || root == null) return;
+            try {
+                android.graphics.drawable.Drawable d = root.getBackground();
+                float r = blurRatio();
+                if (d != null && r >= 0f) {
+                    int a = Math.round(Math.max(0f, Math.min(1f, r)) * 255f);
+                    if (a != last) { last = a; d.setAlpha(a); }
+                }
+            } catch (Throwable ignored) { }
+            h.postDelayed(this, 16);
+        }
     }
 
     // ------------------------------------------------------------------ v0.39.31: header (clock, date, battery)
@@ -935,10 +970,53 @@ final class Live {
         return musicMax;
     }
 
+    // v0.39.33: the panel slider was full while the system slider was half. Two causes: (1) the code assumed Settings.System.SCREEN_BRIGHTNESS
+    // is 0..255, but MIUI uses a wider range (PowerManager's min/max setting); (2) the system slider (SystemUI BrightnessController) is not linear,
+    // it maps through BrightnessUtils' gamma curve (0..1024). Both are copied here so the panel and the system show the same position.
+    private int brMin = -1, brMax = -1;
+    private int brLogged;
+
+    private void brightnessRange() {
+        if (brMax > 0) return;
+        int mn = 1, mx = 255;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) sysui.getSystemService(Context.POWER_SERVICE);
+            Object a = android.os.PowerManager.class.getMethod("getMinimumScreenBrightnessSetting").invoke(pm);
+            Object b = android.os.PowerManager.class.getMethod("getMaximumScreenBrightnessSetting").invoke(pm);
+            int a1 = ((Integer) a).intValue(), b1 = ((Integer) b).intValue();
+            if (b1 > a1 && a1 >= 0) { mn = a1; mx = b1; }
+            out.line("SLIDERS brightness range from PowerManager " + mn + ".." + mx);
+        } catch (Throwable t) {
+            out.line("SLIDERS brightness range FAILED, assuming 1..255: " + Stage4.chain(t));
+        }
+        brMin = mn;
+        brMax = mx;
+    }
+
+    private static final int GAMMA_MAX = 1024;
+    private static final float G_R = 0.5f, G_A = 0.17883277f, G_B = 0.28466892f, G_C = 0.55991073f;
+
+    /** Same as com.android.settingslib.display.BrightnessUtils.convertLinearToGamma. Returns 0..1024. */
+    private static int linearToGamma(int val, int min, int max) {
+        float n = (max > min ? (val - min) / (float) (max - min) : 0f);
+        n = Math.max(0f, Math.min(1f, n)) * 12f;
+        float ret = n <= 1f ? (float) Math.sqrt(n) * G_R : G_A * (float) Math.log(n - G_B) + G_C;
+        return Math.max(0, Math.min(GAMMA_MAX, Math.round(ret * GAMMA_MAX)));
+    }
+
+    /** Same as BrightnessUtils.convertGammaToLinear. val is 0..1024. */
+    private static int gammaToLinear(int val, int min, int max) {
+        float n = Math.max(0f, Math.min(1f, val / (float) GAMMA_MAX));
+        float ret = n <= G_R ? (n / G_R) * (n / G_R) : (float) Math.exp((n - G_C) / G_A) + G_B;
+        ret = Math.max(0f, Math.min(12f, ret));
+        return Math.round(min + (max - min) * (ret / 12f));
+    }
+
     /** Main thread: only computes the target value and schedules the write. */
     private void applySlider(int kind, int p, int max) {
         if (max <= 0) return;
-        int v = kind == 0 ? Math.max(1, Math.min(255, Math.round(p * 255f / max)))
+        brightnessRange();
+        int v = kind == 0 ? Math.max(brMin, Math.min(brMax, gammaToLinear(Math.round(p * (float) GAMMA_MAX / max), brMin, brMax)))
                           : Math.max(0, Math.min(musicMax(), Math.round(p * (float) musicMax() / max)));
         lastUserMs = System.currentTimeMillis();
         synchronized (pend) {
@@ -958,7 +1036,7 @@ final class Live {
                 try {
                     android.provider.Settings.System.putInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, b);
                     lastWritten[0] = b;
-                    if (writeLogged[0]++ < 12) out.line("SLIDERS brightness -> " + b + "/255 (worker)");
+                    if (writeLogged[0]++ < 12) out.line("SLIDERS brightness -> " + b + "/" + brMax + " (worker)");
                 } catch (Throwable t) { if (writeLogged[0]++ < 12) out.line("SLIDERS brightness FAILED: " + Stage4.chain(t)); }
             }
             if (m >= 0 && m != lastWritten[1]) {
@@ -1006,8 +1084,21 @@ final class Live {
             android.widget.ProgressBar b = sliderBars.get(0);
             updateFill(b);
             updateFill(sliderBars.get(1));
-            int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
-            int p = Math.round(cur * (float) b.getMax() / 255f);
+            brightnessRange();
+            int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, brMin);
+            if (cur > brMax) {
+                // The reported range was too small: widen it to the next 2^n-1 so the slider cannot pin at full.
+                int w = brMax;
+                while (w < cur) w = w * 2 + 1;
+                out.line("SLIDERS brightness value " + cur + " above max " + brMax + ", widening to " + w);
+                brMax = w;
+            }
+            int gamma = linearToGamma(cur, brMin, brMax);
+            int p = Math.round(gamma * (float) b.getMax() / GAMMA_MAX);
+            if (brLogged < 6 && (b.getProgress() != p)) {
+                brLogged++;
+                out.line("SLIDERS brightness sync setting=" + cur + " range=" + brMin + ".." + brMax + " gamma=" + gamma + "/1024 -> bar " + p + "/" + b.getMax() + " (was " + b.getProgress() + ")");
+            }
             if (!b.isPressed() && b.getProgress() != p) { b.setProgress(p); seen[0] = b.getProgress(); updateFill(b); }
             android.widget.ProgressBar vb = sliderBars.get(1);
             android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);

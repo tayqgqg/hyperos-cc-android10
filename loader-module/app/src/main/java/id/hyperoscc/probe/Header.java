@@ -24,6 +24,7 @@ final class Header {
     private static final String TAG = "hypercc_header";
     private static TextView battery;
     private static boolean receiverSet;
+    private static int logged;
 
     private Header() { }
 
@@ -34,14 +35,29 @@ final class Header {
         FrameLayout box = null;
         for (int i = 0; i < g.getChildCount(); i++) {
             View c = g.getChildAt(i);
-            if (c.getClass() != FrameLayout.class) continue;
+            if (!(c instanceof FrameLayout)) continue;
             FrameLayout f = (FrameLayout) c;
             if (TAG.equals(f.getTag())) { refresh(sysui); return true; }
-            if (f.getHeight() >= 150 && f.getWidth() == g.getWidth() && f.getChildCount() == 0) box = f;
+            if (box == null && f.getVisibility() == View.VISIBLE && f.getHeight() >= 150 && f.getHeight() <= g.getHeight() / 3 && f.getWidth() == g.getWidth()) box = f;
         }
-        if (box == null) return false;
+        if (box == null) {
+            if (logged++ < 2) {
+                StringBuilder b = new StringBuilder("HEADER no container in " + g.getClass().getSimpleName() + " " + g.getWidth() + "x" + g.getHeight() + ":");
+                for (int i = 0; i < g.getChildCount(); i++) { View c = g.getChildAt(i); b.append(' ').append(c.getClass().getName()).append(' ').append(c.getWidth()).append('x').append(c.getHeight()); }
+                out.line(b.toString());
+            }
+            // Fallback: our own strip over the top of the plugin view, 302 px like the space the plugin reserves.
+            if (g instanceof FrameLayout && g.getWidth() > 0 && g.getTag() == null) {
+                FrameLayout strip = new FrameLayout(sysui);
+                strip.setTag(TAG);
+                ((FrameLayout) g).addView(strip, new FrameLayout.LayoutParams(-1, 302, Gravity.TOP));
+                box = strip;
+                g.setTag(TAG + "_host");
+                out.line("HEADER fallback strip added");
+            } else return false;
+        }
         float d = sysui.getResources().getDisplayMetrics().density;
-        int side = Math.round(box.getWidth() * 0.133f);
+        int side = Math.round(g.getWidth() * 0.133f);
 
         LinearLayout row = new LinearLayout(sysui);
         row.setOrientation(LinearLayout.HORIZONTAL);

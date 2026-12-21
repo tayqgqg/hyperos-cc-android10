@@ -1,16 +1,11 @@
-Probe v0.39.31: drag follows the finger, header, buffering icon
+Probe v0.39.33: brightness slider synced with the system slider
 
-v0.39.30 log: media card taps now work (play/prev/next, card opens YT Music).
+Panel slider was full while the system slider was at half. Two causes:
+- SCREEN_BRIGHTNESS was assumed to be 0..255; MIUI uses a wider range.
+  The range now comes from PowerManager.get{Minimum,Maximum}ScreenBrightnessSetting
+  (reflection), widened if a stored value is ever above it.
+- The system slider is not linear: it maps through BrightnessUtils' gamma
+  curve (0..1024). The same curve is applied in both directions (sync and write).
 
-- Drag: the trigger swipe opens the panel without the plugin's animation and
-  our window root fades/slides with the finger (release: open or cancel by
-  progress and velocity). A swipe up on the panel closes it the same way, unless
-  it starts on a slider, in edit mode, or the tile list can still scroll.
-  The plugin's own onExpandChange/onExpandFinish are not used (they got stuck
-  in EXPANDING). Marker hypercc_nodrag restores the old behaviour.
-- Blur backdrop is part of the window root, so it fades with the drag.
-- Header.java: time, date, battery level in the empty 302 px header space.
-  Marker hypercc_noheader.
-- Media: BUFFERING/CONNECTING/skipping count as playing (icon stays on pause
-  after next/prev); MEDIA push log now 40 lines and includes the state.
+Logs: "SLIDERS brightness range ..." and "SLIDERS brightness sync setting=... gamma=...".
 Untested on device.
