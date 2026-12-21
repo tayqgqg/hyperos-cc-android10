@@ -27,7 +27,8 @@ final class Header {
     private static FrameLayout boxRef;
     private static StatusIcon sigIcon, wifiIcon;
     private static Context ctxRef;
-    private static long statusAt, followLogAt;
+    private static long statusAt, followLogAt, createdAt;
+    private static int settledTop;
     private static int followLogged, visLogged, lastAnchorTop = Integer.MIN_VALUE;
     private static boolean receiverSet;
     private static int logged;
@@ -142,56 +143,49 @@ final class Header {
         b.set(Math.round(level * 100f / scale), charging);
     }
 
-    /**
-     * v0.39.36: the header was added 300 ms after opening but only appeared ~1.5 s later (recording: panel open at 1.25 s, clock at 2.75 s),
-     * exactly when the forced showPanel(false,true) moved the plugin to EXPANDED. The container we put it in belongs to the plugin and is
-     * faded in by the plugin's own expand state, which our finger-driven open never completes. Called every 16 ms from BlurSync:
-     * keep the container and our row fully opaque and visible. Logs what it had to fix and any parent that is still faded.
-     */
-    static void keepVisible(Contract.Sink out) {
-        FrameLayout b = boxRef;
-        LinearLayout r = rowRef;
-        if (b == null || r == null || !b.isAttachedToWindow()) return;
-        boolean fixed = false;
-        float was = b.getAlpha();
-        if (b.getAlpha() < 1f) { b.setAlpha(1f); fixed = true; }
-        if (b.getVisibility() != View.VISIBLE) { b.setVisibility(View.VISIBLE); fixed = true; }
-        if (r.getAlpha() < 1f) { r.setAlpha(1f); fixed = true; }
-        if (visLogged >= 6) return;
-        String fadedParent = null;
-        float pa = 1f;
-        for (android.view.ViewParent p = b.getParent(); p instanceof View; p = p.getParent()) {
-            View v = (View) p;
-            if (v.getAlpha() < 0.99f && fadedParent == null) fadedParent = v.getClass().getSimpleName() + " alpha=" + v.getAlpha();
-            pa *= v.getAlpha();
-        }
-        if (fixed || fadedParent != null) {
-            visLogged++;
-            out.line("HEADER keepVisible fixed=" + fixed + " box.alpha was " + was + " visibility=" + b.getVisibility() + " parentsAlpha=" + pa + (fadedParent == null ? "" : " firstFadedParent=" + fadedParent));
-        }
+    /** Called by Live when a panel is shown: restart the header's own open animation and forget the old content height. */
+    static void restart() {
+        createdAt = System.currentTimeMillis();
+        settledTop = 0;
+        lastAnchorTop = Integer.MIN_VALUE;
+        followLogged = 0;
     }
 
     /**
-     * v0.39.35: the plugin's content (media card, sliders) sits at a different height on each open (408, 330, 266 px in the screenshots) while the
-     * header stayed put, so the date ended up under the media card. The header now follows the top of the brightness slider: when the content is
-     * higher, the clock and date move up with it. Called every 100 ms by Live (SYNC task).
+     * v0.39.37: per-frame header (called every 16 ms from BlurSync).
+     * - position: the clock/date row ends 8 dp above the brightness slider, so it follows the plugin's content (v0.39.35);
+     * - open animation: fade in and slide down 16 dp over 250 ms from the moment the panel is shown;
+     * - close animation: the plugin closes by moving its content up. The header fades and slides up with it, relative to the highest position
+     *   the slider reached during this open (so a closing panel, or a list scrolled up, fades the header out instead of leaving it solid).
+     * The v0.39.36 log showed the container's own alpha was always 1.0 (nothing to fix there), so only our row is animated.
      */
-    static void follow(Contract.Sink out, View anchor) {
+    static void frame(Contract.Sink out, View anchor) {
         LinearLayout row = rowRef;
         FrameLayout box = boxRef;
-        if (row == null || box == null || anchor == null || !row.isAttachedToWindow() || !anchor.isAttachedToWindow() || box.getHeight() <= 0) return;
-        int[] a = new int[2], b = new int[2];
-        anchor.getLocationOnScreen(a);
-        box.getLocationOnScreen(b);
+        if (row == null || box == null || !row.isAttachedToWindow() || box.getHeight() <= 0) return;
         float d = row.getResources().getDisplayMetrics().density;
-        int anchorTop = a[1] - b[1];
-        int want = Math.max(Math.round(26 * d), box.getHeight() - anchorTop + Math.round(8 * d));
-        if (anchorTop != lastAnchorTop && followLogged < 12) {
-            followLogged++;
-            out.line("HEADER follow anchorTop=" + anchorTop + " box=" + box.getHeight() + " boxTop=" + b[1] + " paddingBottom " + row.getPaddingBottom() + " -> " + want);
+        float t = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - createdAt) / 250f));
+        float ease = t * (2f - t);
+        float open = ease;
+        float close = 1f;
+        if (anchor != null && anchor.isAttachedToWindow()) {
+            int[] a = new int[2], b = new int[2];
+            anchor.getLocationOnScreen(a);
+            box.getLocationOnScreen(b);
+            int anchorTop = a[1] - b[1];
+            if (anchorTop > settledTop) settledTop = anchorTop;
+            int want = Math.max(Math.round(26 * d), box.getHeight() - anchorTop + Math.round(8 * d));
+            if (anchorTop != lastAnchorTop && followLogged < 12) {
+                followLogged++;
+                out.line("HEADER follow anchorTop=" + anchorTop + " settled=" + settledTop + " paddingBottom " + row.getPaddingBottom() + " -> " + want);
+            }
+            lastAnchorTop = anchorTop;
+            if (row.getPaddingBottom() != want) row.setPadding(row.getPaddingLeft(), 0, row.getPaddingRight(), want);
+            float low = settledTop * 0.2f;
+            if (settledTop > 0 && settledTop > low) close = Math.max(0f, Math.min(1f, (anchorTop - low) / (settledTop - low)));
         }
-        lastAnchorTop = anchorTop;
-        if (row.getPaddingBottom() != want) row.setPadding(row.getPaddingLeft(), 0, row.getPaddingRight(), want);
+        row.setAlpha(Math.min(open, close));
+        row.setTranslationY(-Math.max(1f - open, 1f - close) * 16f * d);
         long now = System.currentTimeMillis();
         if (now - statusAt > 2000) { statusAt = now; refreshStatus(); }
     }

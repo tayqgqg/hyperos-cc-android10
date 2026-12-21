@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.36, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.37, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -12,7 +12,7 @@ Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 - Kartu media mengikuti sesi media yang aktif (YT Music, Spotify, dll): judul, artis, sampul, dan tombol play/pause/sebelumnya/berikutnya. Ketuk kartu membuka aplikasi pemutarnya, ketuk tombol play/pause/sebelumnya/berikutnya mengendalikan sesi yang diputar; tahan lama kartu (atau tombol perangkat) membuka panel suara/keluaran.
 - Panel mengikuti jari saat dibuka: tarik ke bawah dari sisi kanan status bar. Animasi tile bawaan plugin tetap jalan. Menutup memakai gestur bawaan plugin (geser ke atas di margin kanan/kiri, atau ketuk area kosong).
 - Latar blur mengikuti rasio blur plugin: memudar saat membuka/menutup dan hilang saat slider kecerahan ditahan.
-- Header berisi jam, tanggal, ikon sinyal, WiFi, dan baterai ala iOS 16 (angka di dalam ikon baterai, hijau saat mengisi, merah di 20% ke bawah). Header mengikuti posisi atas slider, jadi tidak menabrak kartu media kalau konten panel bergeser.
+- Header (animasi buka: memudar dan turun 16 dp dalam 250 ms; animasi tutup: memudar dan naik mengikuti konten) berisi jam, tanggal, ikon sinyal, WiFi, dan baterai ala iOS 16 (angka di dalam ikon baterai, hijau saat mengisi, merah di 20% ke bawah). Header mengikuti posisi atas slider, jadi tidak menabrak kartu media kalau konten panel bergeser.
 - Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level. Slider kecerahan memakai rentang kecerahan MIUI dan kurva gamma yang sama dengan slider sistem, jadi posisinya sama.
 - Latar belakang panel diblur.
 

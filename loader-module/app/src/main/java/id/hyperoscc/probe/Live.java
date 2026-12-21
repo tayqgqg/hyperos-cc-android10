@@ -129,6 +129,7 @@ final class Live {
         fingerDown = drag; // the finger is still on the trigger window: the watchdog must not close the panel
         userTouched = false;
         h.postDelayed(new Watch(opens), 500);
+        Header.restart();
         h.postDelayed(new FixHeader(opens), 80);
         if (!cardsDone) h.postDelayed(new FixCards(), 600);
         if (!mediaDone) h.postDelayed(new FixMedia(), 1200);
@@ -223,7 +224,6 @@ final class Live {
                     else {
                         pollUser();
                         if (++syncTick % 10 == 0) syncSliders();
-                        if (sliderBars.size() > 0 && sliderBars.get(0).getParent() instanceof View && !new File(filesDir, "hypercc_noheader").exists()) Header.follow(out, (View) sliderBars.get(0).getParent());
                     }
                 } catch (Throwable t) { out.line("SLIDERS sync FAILED: " + Stage4.chain(t)); }
                 h.postDelayed(new Task(SYNC, openNo), 100);
@@ -559,7 +559,12 @@ final class Live {
                     if (a != last) { last = a; d.setAlpha(a); }
                 }
             } catch (Throwable ignored) { }
-            try { if (!new File(filesDir, "hypercc_noheader").exists()) Header.keepVisible(out); } catch (Throwable ignored) { }
+            try {
+                if (!new File(filesDir, "hypercc_noheader").exists()) {
+                    View anchor = sliderBars.size() > 0 && sliderBars.get(0).getParent() instanceof View ? (View) sliderBars.get(0).getParent() : null;
+                    Header.frame(out, anchor);
+                }
+            } catch (Throwable ignored) { }
             h.postDelayed(this, 16);
         }
     }

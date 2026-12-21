@@ -1,14 +1,13 @@
-Probe v0.39.36: header appears with the panel, not 1.5 s later
+Probe v0.39.37: header open and close animation, per-frame follow
 
-v0.39.35 recording: panel open at 1.25 s, header (clock, date, icons) only at
-2.75 s. The header container belongs to the plugin and is faded in by its own
-expand state; our finger-driven open leaves the plugin in EXPANDING until the
-forced showPanel(false,true) fires (~1.6 s after show).
+v0.39.36 log: the header container's alpha was always 1.0 (keepVisible never
+had to fix anything), so it is removed. On close the header stayed solid
+while the plugin's tiles faded and moved up.
 
-- Header.keepVisible (every 16 ms, BlurSync loop): container and row are kept
-  alpha 1 / VISIBLE. Logs "HEADER keepVisible fixed=... firstFadedParent=..."
-  (max 6 lines per open) so a faded parent would show up in the next log.
-- Header is first tried 80 ms after show (was 300 ms).
+- Header.frame (every 16 ms, BlurSync loop; was 100 ms in the SYNC task):
+  * open: row fades in and slides down 16 dp over 250 ms from show
+  * close: row fades and slides up with the plugin's content, measured against
+    the highest slider position of this open
+  * still follows the slider top so the date does not hit the media card
+- Header.restart() on every show.
 Untested on device.
-- Sliders: SYNC task starts 250 ms after show (was 1700 ms) and retries wiring
-  every 200 ms (was 1 s), so the brightness slider no longer shows 0 first.
