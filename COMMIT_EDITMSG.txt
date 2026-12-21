@@ -1,6 +1,4 @@
-Probe v0.39.55: remove a panel window that outlives a close (dim home)
+Probe v0.39.56: tidy marker checks (no behaviour change)
 
-- removeNow() now also acts when the root view is still attached although `added` says no.
-- A 1.5 s check removes the panel window when it is not supposed to be open (log: REAPER).
-- Logs CLOSE verify after every close. files/hypercc_noreaper turns the check off.
-Untested on device.
+- Live: 21 `new File(filesDir, "hypercc_x").exists()` calls replaced by one flag("x") helper.
+- Version bump only otherwise. v0.39.55 REAPER fix is still untested on device.

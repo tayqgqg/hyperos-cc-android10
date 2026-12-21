@@ -47,6 +47,9 @@ final class Live {
         this.wm = (WindowManager) sysui.getSystemService(Context.WINDOW_SERVICE);
     }
 
+    /** True when the marker file files/hypercc_<name> exists (see README, "Penanda"). */
+    private boolean flag(String name) { return new File(filesDir, "hypercc_" + name).exists(); }
+
     /** Main thread only. Never throws. */
     static void start(Context sysui, File filesDir, Contract.Sink out, Object content, View view, ClassLoader plugin) {
         try {
@@ -68,7 +71,7 @@ final class Live {
         listenCollapse();
         listenScreenOff();
         try { Thread mw = new Thread(new MainWatch(), "hypercc-mainwatch"); mw.setDaemon(true); mw.start(); } catch (Throwable t) { out.line("LIVE mainwatch not started: " + t); }
-        if (!new File(filesDir, "hypercc_notrigger").exists()) addTrigger();
+        if (!flag("notrigger")) addTrigger();
         else out.line("LIVE trigger window disabled (hypercc_notrigger)");
         poll();
         // The process survived the first seconds: forget the crash-loop sentinel.
@@ -101,7 +104,7 @@ final class Live {
             closeMode = false;
             closeAnimating = false;
             cancelProgressAnim();
-            cascade = !new File(filesDir, "hypercc_nocascade").exists();
+            cascade = !flag("nocascade");
             shownP = 0f;
             root.setAlpha(1f); root.setTranslationY(0f); root.setLayerType(View.LAYER_TYPE_NONE, null);
             if (!cascade) view.setTransitionAlpha(1f);
@@ -152,7 +155,7 @@ final class Live {
 
     private final class FixMedia implements Runnable {
         @Override public void run() {
-            if (mediaDone || !shown || new File(filesDir, "hypercc_nomedia").exists()) return;
+            if (mediaDone || !shown || flag("nomedia")) return;
             try {
                 if (media == null) media = new Media(sysui, out, plugin, content, view, new Runnable() { @Override public void run() { if (root != null) root.closeForActivity("media card opened an app"); else hide("media card opened an app"); } });
                 mediaDone = media.attach();
@@ -167,7 +170,7 @@ final class Live {
 
     private final class FixCards implements Runnable {
         @Override public void run() {
-            if (cardsDone || !shown || new File(filesDir, "hypercc_nocards").exists()) return;
+            if (cardsDone || !shown || flag("nocards")) return;
             cardsDone = new Cards(sysui, out, plugin).fix(content, view) || ++cardTries >= 3;
         }
     }
@@ -220,7 +223,7 @@ final class Live {
                 try { view.setVisibility(View.VISIBLE); view.setAlpha(1f); } catch (Throwable ignored) { }
             } else if (what == SHOW_PANEL) {
                 // v0.39.47: a finger-driven open needs the panel EXPANDED at once, then the drag lowers it through the plugin
-                call("showPanel", !(dragOpen && pluginOpenEnabled()) && !new File(filesDir, "hypercc_noanim").exists(), true);
+                call("showPanel", !(dragOpen && pluginOpenEnabled()) && !flag("noanim"), true);
             } else if (openNo != opens) {
                 return;
             } else if (what == LISTS) {
@@ -243,7 +246,7 @@ final class Live {
             } else if (what == FORCE_EXPAND) {
                 // v0.39.5: the plugin stays in EXPANDING and ignores touches; ask once more without animation.
                 String st = state();
-                if ("EXPANDING".equals(st) && !userTouched && !openDragging && !pdActive && !new File(filesDir, "hypercc_noforce").exists()) {
+                if ("EXPANDING".equals(st) && !userTouched && !openDragging && !pdActive && !flag("noforce")) {
                     out.line("LIVE state still EXPANDING -> showPanel(false,true)");
                     call("showPanel", false, true);
                 }
@@ -266,7 +269,7 @@ final class Live {
             Object km = sysui.getSystemService(Context.KEYGUARD_SERVICE);
             if (km != null) locked = Boolean.TRUE.equals(km.getClass().getMethod("isKeyguardLocked").invoke(km));
         } catch (Throwable ignored) { }
-        return locked && !new File(filesDir, "hypercc_open").exists();
+        return locked && !flag("open");
     }
 
     private void hide(String why) {
@@ -297,7 +300,7 @@ final class Live {
     // (which already dims by 40%). The picture does not move while the panel is open. Disable with files/hypercc_noblur.
     private void applyBackdrop() {
         root.setBackground(null);
-        if (new File(filesDir, "hypercc_noblur").exists()) return;
+        if (flag("noblur")) return;
         try {
             long t0 = System.currentTimeMillis();
             android.view.Display d = wm.getDefaultDisplay();
@@ -430,7 +433,7 @@ final class Live {
                                 float dy = e.getRawY() - downY, dx = Math.abs(e.getRawX() - downX);
                                 if (dy > slop * 2 && dy > dx) {
                                     fired = true;
-                                    boolean noDrag = new File(filesDir, "hypercc_nodrag").exists();
+                                    boolean noDrag = flag("nodrag");
                                     show("swipe", !noDrag);
                                     openDragging = shown && !noDrag;
                                 }
@@ -605,7 +608,7 @@ final class Live {
     private boolean openPdTried;
 
     private boolean pluginOpenEnabled() {
-        return !pdBroken && !cascade && new File(filesDir, "hypercc_plugindrag").exists() && !new File(filesDir, "hypercc_noplugindrag").exists() && !new File(filesDir, "hypercc_nopluginopen").exists();
+        return !pdBroken && !cascade && flag("plugindrag") && !flag("noplugindrag") && !flag("nopluginopen");
     }
 
     private boolean layoutFinished() {
@@ -674,7 +677,7 @@ final class Live {
     private void pluginDragStart() {
         pdActive = false;
         // v0.39.50: opt-in. v0.39.51 keeps the tile rows visible (keepRows), not yet tested on a device.
-        if (pdBroken || cascade || !new File(filesDir, "hypercc_plugindrag").exists() || new File(filesDir, "hypercc_noplugindrag").exists()) return;
+        if (pdBroken || cascade || !flag("plugindrag") || flag("noplugindrag")) return;
         try {
             Object ec = content.getClass().getMethod("getExpandController").invoke(content);
             if (ec == null) return;
@@ -841,7 +844,7 @@ final class Live {
     }
 
     private boolean closeAnimEnabled() {
-        return added && root != null && progress > 0.02f && !new File(filesDir, "hypercc_noclosefade").exists();
+        return added && root != null && progress > 0.02f && !flag("noclosefade");
     }
 
     private static boolean viewAt(View v, int x, int y, String name) {
@@ -880,7 +883,7 @@ final class Live {
 
     private boolean canCloseFrom(int x, int y) {
         // v0.39.39: our close drag is the default (the mirror of the open drag). files/hypercc_noclosedrag brings back the plugin's own close gesture.
-        if (new File(filesDir, "hypercc_noclosedrag").exists() || new File(filesDir, "hypercc_nodrag").exists()) return false;
+        if (flag("noclosedrag") || flag("nodrag")) return false;
         String no = null;
         if (viewAt(view, x, y, "ToggleSliderView")) no = "slider";
         View edit = firstByName(view, "CustomizePanel");
@@ -949,7 +952,7 @@ final class Live {
                 }
             } catch (Throwable ignored) { }
             try {
-                if (!new File(filesDir, "hypercc_noheader").exists()) {
+                if (!flag("noheader")) {
                     View anchor = sliderBars.size() > 0 && sliderBars.get(0).getParent() instanceof View ? (View) sliderBars.get(0).getParent() : null;
                     Header.frame(out, anchor);
                 }
@@ -965,7 +968,7 @@ final class Live {
         private int tries;
         FixHeader(int openNo) { this.openNo = openNo; }
         @Override public void run() {
-            if (!shown || openNo != opens || new File(filesDir, "hypercc_noheader").exists()) return;
+            if (!shown || openNo != opens || flag("noheader")) return;
             boolean ok = false;
             try { ok = Header.fix(sysui, out, view); } catch (Throwable t) { out.line("HEADER FAILED: " + Stage4.chain(t)); }
             if (!ok && ++tries < 6) h.postDelayed(this, 500);
@@ -980,7 +983,7 @@ final class Live {
     private void reapStuckWindow() {
         try {
             boolean stuck = !shown && !closeAnimating && !closeDragging && !fingerDown && (added || rootAttached());
-            if (!stuck || new File(filesDir, "hypercc_noreaper").exists()) { stuckChecks = 0; return; }
+            if (!stuck || flag("noreaper")) { stuckChecks = 0; return; }
             if (++stuckChecks < 2) return;
             stuckChecks = 0;
             out.line("REAPER removed a stuck panel window (added=" + added + " attached=" + rootAttached() + ")");
@@ -1182,7 +1185,7 @@ final class Live {
                     touchLogged++;
                     out.line("LIVE touch act=" + act + " x=" + (int) e.getRawX() + " y=" + (int) e.getRawY() + " handled=" + r + " state=" + state());
                 }
-                if (!r && !new File(filesDir, "hypercc_nofallback").exists()) {
+                if (!r && !flag("nofallback")) {
                     if (act == MotionEvent.ACTION_DOWN) fallbackActive = true;
                     if (fallbackActive) {
                         boolean fr = Boolean.TRUE.equals(content.getClass().getMethod("handleExternalTouchEvent", MotionEvent.class).invoke(content, e));
