@@ -1,6 +1,6 @@
-Probe v0.39.10: add the remaining QSTile state fields, log list layout
+Probe v0.39.11: stop the Android 11 accessibility call that broke panel layout
 
-v0.39.9 log: DEXREF lists every State field the plugin reads; tile views
-died on the missing withAnimation. Add all of them plus RestrictState and
-TrafficState. Panel items were also 0x0, so log each RecyclerView's state
-and request a new layout. Untested on device.
+v0.39.10 log: list has 31 items but onBindViewHolder of the first tile threw
+NoClassDefFoundError (ACTION_PRESS_AND_HOLD is API 30), leaving every item
+0x0. Skip updateAccessibilityClickOperation and guard per-tile binding.
+Untested on device.

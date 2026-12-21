@@ -47,6 +47,8 @@ final class PluginPatches {
         }
         try { guardControllerTree(plugin, out); }
         catch (Throwable t) { out.line("PATCH controller tree guard failed: " + t); }
+        try { patchTileViews(plugin, out); }
+        catch (Throwable t) { out.line("PATCH tile views failed: " + t); }
         try { patchBlur(plugin, out); }
         catch (Throwable t) { out.line("PATCH BlurController failed: " + t); }
     }
@@ -391,6 +393,29 @@ final class PluginPatches {
     // ---------------------------------------------------------------- helpers
 
     /** Hooks every non-bridge declared method with this name (any parameter list). Returns how many were hooked. */
+    /**
+     * v0.39.11: QSTileItemView.updateAccessibilityClickOperation loads an androidx class whose static init needs
+     * AccessibilityAction.ACTION_PRESS_AND_HOLD (Android 11). The error escaped onBindViewHolder during layout, so the whole
+     * panel list stayed 0x0. Skip that method, and keep any other per-tile error from aborting the list's layout.
+     */
+    private static void patchTileViews(final ClassLoader plugin, final Contract.Sink out) throws Throwable {
+        Class<?> view = plugin.loadClass("miui.systemui.controlcenter.qs.tileview.QSTileItemView");
+        int skipped = hookAll(plugin, view, "updateAccessibilityClickOperation", new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) { param.setResult(null); }
+        }, out);
+        final int[] reported = { 0 };
+        XC_MethodHook guard = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                if (!param.hasThrowable()) return;
+                if (reported[0]++ < 6) out.line("TILEGUARD swallowed in " + param.method + ": " + Stage4.chain(param.getThrowable()));
+                param.setResult(null);
+            }
+        };
+        Class<?> record = plugin.loadClass("miui.systemui.controlcenter.panel.main.qs.QSRecord");
+        int guarded = hookAll(plugin, record, "onBindViewHolder", guard, out) + hookAll(plugin, view, "onStateUpdated", guard, out);
+        out.line("PATCH tile views: skipped a11y methods=" + skipped + " guarded=" + guarded);
+    }
+
     static int hookAll(ClassLoader cl, Class<?> c, String name, XC_MethodHook h, Contract.Sink out) {
         int n = 0;
         for (Method m : c.getDeclaredMethods()) {
