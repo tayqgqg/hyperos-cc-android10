@@ -13,6 +13,9 @@ import java.util.LinkedList;
 import java.util.Map;
 
 /**
+ * v0.39.25: the APK is a modified plugin whose ModsCenter.FreeLayout draws a tile as a card when its saved size is 2 wide or more, which
+ * is what happens to wifi and cell. So set each extra tile to 1x1 first, and add it only if FreeLayout then reports 1x1.
+ *
  * v0.39.24: add wifi, cell and bt, which SystemUI's tile list does not have, to the grid as ordinary tiles. They are created in the real
  * QSTileHost just long enough for the bridge to wrap them. Do not build the plugin's "cards": QSCardItemView calls into XdCaffeineTile,
  * which fails to link on Android 10, and the whole list then stays empty (v0.39.23 log).
@@ -43,12 +46,24 @@ final class Cards {
                 } catch (Throwable t) { out.line("CARDS create " + s + " FAILED: " + Stage4.chain(t)); }
             }
             Collection<?> all = (Collection<?>) call(bridge, "getTiles");
-            for (String s : EXTRA) for (Object t : all.toArray()) if (s.equals(spec(t))) result.add(t);
+            for (String s : EXTRA) for (Object t : all.toArray()) if (s.equals(spec(t)) && makeSmall(s)) result.add(t);
         } finally {
             for (String s : added) { Object tile = map.remove(s); REAL.put(s, tile); }
         }
         out.line("CARDS created " + added + ", wrapped " + result.size());
         return result;
+    }
+
+    private boolean makeSmall(String spec) {
+        try {
+            Class<?> free;
+            try { free = plugin.loadClass("miui.systemui.controlcenter.ModsCenter.FreeLayout"); }
+            catch (ClassNotFoundException e) { return true; } // unmodified plugin: no resizable tiles
+            Tiles.method(free, "putTileSize", String.class, int[].class).invoke(null, spec, new int[] { 1, 1 });
+            int[] size = (int[]) Tiles.method(free, "tileSizeOf", String.class).invoke(null, spec);
+            out.line("CARDS size " + spec + " = " + java.util.Arrays.toString(size));
+            return size != null && size.length == 2 && size[0] == 1 && size[1] == 1;
+        } catch (Throwable t) { out.line("CARDS size " + spec + " FAILED: " + Stage4.chain(t)); return false; }
     }
 
     /** Real SystemUI tiles that are not in the host's map, for long press. */

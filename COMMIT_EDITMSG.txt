@@ -1,6 +1,6 @@
-Probe v0.39.24: fix the empty panel
+Probe v0.39.25: keep wifi and cell as small tiles
 
-v0.39.23 log: building the WiFi/data cards made QSCardItemView call into
-XdCaffeineTile, which fails to link, and the list layout aborted. Stop
-building cards; wifi, cell and bt are ordinary grid tiles now.
+v0.39.24 log: the panel was still empty. The plugin's FreeLayout gives wifi
+and cell a large size, so they were drawn with QSCardItemView, which fails
+to link. Set them to 1x1 and only add a tile that reports 1x1.
 Untested on device.
