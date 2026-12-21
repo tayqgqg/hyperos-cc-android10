@@ -18,11 +18,11 @@ import android.widget.TextView;
 
 /**
  * v0.39.31: the plugin leaves a 302 px empty space at the top of the panel (its header is supplied by the host: ShadeHeaderController is a
- * no-op proxy here). Put a simple header in it: time, date and battery level. Disable with files/hypercc_noheader.
+ * no-op proxy here). Put a simple header in it: time, date and an iOS 16 style battery icon. Disable with files/hypercc_noheader.
  */
 final class Header {
     private static final String TAG = "hypercc_header";
-    private static TextView battery;
+    private static BatteryIcon battery;
     private static boolean receiverSet;
     private static int logged;
 
@@ -87,11 +87,7 @@ final class Header {
 
         row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        battery = new TextView(sysui);
-        battery.setTextColor(Color.WHITE);
-        battery.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        battery.setTypeface(Typeface.DEFAULT_BOLD);
-        battery.setIncludeFontPadding(false);
+        battery = new BatteryIcon(sysui);
         row.addView(battery, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         box.addView(row, new FrameLayout.LayoutParams(-1, -1));
@@ -114,12 +110,102 @@ final class Header {
     }
 
     private static void show(Intent i) {
-        TextView b = battery;
+        BatteryIcon b = battery;
         if (b == null || i == null) return;
         int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
         if (level < 0 || scale <= 0) return;
         int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
-        b.setText((charging ? "\u26A1 " : "") + Math.round(level * 100f / scale) + "%");
+        b.set(Math.round(level * 100f / scale), charging);
+    }
+
+    /**
+     * v0.39.34: iOS 16 battery: rounded body with a nub, level fill, and the percentage number inside (dark on the fill, white on the empty part).
+     * Green fill with a bolt while charging, red at 20% or less, white otherwise.
+     */
+    static final class BatteryIcon extends View {
+        private final float d;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path bolt = new android.graphics.Path();
+        private final android.graphics.RectF r = new android.graphics.RectF();
+        private int level = 100;
+        private boolean charging;
+
+        BatteryIcon(Context c) {
+            super(c);
+            d = c.getResources().getDisplayMetrics().density;
+        }
+
+        void set(int level, boolean charging) {
+            level = Math.max(0, Math.min(100, level));
+            if (level == this.level && charging == this.charging) return;
+            this.level = level;
+            this.charging = charging;
+            invalidate();
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            setMeasuredDimension(Math.round(41 * d), Math.round(15 * d));
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float boltW = 10 * d, bodyL = boltW, bodyW = 27 * d, bodyH = 13.5f * d, top = (getHeight() - bodyH) / 2f;
+            float bodyR = bodyL + bodyW, rad = 4.2f * d;
+
+            // empty track
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(0x59FFFFFF);
+            r.set(bodyL, top, bodyR, top + bodyH);
+            cv.drawRoundRect(r, rad, rad, paint);
+
+            // nub
+            paint.setColor(0x66FFFFFF);
+            r.set(bodyR + 1.5f * d, top + bodyH / 2f - 2.5f * d, bodyR + 3.2f * d, top + bodyH / 2f + 2.5f * d);
+            cv.drawRoundRect(r, 1 * d, 1 * d, paint);
+
+            // fill, clipped to the level
+            float inset = 1.2f * d;
+            float fillRight = bodyL + inset + (bodyW - 2 * inset) * level / 100f;
+            int fillColor = charging ? 0xFF34C759 : (level <= 20 ? 0xFFFF3B30 : 0xFFFFFFFF);
+            cv.save();
+            cv.clipRect(bodyL, 0, fillRight, getHeight());
+            paint.setColor(fillColor);
+            r.set(bodyL + inset, top + inset, bodyR - inset, top + bodyH - inset);
+            cv.drawRoundRect(r, rad - inset, rad - inset, paint);
+            cv.restore();
+
+            // number: dark where the fill is, white elsewhere
+            String t = String.valueOf(level);
+            paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            paint.setTextSize(10.5f * d);
+            paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+            float ty = top + bodyH / 2f - (paint.descent() + paint.ascent()) / 2f;
+            float tx = bodyL + bodyW / 2f;
+            cv.save();
+            cv.clipRect(bodyL, 0, fillRight, getHeight());
+            paint.setColor(0xFF1C1C1E);
+            cv.drawText(t, tx, ty, paint);
+            cv.restore();
+            cv.save();
+            cv.clipRect(fillRight, 0, bodyR, getHeight());
+            paint.setColor(0xFFFFFFFF);
+            cv.drawText(t, tx, ty, paint);
+            cv.restore();
+
+            // bolt left of the body while charging
+            if (charging) {
+                float cx = boltW / 2f - 0.5f * d, cy = getHeight() / 2f;
+                bolt.reset();
+                bolt.moveTo(cx + 1.6f * d, cy - 5.5f * d);
+                bolt.lineTo(cx - 2.8f * d, cy + 1.0f * d);
+                bolt.lineTo(cx - 0.2f * d, cy + 1.0f * d);
+                bolt.lineTo(cx - 1.6f * d, cy + 5.5f * d);
+                bolt.lineTo(cx + 2.8f * d, cy - 1.2f * d);
+                bolt.lineTo(cx + 0.2f * d, cy - 1.2f * d);
+                bolt.close();
+                paint.setColor(0xFFFFFFFF);
+                cv.drawPath(bolt, paint);
+            }
+        }
     }
 }

@@ -1,11 +1,7 @@
-Probe v0.39.33: brightness slider synced with the system slider
+Probe v0.39.34: iOS 16 style battery icon in the header
 
-Panel slider was full while the system slider was at half. Two causes:
-- SCREEN_BRIGHTNESS was assumed to be 0..255; MIUI uses a wider range.
-  The range now comes from PowerManager.get{Minimum,Maximum}ScreenBrightnessSetting
-  (reflection), widened if a stored value is ever above it.
-- The system slider is not linear: it maps through BrightnessUtils' gamma
-  curve (0..1024). The same curve is applied in both directions (sync and write).
-
-Logs: "SLIDERS brightness range ..." and "SLIDERS brightness sync setting=... gamma=...".
+- Header.BatteryIcon (Canvas): rounded body + nub, level fill, the percentage
+  inside the icon (dark on the fill, white on the empty part). Green while
+  charging with a bolt on the left, red at 20% or less, white otherwise.
+- Replaces the plain "96%" text.
 Untested on device.
