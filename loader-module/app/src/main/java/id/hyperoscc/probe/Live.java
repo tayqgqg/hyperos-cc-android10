@@ -428,6 +428,8 @@ final class Live {
                             }
                             if (fired && openDragging && shown) {
                                 setProgress((e.getRawY() - downY - slop * 2) / dragH());
+                                // v0.39.53: pulling past the full panel stretches the tile rows (plugin height above ExpandThresh)
+                                pdOver = Math.max(0f, Math.min(350f, (e.getRawY() - downY - slop * 2 - dragH()) * 0.6f));
                                 pluginOpenDragTo(progress);
                             }
                             return true;
@@ -505,12 +507,17 @@ final class Live {
         if (!shown) return;
         boolean open = !cancelled && (progress >= 0.4f || vy > 1200f) && vy > -800f;
         out.line("DRAG open released progress=" + progress + " vy=" + (int) vy + " -> " + (open ? "open" : "cancel"));
-        boolean viaPlugin = pluginDragEnd(!open, vy);
+        pdOver = 0f;
+        // v0.39.53: a flick releases before the rows had a chance to stretch, so push them past full once and let the plugin spring back
+        final float kick = open ? Math.min(260f, Math.max(0f, vy) * 0.05f) : 0f;
         if (open) {
-            animateProgress(1f, 160, null);
-            if (viaPlugin) h.postDelayed(new Recover(opens), 800);
+            animateProgress(1f, 260, new android.view.animation.DecelerateInterpolator(2.5f), null);
+            if (kick > 20f && (pdActive || pluginOpenEnabled())) h.postDelayed(new Bounce(opens, kick, vy), pdActive ? 0 : 60);
+            else if (pluginDragEnd(false, vy)) h.postDelayed(new Recover(opens), 800);
+            return;
         }
-        else animateProgress(0f, 160, new Runnable() { @Override public void run() { if (shown) hide("drag cancelled"); } });
+        pluginDragEnd(true, vy);
+        animateProgress(0f, 160, new Runnable() { @Override public void run() { if (shown) hide("drag cancelled"); } });
     }
 
     // v0.39.47: opening is plugin-driven too. showPanel(false,true) expands at once; as soon as the plugin reports EXPANDED at full height
@@ -625,7 +632,7 @@ final class Live {
     private void pluginDragTo(float p) {
         if (!pdActive) return;
         try {
-            float target = Math.max(0f, Math.min(1f, p)) * pdThresh;
+            float target = Math.max(0f, Math.min(1f, p)) * pdThresh + (openDragging && p >= 0.999f ? pdOver : 0f);
             float d = target - pdH;
             if (Math.abs(d) < 0.5f) return;
             pdChange.invoke(pdCtl, d, 0f, false);
@@ -662,6 +669,32 @@ final class Live {
             out.line("PLUGINDRAG end " + (close ? "close" : "stay") + " vy=" + (int) vy + " -> height=" + ecFloat(pdCtl, "getExpandHeight") + " appearance=" + appearance() + " state=" + state());
             return true;
         } catch (Throwable t) { pdBroken = true; out.line("PLUGINDRAG end FAILED, off for this session: " + Stage4.chain(t)); return false; }
+    }
+
+    private float pdOver;
+
+    /** Stretch the rows to ExpandThresh + kick, then release shortly after so the plugin's release ease brings them back. */
+    private final class Bounce implements Runnable {
+        private final int openNo; private final float kick, vy;
+        Bounce(int openNo, float kick, float vy) { this.openNo = openNo; this.kick = kick; this.vy = vy; }
+        private boolean stale() { return !shown || openNo != opens || closeAnimating || closeDragging || fingerDown; }
+        @Override public void run() {
+            if (stale()) return; // a later close drag ends the plugin drag itself
+            if (!pdActive) { // flick was faster than the window layout: start now if the plugin is ready
+                if (!"EXPANDED".equals(state()) || !layoutFinished()) return;
+                pluginDragStart();
+                if (!pdActive) return;
+            }
+            try {
+                float target = pdThresh + kick;
+                pdChange.invoke(pdCtl, target - ecFloat(pdCtl, "getExpandHeight"), 0f, false);
+                pdH = target; rowsKept = false;
+                out.line("PLUGINDRAG bounce kick=" + (int) kick);
+            } catch (Throwable t) { out.line("PLUGINDRAG bounce FAILED: " + Stage4.chain(t)); }
+            h.postDelayed(new Runnable() { @Override public void run() {
+                if (!stale() && pluginDragEnd(false, vy)) h.postDelayed(new Recover(opens), 800);
+            } }, 110);
+        }
     }
 
     /** After a plugin-driven stay: if the plugin did not reach EXPANDED by itself, ask once without animation (same as FORCE_EXPAND). */

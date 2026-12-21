@@ -1,5 +1,7 @@
-Probe v0.39.52: do not collapse a kept-open panel after plugin drag
+Probe v0.39.53: springier open animation
 
-- v0.39.51 log: height 199.99998 on release, plugin finished at height 0.
-- Read the real expandHeight on release and end 1px past ExpandThresh.
+- Pulling past the full panel stretches the tile rows.
+- A flick pushes the rows past full once, then the plugin springs them back.
+- Open settle is 260 ms instead of 160 ms.
+- Needs files/hypercc_plugindrag for the row motion.
 Untested on device.
