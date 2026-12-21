@@ -1,6 +1,7 @@
-Probe v0.39.49: open drag also waits for pendingState == 0
+Probe v0.39.50: plugin-driven drag is now opt-in
 
-- onExpandChange is ignored while pendingState != 0; check it before the open drag.
-- Log pendingState, windowLayoutFinished and dragState on wait, ready and failure.
-- Includes v0.39.48 (wait for first window layout), which has no device log yet.
+- v0.39.49 screen recording: tiles disappear while the finger holds the drag, because
+  the plugin hides all rows below ExpandThresh.
+- Open and close drags use the window fade and slide again. files/hypercc_plugindrag
+  turns the plugin drag back on.
 Untested on device.

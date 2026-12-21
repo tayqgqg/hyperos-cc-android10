@@ -515,7 +515,7 @@ final class Live {
     private boolean openPdTried;
 
     private boolean pluginOpenEnabled() {
-        return !pdBroken && !new File(filesDir, "hypercc_noplugindrag").exists() && !new File(filesDir, "hypercc_nopluginopen").exists();
+        return !pdBroken && new File(filesDir, "hypercc_plugindrag").exists() && !new File(filesDir, "hypercc_noplugindrag").exists() && !new File(filesDir, "hypercc_nopluginopen").exists();
     }
 
     private boolean layoutFinished() {
@@ -583,7 +583,8 @@ final class Live {
 
     private void pluginDragStart() {
         pdActive = false;
-        if (pdBroken || new File(filesDir, "hypercc_noplugindrag").exists()) return;
+        // v0.39.50: opt-in. Below ExpandThresh the plugin hides every tile row, so the panel looks empty while the finger is down.
+        if (pdBroken || !new File(filesDir, "hypercc_plugindrag").exists() || new File(filesDir, "hypercc_noplugindrag").exists()) return;
         try {
             Object ec = content.getClass().getMethod("getExpandController").invoke(content);
             if (ec == null) return;

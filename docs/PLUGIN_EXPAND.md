@@ -44,3 +44,5 @@ Kalau tinggi plugin tidak mengikuti perubahan, drag memakai fade jendela saja da
 `windowLayoutFinished` hanya menjadi true lewat `onGlobalLayout` (listener dipasang di `onStart`, di-reset di `onStop`). Drag buka menunggu flag ini.
 
 v0.39.49: drag buka juga menunggu `pendingState == 0`. Selama menunggu log menulis `PLUGINOPEN wait` beserta nilai `pendingState`, `windowLayoutFinished`, dan `dragState`.
+
+v0.39.50: drag plugin dimatikan secara default (aktifkan dengan `hypercc_plugindrag`). Rekaman layar v0.39.49: di bawah `ExpandThresh` semua baris tile disembunyikan, panel tampak kosong selama jari ditahan.
