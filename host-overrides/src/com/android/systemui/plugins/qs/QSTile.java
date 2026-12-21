@@ -25,6 +25,38 @@ public interface QSTile {
     void setTileSpec(String spec);
     void userSwitch(int user);
 
-    interface Callback { }
-    class State { }
+    // Callback, State and BooleanState are also plugin-side (OverrideLoader): MIUI 12's State has no iconSupplier.
+    interface Callback { void onStateChanged(State state); }
+
+    class State {
+        public Icon icon;
+        public java.util.function.Supplier<Icon> iconSupplier;
+        public int state = 2;
+        public CharSequence label;
+        public CharSequence secondaryLabel;
+        public CharSequence contentDescription;
+        public CharSequence dualLabelContentDescription;
+        public boolean disabledByPolicy;
+        public boolean dualTarget;
+        public boolean isTransient;
+        public String expandedAccessibilityClassName;
+        public SlashState slash;
+
+        public State copy() {
+            State s = this instanceof BooleanState ? new BooleanState() : new State();
+            for (Class<?> k = getClass(); k != Object.class; k = k.getSuperclass()) {
+                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    try { f.set(s, f.get(this)); } catch (IllegalAccessException ignored) { }
+                }
+            }
+            return s;
+        }
+    }
+
+    class BooleanState extends State { public boolean value; }
+
+    // Not overridden: these resolve to the host's classes.
+    class Icon { }
+    class SlashState { }
 }

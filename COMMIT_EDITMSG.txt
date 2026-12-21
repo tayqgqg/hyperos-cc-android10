@@ -1,6 +1,7 @@
-Probe v0.39.8: wrap real QS tiles so the plugin can build the tile grid
+Probe v0.39.9: plugin-side QSTile.State so tiles can draw their icons
 
-v0.39.7 log: QSControlTileHost found (26 tiles), slider corners fixed, but
-QSListController.distributeTiles died with NoSuchMethodError
-QSTile.isConnected. Give the plugin loader its own QSTile interface and
-wrap host tiles in a proxy. Untested on device.
+v0.39.8 log: getTiles works (26 tiles) but QSTileItemIconView threw
+NoSuchFieldError QSTile$State.iconSupplier and the panel stayed blank.
+Override State, BooleanState and Callback in the plugin loader, copy host
+state into them, and dump the plugin's QSTile$* field references.
+Untested on device.

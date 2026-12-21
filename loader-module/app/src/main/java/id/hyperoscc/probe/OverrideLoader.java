@@ -13,10 +13,17 @@ import java.util.Set;
  */
 final class OverrideLoader extends ClassLoader {
     static final String[] NAMES = { "miui.util.HapticFeedbackUtil", "miui.util.TypefaceUtils", "com.android.systemui.plugins.PluginDependency",
-        "com.android.systemui.plugins.qs.QSTile" };
+        "com.android.systemui.plugins.qs.QSTile",
+        "com.android.systemui.plugins.qs.QSTile$Callback", "com.android.systemui.plugins.qs.QSTile$State",
+        "com.android.systemui.plugins.qs.QSTile$BooleanState" };
 
     private static final class Holder extends PathClassLoader {
+        OverrideLoader owner;
         Holder(String path, ClassLoader parent) { super(path, parent); }
+        @Override protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+            if (owner != null && owner.names.contains(n)) return owner.loadClass(n, resolve);
+            return super.loadClass(n, resolve);
+        }
         Class<?> own(String n) throws ClassNotFoundException { return findClass(n); }
     }
 
@@ -30,6 +37,7 @@ final class OverrideLoader extends ClassLoader {
         this.next = next;
         this.holder = new Holder(moduleApk, host);
         for (String n : NAMES) names.add(n);
+        holder.owner = this;
     }
 
     Set<String> names() { return names; }

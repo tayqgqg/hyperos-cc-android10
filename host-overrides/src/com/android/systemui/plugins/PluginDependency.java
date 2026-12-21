@@ -270,6 +270,15 @@ public class PluginDependency {
                     if (n.equals("equals")) return self == args[0];
                     return "QSTileWrapper(" + real + ")";
                 }
+                if (n.equals("getState")) {
+                    Method g = real.getClass().getMethod("getState");
+                    g.setAccessible(true);
+                    return pluginState(g.invoke(real));
+                }
+                if (n.equals("addCallback") || n.equals("removeCallback")) {
+                    tileCallback(real, args[0], n.equals("addCallback"));
+                    return null;
+                }
                 Method t = findByNameAndArgs(real.getClass(), n, args);
                 if (t != null) {
                     t.setAccessible(true);
@@ -284,6 +293,68 @@ public class PluginDependency {
         TILE_WRAP.put(real, w);
         TILE_REAL.put(w, real);
         return w;
+    }
+
+    private static final java.util.Map<Object, Object> TILE_CB = new java.util.IdentityHashMap<Object, Object>();
+
+    private static synchronized void tileCallback(Object real, final Object pluginCb, boolean add) throws Exception {
+        if (pluginCb == null) return;
+        Class<?> hostCb = Class.forName("com.android.systemui.plugins.qs.QSTile$Callback", false, real.getClass().getClassLoader());
+        Object ad = TILE_CB.get(pluginCb);
+        if (ad == null) {
+            if (!add) return;
+            ad = Proxy.newProxyInstance(hostCb.getClassLoader(), new Class<?>[] { hostCb }, new InvocationHandler() {
+                @Override public Object invoke(Object self, Method m, Object[] args) {
+                    if (m.getDeclaringClass() == Object.class) {
+                        String n = m.getName();
+                        if (n.equals("hashCode")) return System.identityHashCode(self);
+                        if (n.equals("equals")) return self == args[0];
+                        return "QSTileCallbackAdapter";
+                    }
+                    if (m.getName().equals("onStateChanged")) {
+                        try {
+                            Class<?> state = Class.forName("com.android.systemui.plugins.qs.QSTile$State", false, tileLoader);
+                            Class<?> cb = Class.forName("com.android.systemui.plugins.qs.QSTile$Callback", false, tileLoader);
+                            cb.getMethod("onStateChanged", state).invoke(pluginCb, pluginState(args[0]));
+                        } catch (Throwable t) { if (firstTime("qstile.cb")) log("QSTILE onStateChanged FAILED: " + root(t)); }
+                    }
+                    return defaultFor(m.getReturnType(), "qstile.cb." + m.getName());
+                }
+            });
+            TILE_CB.put(pluginCb, ad);
+        }
+        Method m = real.getClass().getMethod(add ? "addCallback" : "removeCallback", hostCb);
+        m.setAccessible(true);
+        m.invoke(real, ad);
+    }
+
+    /** Copies a host QSTile.State into the plugin-side class, field by field; fields the host lacks stay at their default. */
+    private static Object pluginState(Object host) throws Exception {
+        if (host == null) return null;
+        boolean bool = false;
+        for (Class<?> k = host.getClass(); k != null; k = k.getSuperclass())
+            if (k.getName().equals("com.android.systemui.plugins.qs.QSTile$BooleanState")) bool = true;
+        Class<?> target = Class.forName("com.android.systemui.plugins.qs.QSTile$" + (bool ? "BooleanState" : "State"), true, tileLoader);
+        Object out = target.newInstance();
+        for (Class<?> k = target; k != Object.class; k = k.getSuperclass()) {
+            for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                for (Class<?> h = host.getClass(); h != null && h != Object.class; h = h.getSuperclass()) {
+                    try {
+                        java.lang.reflect.Field src = h.getDeclaredField(f.getName());
+                        src.setAccessible(true);
+                        f.setAccessible(true);
+                        f.set(out, src.get(host));
+                        break;
+                    } catch (NoSuchFieldException next) { // look in the superclass
+                    } catch (IllegalArgumentException type) {
+                        if (firstTime("state." + f.getName())) log("QSTILE state field type differs: " + f.getName());
+                        break;
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     private static synchronized Object[] unwrapTiles(Object[] args) {
