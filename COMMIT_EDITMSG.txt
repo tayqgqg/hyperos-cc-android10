@@ -1,7 +1,6 @@
-Probe v0.39.47: open drag moves the tiles through the plugin; continue past the API 33 keyguard listener
+Probe v0.39.48: open drag waits for the plugin's first window layout
 
-- Open drag: showPanel(false,true), then once EXPANDED the plugin height follows the finger
-  (onExpandChange / onExpandFinish). files/hypercc_nopluginopen turns it off.
-- DeviceCenterEntryController / DeviceControlsEntryController: onCreate no longer aborts at
-  addKeyguardLockedStateListener (missing on Android 10).
+- v0.39.47 log: onExpandChange during the open swipe was ignored (windowLayoutFinished false).
+  The open drag now starts only after that flag is true.
+- A failed open drag no longer counts toward switching off the close drag.
 Untested on device.

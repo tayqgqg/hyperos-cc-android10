@@ -518,9 +518,20 @@ final class Live {
         return !pdBroken && !new File(filesDir, "hypercc_noplugindrag").exists() && !new File(filesDir, "hypercc_nopluginopen").exists();
     }
 
+    private boolean layoutFinished() {
+        try {
+            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            java.lang.reflect.Field f = ec.getClass().getDeclaredField("windowLayoutFinished");
+            f.setAccessible(true);
+            return f.getBoolean(ec);
+        } catch (Throwable t) { return true; } // unknown: try, the height check still protects
+    }
+
     private void pluginOpenDragTo(float p) {
         if (!openPdTried) {
             if (!pluginOpenEnabled() || !"EXPANDED".equals(state()) || expandHeight() <= 0f) return; // not ready yet, try on the next move
+            // v0.39.48: onExpandChange is ignored until the plugin saw the first global layout of this window
+            if (!layoutFinished()) return;
             openPdTried = true;
             out.line("PLUGINOPEN ready at progress=" + p);
             pluginDragStart();
@@ -579,7 +590,7 @@ final class Live {
             if (Math.abs(eh - target) > 2f) { // the plugin ignored it (pendingState != 0 or window layout not finished)
                 out.line("PLUGINDRAG height did not follow (wanted " + target + ", got " + eh + "), plugin drag off for this drag");
                 pdActive = false;
-                if (++pdFails >= 2) { pdBroken = true; out.line("PLUGINDRAG off for this session (2 drags in a row)"); }
+                if (!openDragging && ++pdFails >= 2) { pdBroken = true; out.line("PLUGINDRAG off for this session (2 drags in a row)"); }
                 try { pdFinish.invoke(pdCtl, 0f); } catch (Throwable ignored) { } // reset dragState / tracking
                 return;
             }
