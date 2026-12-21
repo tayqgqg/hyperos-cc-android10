@@ -75,6 +75,7 @@ final class LongPress implements Runnable {
                 openSlider(owner.sliderKind(v));
                 return;
             }
+            if (name.equals("MediaPlayerPanel")) { Media.longPress(); return; }
             String spec = specOf(v);
             if (spec != null) { longClickTile(spec); return; }
             String before = topActivity();
@@ -183,6 +184,7 @@ final class LongPress implements Runnable {
         v.getLocationOnScreen(at);
         if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return null;
         if (v.getClass().getSimpleName().equals("ToggleSliderView")) return v;
+        if (v.getClass().getSimpleName().equals("MediaPlayerPanel")) return v; // v0.39.28: long press on the media card
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = g.getChildCount() - 1; i >= 0; i--) {

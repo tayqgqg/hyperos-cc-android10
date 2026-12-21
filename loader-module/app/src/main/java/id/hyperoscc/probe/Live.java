@@ -41,8 +41,6 @@ final class Live {
     private int touchLogged;
     private boolean fallbackActive;
     private int fallbackSent;
-    private TileState tileState;
-    private int tileStateLogged;
 
     private Live(Context sysui, File filesDir, Contract.Sink out, Object content, View view, ClassLoader plugin) {
         this.sysui = sysui; this.filesDir = filesDir; this.out = out; this.content = content; this.view = view; this.plugin = plugin;
@@ -137,7 +135,7 @@ final class Live {
         @Override public void run() {
             if (mediaDone || !shown || new File(filesDir, "hypercc_nomedia").exists()) return;
             try {
-                if (media == null) media = new Media(sysui, out, plugin, content, view);
+                if (media == null) media = new Media(sysui, out, plugin, content, view, new Runnable() { @Override public void run() { if (root != null) root.closeForActivity("media card opened an app"); else hide("media card opened an app"); } });
                 mediaDone = media.attach();
             } catch (Throwable t) { out.line("MEDIA FAILED: " + Stage4.chain(t)); }
             if (!mediaDone && ++mediaTries < 4) h.postDelayed(new FixMedia(), 1500);
@@ -212,11 +210,6 @@ final class Live {
                 catch (Throwable t) { out.line("LIVE round sliders FAILED: " + t); }
             } else if (what == SYNC) {
                 // v0.39.14: every 100 ms look for user changes of the two bars; every 10th tick copy the system value into them.
-                // v0.39.26: keep QSTile.State.spec non-null so QSTileItemView.onStateUpdated can finish (tiles dim when off).
-                try {
-                    if (tileState == null) tileState = new TileState(sysui, out);
-                    tileState.tick();
-                } catch (Throwable t) { if (tileStateLogged++ < 6) out.line("TILESTATE tick FAILED: " + Stage4.chain(t)); }
                 try {
                     if (!slidersWired) { if (syncTick++ % 10 == 0) wireSliders(); }
                     else { pollUser(); if (++syncTick % 10 == 0) syncSliders(); }

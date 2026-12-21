@@ -2,6 +2,9 @@ package id.hyperoscc.probe;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
@@ -34,6 +37,11 @@ final class Media {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Object content;
     private final View view;
+    private final Runnable onLaunch;
+    static volatile Media instance;
+    private long lastButton;
+    private int callLogged;
+    private final Runnable launchApp = new Runnable() { @Override public void run() { openApp(); } };
 
     private Object controller;
     private Object listener;          // MediaPlayerAdapter.MediaInfoListener of the plugin's controller
@@ -44,8 +52,8 @@ final class Media {
     private int pushLogged;
     private int cbLogged;
 
-    Media(Context sysui, Contract.Sink out, ClassLoader plugin, Object content, View view) {
-        this.sysui = sysui; this.out = out; this.plugin = plugin; this.content = content; this.view = view;
+    Media(Context sysui, Contract.Sink out, ClassLoader plugin, Object content, View view, Runnable onLaunch) {
+        this.sysui = sysui; this.out = out; this.plugin = plugin; this.content = content; this.view = view; this.onLaunch = onLaunch;
     }
 
     /** Main thread. Returns true when there is nothing more to try. */
@@ -65,6 +73,7 @@ final class Media {
             }, (ComponentName) null, main);
             pick(msm.getActiveSessions((ComponentName) null));
             attached = true;
+            instance = this;
             out.line("MEDIA attached, listener=" + listener.getClass().getName());
         } catch (Throwable t) {
             out.line("MEDIA attach FAILED: " + Stage4.chain(t));
@@ -202,20 +211,83 @@ final class Media {
                 return "HyperCC media adapter";
             }
             try {
+                if (!n.equals("setListening") && !n.equals("setMediaInfoListener") && callLogged++ < 40)
+                    out.line("MEDIA call " + n + " session=" + (current == null ? "none" : current.getPackageName()));
                 if (n.equals("setMediaInfoListener")) { if (args != null && args[0] != null) listener = args[0]; }
                 else if (n.equals("setListening")) { if (args != null && Boolean.TRUE.equals(args[0])) main.post(new Runnable() { @Override public void run() { push(); } }); }
                 else if (current != null) {
-                    if (n.equals("onPlayClicked")) {
-                        if (playing()) current.getTransportControls().pause(); else current.getTransportControls().play();
-                    } else if (n.equals("onNextClicked")) current.getTransportControls().skipToNext();
-                    else if (n.equals("onPrevClicked")) current.getTransportControls().skipToPrevious();
-                    else if (n.equals("onPlayerClicked")) {
-                        android.app.PendingIntent pi = current.getSessionActivity();
-                        if (pi != null) pi.send();
+                    long now = SystemClock.uptimeMillis();
+                    if (n.equals("onPlayerClicked")) {
+                        // A tap on a button can also arrive here: wait a moment, and drop it if a button was pressed meanwhile.
+                        if (now - lastButton < 800) { out.line("MEDIA card click ignored (button just pressed)"); }
+                        else { main.removeCallbacks(launchApp); main.postDelayed(launchApp, 350); }
+                    } else {
+                        lastButton = now;
+                        main.removeCallbacks(launchApp);
+                        if (n.equals("onPlayClicked")) {
+                            if (playing()) current.getTransportControls().pause(); else current.getTransportControls().play();
+                        } else if (n.equals("onNextClicked")) skip(true);
+                        else if (n.equals("onPrevClicked")) skip(false);
+                        else if (n.equals("onDeviceClicked")) openOutput();
                     }
                 }
             } catch (Throwable t) { out.line("MEDIA " + n + " FAILED: " + Stage4.chain(t)); }
             return null; // every method of the adapter returns void
+        }
+    }
+
+    /** Next / previous: use the session's transport control when it advertises the action, otherwise a media key. */
+    private void skip(boolean next) {
+        PlaybackState ps = current.getPlaybackState();
+        long actions = ps == null ? 0 : ps.getActions();
+        long need = next ? PlaybackState.ACTION_SKIP_TO_NEXT : PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+        boolean supported = (actions & need) != 0;
+        out.line("MEDIA " + (next ? "next" : "prev") + " actions=0x" + Long.toHexString(actions) + " supported=" + supported);
+        if (supported) {
+            if (next) current.getTransportControls().skipToNext(); else current.getTransportControls().skipToPrevious();
+            return;
+        }
+        int code = next ? KeyEvent.KEYCODE_MEDIA_NEXT : KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+        current.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+        current.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+    }
+
+    /** Tap on the card: open the app that owns the playing session (its launcher activity, not the session's own intent). */
+    private void openApp() {
+        try {
+            if (current == null) return;
+            String pkg = current.getPackageName();
+            Intent i = sysui.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) {
+                sysui.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                out.line("MEDIA opened " + pkg);
+            } else {
+                android.app.PendingIntent pi = current.getSessionActivity();
+                if (pi == null) { out.line("MEDIA no launch intent for " + pkg); return; }
+                out.line("MEDIA session activity of " + pkg + " creator=" + pi.getCreatorPackage());
+                pi.send();
+            }
+            if (onLaunch != null) onLaunch.run();
+        } catch (Throwable t) { out.line("MEDIA openApp FAILED: " + Stage4.chain(t)); }
+    }
+
+    /** Long press on the card, and the device button: the sound output / volume panel. */
+    static boolean longPress() {
+        Media m = instance;
+        if (m == null) return false;
+        m.openOutput();
+        return true;
+    }
+
+    private void openOutput() {
+        String[] actions = { "android.settings.panel.action.VOLUME", "android.settings.SOUND_SETTINGS" };
+        for (String a : actions) {
+            try {
+                sysui.startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                out.line("MEDIA output -> " + a);
+                if (onLaunch != null) onLaunch.run();
+                return;
+            } catch (Throwable t) { out.line("MEDIA " + a + " FAILED: " + t); }
         }
     }
 

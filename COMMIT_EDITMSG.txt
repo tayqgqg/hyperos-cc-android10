@@ -1,10 +1,14 @@
-Probe v0.39.27: media card follows the active media session
+Probe v0.39.28: tiles dim again, media buttons, media long press
 
-v0.39.26 log: no State with a spec field on SystemUI's own tiles, so
-TileState now also fixes the plugin-side tiles from the bridge and logs a
-one-time TILESTATE diag line per tile (state class, sameInstance, spec).
+v0.39.27 log: the tiles the panel gets from the bridge are Proxy objects
+and every getState()/callback State is a fresh copy with spec == null, so
+QSTileItemIconView still threw "spec must not be null". TileFix wraps each
+tile (and its callbacks) in a proxy that sets State.spec; Cards.Host hands
+those to the plugin and unwraps them again for the bridge.
 
-New Media: a MediaPlayerAdapter proxy fed by MediaSessionManager (title,
-artist, cover, play/pause icon, play/prev/next/tap on card), wired through
-MediaPlayerController$onCreate$1. Disable with files/hypercc_nomedia.
+Media: tap on the card opens the launcher activity of the playing session's
+package (not the session's own intent), a card click right after a button
+press is ignored, next/prev fall back to media keys when the session does
+not advertise skip actions, every adapter call is logged. Long press on the
+card (and the device button) opens the sound/volume panel.
 Untested on device.

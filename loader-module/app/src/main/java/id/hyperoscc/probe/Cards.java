@@ -26,8 +26,9 @@ final class Cards {
     private final android.content.Context sysui;
     private final Contract.Sink out;
     private final ClassLoader plugin;
+    static volatile Contract.Sink sink;
 
-    Cards(android.content.Context sysui, Contract.Sink out, ClassLoader plugin) { this.sysui = sysui; this.out = out; this.plugin = plugin; }
+    Cards(android.content.Context sysui, Contract.Sink out, ClassLoader plugin) { this.sysui = sysui; this.out = out; this.plugin = plugin; sink = out; }
 
     /** Wrapped (plugin-side) versions of the EXTRA tiles. The real host's map is restored before returning. */
     private ArrayList<Object> extras(Object bridge) throws Exception {
@@ -69,8 +70,6 @@ final class Cards {
     /** Real SystemUI tiles that are not in the host's map, for long press. */
     static final Map<String, Object> REAL = new java.util.HashMap<String, Object>();
 
-    /** The plugin-side tile host (wraps SystemUI's tiles); set by fix(). TileState reads the wrapped tiles from it. */
-    static volatile Object BRIDGE;
 
     /** Main thread. Returns true when there is nothing more to try. */
     boolean fix(Object content, Object view) {
@@ -79,7 +78,6 @@ final class Cards {
             if (list == null) { out.line("CARDS list controller not found"); return false; }
             Field hostField = field(list.getClass(), "host");
             Object host = hostField.get(list);
-            BRIDGE = host;
             ArrayList<Object> extra = extras(host);
             if (extra.isEmpty()) return false;
             Class<?> hostType = hostField.getType();
@@ -104,14 +102,19 @@ final class Cards {
         private final Object real;
         private final ArrayList<Object> extra;
         Host(Object real, ArrayList<Object> extra) { this.real = real; this.extra = extra; }
+        private final java.io.File filesDir = new java.io.File("/data/user_de/0/com.android.systemui/files");
+        private final Contract.Sink out = Cards.sink;
         @Override public Object invoke(Object self, Method m, Object[] args) throws Throwable {
             if (m.getDeclaringClass() == Object.class) return objectMethod(self, m, args);
             Object r;
-            try { m.setAccessible(true); r = m.invoke(real, args); }
+            try { m.setAccessible(true); r = m.invoke(real, TileFix.unwrap(args)); }
             catch (InvocationTargetException e) { throw e.getCause(); }
             if (!m.getName().equals("getTiles")) return r;
-            ArrayList<Object> list = new ArrayList<Object>(extra);
-            list.addAll((Collection<?>) r);
+            // v0.39.28: every tile goes to the plugin inside a proxy that fills in State.spec (see TileFix)
+            boolean fix = !new java.io.File(filesDir, "hypercc_notilefix").exists();
+            ArrayList<Object> list = new ArrayList<Object>();
+            for (Object t : extra) list.add(fix ? TileFix.wrap(t, out) : t);
+            for (Object t : ((Collection<?>) r).toArray()) list.add(fix ? TileFix.wrap(t, out) : t);
             return list;
         }
     }
