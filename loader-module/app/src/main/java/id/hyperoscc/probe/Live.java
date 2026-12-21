@@ -234,6 +234,7 @@ final class Live {
             } else if (what == SYNC) {
                 // v0.39.14: every 100 ms look for user changes of the two bars; every 10th tick copy the system value into them.
                 try {
+                    if (slidersWired && slidersStale()) { out.line("SLIDERS bars replaced by the plugin, wiring again"); slidersWired = false; }
                     if (!slidersWired) { if (syncTick++ % 2 == 0) wireSliders(); }
                     else {
                         pollUser();
@@ -1280,6 +1281,17 @@ final class Live {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) collectSliders(g.getChildAt(i), into);
         }
+    }
+
+    /** v0.39.57: the plugin may inflate new slider views on a later open; the bars we wired are then detached or no longer the ones in the tree. */
+    private int staleTick;
+    private boolean slidersStale() {
+        if (sliderBars.size() < 2) return true;
+        for (int i = 0; i < 2; i++) if (!sliderBars.get(i).isAttachedToWindow()) return true;
+        if (++staleTick % 5 != 0) return false;
+        java.util.ArrayList<android.widget.ProgressBar> now = new java.util.ArrayList<android.widget.ProgressBar>();
+        collectSliders(view, now);
+        return now.size() >= 2 && (now.get(0) != sliderBars.get(0) || now.get(1) != sliderBars.get(1));
     }
 
     /** Order in the tree is brightness first, volume second (v0.39.11 log: progress=0/100 then 1000/15000; sun icon left, speaker right). */

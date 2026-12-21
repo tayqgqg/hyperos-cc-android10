@@ -1,4 +1,5 @@
-Probe v0.39.56: tidy marker checks (no behaviour change)
+Probe v0.39.57: wire the sliders again when the plugin replaces them
 
-- Live: 21 `new File(filesDir, "hypercc_x").exists()` calls replaced by one flag("x") helper.
-- Version bump only otherwise. v0.39.55 REAPER fix is still untested on device.
+- Task.SYNC: when the wired brightness/volume bars are detached, or no longer the ones in the tree, wire again (log: "SLIDERS bars replaced by the plugin").
+- Fixes both sliders staying fully white (no clip, no system sync) after a later open.
+Untested on device.
