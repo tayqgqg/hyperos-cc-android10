@@ -1,1 +1,1 @@
-Probe v0.39.1: make javac report diagnostics (-XDshould-stop.ifError=FLOW) after the v0.39 CI build crashed javac with an internal NPE
+Probe v0.39.2: fix the CI build crash (javac 17 internal NPE). Naming android.app.KeyguardManager collided with the host-shims KeyguardManager$KeyguardLockedStateListener placeholder; Live now reads isKeyguardLocked by reflection. Drops the no-op javac flag from v0.39.1.

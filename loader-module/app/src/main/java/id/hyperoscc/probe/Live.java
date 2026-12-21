@@ -75,10 +75,7 @@ final class Live {
 
     private void show(String why) {
         if (shown) return;
-        try {
-            android.app.KeyguardManager km = (android.app.KeyguardManager) sysui.getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null && km.isKeyguardLocked() && !new File(filesDir, "hypercc_open").exists()) { out.line("LIVE open ignored (keyguard locked)"); return; }
-        } catch (Throwable ignored) { }
+        if (keyguardBlocksOpen()) { out.line("LIVE open ignored (keyguard locked)"); return; }
         shown = true;
         opens++;
         out.line("LIVE show #" + opens + " (" + why + ")");
@@ -97,24 +94,43 @@ final class Live {
             return;
         }
         // The plugin hides its own root while attaching (v0.37 log: vis=8); show again and ask it to animate in.
-        for (long d : new long[] { 0, 60, 200, 500, 1200 }) {
-            h.postDelayed(new Runnable() {
-                @Override public void run() {
-                    if (!shown) return;
-                    try {
-                        view.setVisibility(View.VISIBLE);
-                        view.setAlpha(1f);
-                    } catch (Throwable ignored) { }
-                }
-            }, d);
+        // Named inner class instead of anonymous Runnables: javac 17 (CI) crashes with an internal NPE (TransTypes.visitMethodDef) on the anonymous classes that used to be here.
+        long[] delays = { 0, 60, 200, 500, 1200 };
+        for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
+        h.postDelayed(new Task(Task.SHOW_PANEL, opens), 80);
+        h.postDelayed(new Task(Task.REPORT, opens), 3000);
+    }
+
+    /** Delayed work scheduled by show(); each task is ignored when the panel was closed or reopened in the meantime. */
+    private final class Task implements Runnable {
+        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2;
+        private final int what;
+        private final int openNo;
+        Task(int what, int openNo) { this.what = what; this.openNo = openNo; }
+        @Override public void run() {
+            if (!shown) return;
+            if (what == FORCE_VISIBLE) {
+                try { view.setVisibility(View.VISIBLE); view.setAlpha(1f); } catch (Throwable ignored) { }
+            } else if (what == SHOW_PANEL) {
+                call("showPanel", true, true);
+            } else if (openNo == opens) {
+                report();
+            }
         }
-        h.postDelayed(new Runnable() {
-            @Override public void run() { if (shown) call("showPanel", true, true); }
-        }, 80);
-        final int n = opens;
-        h.postDelayed(new Runnable() {
-            @Override public void run() { if (shown && n == opens) report(); }
-        }, 3000);
+    }
+
+    /**
+     * True while the keyguard is locked, unless the hypercc_open marker forces it.
+     * Reflection on purpose: host-shims defines a top-level android.app.KeyguardManager$KeyguardLockedStateListener, and merely naming the
+     * type KeyguardManager in source made javac 17 (CI) crash with an internal NPE in TransTypes (v0.39 build failure). Do not name it here.
+     */
+    private boolean keyguardBlocksOpen() {
+        boolean locked = false;
+        try {
+            Object km = sysui.getSystemService(Context.KEYGUARD_SERVICE);
+            if (km != null) locked = Boolean.TRUE.equals(km.getClass().getMethod("isKeyguardLocked").invoke(km));
+        } catch (Throwable ignored) { }
+        return locked && !new File(filesDir, "hypercc_open").exists();
     }
 
     private void hide(String why) {

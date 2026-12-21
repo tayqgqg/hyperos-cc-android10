@@ -129,3 +129,10 @@ v0.39:
 - Crash-loop guard for live mode: `hypercc_live_inflight` is written before start and cleared after 20 s of survival; if it is still there at the next start, live is skipped once.
 - Pass 1 of the class scan is skipped in live mode (faster start).
 - Not compiled locally (no Android SDK offline); CI compiles it.
+
+# v0.39.2: CI build fix (javac 17 crash)
+
+- The v0.39 / v0.39.1 CI build died with `NullPointerException ... TransTypes.visitMethodDef` inside javac 17.0.21. No source error was printed because the crash happens in the desugar phase, after all diagnostics (the `-XDshould-stop.ifError=FLOW` flag of v0.39.1 is already javac's default, so it did nothing and is removed).
+- Reproduced locally with Temurin 17 + the real `android.jar` (API 34, sorted source order like Gradle) and bisected: `Live.java` triggered it. Cause: `host-shims` defines a top-level `android.app.KeyguardManager$KeyguardLockedStateListener` (placeholder for the API 35 nested type). Naming `android.app.KeyguardManager` in source makes javac complete the real class and collide with that `$` name. v0.38 never named `KeyguardManager`, so it was fine.
+- Fix: `Live.keyguardBlocksOpen()` reads `isKeyguardLocked` by reflection and never names the type. The delayed work in `Live.show()` also moved from anonymous Runnables into a small named `Task` class (behaviour unchanged).
+- Verified: whole module (all four source roots) compiles with javac 17.0.13 and javac 21 against the real android.jar, the same way that crashed before. The Gradle/AGP build itself was not run (no network for it); CI does that.
