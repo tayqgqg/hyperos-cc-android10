@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
-    static final String VERSION = "0.39.12";
+    static final String VERSION = "0.39.13";
     static final int KEEP_REPORTS = 6;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
@@ -68,7 +68,7 @@ final class Probe {
 
     static void run(Context ctx, ClassLoader host) { new Probe().go(ctx, host); }
 
-    private void line(String s) {
+    private synchronized void line(String s) {
         lastLog = System.currentTimeMillis();
         out.append(s).append('\n');
         Log.i(TAG, s);
@@ -250,13 +250,16 @@ final class Probe {
     private static String brief(Throwable t) { return t.getClass().getName() + ": " + first(t.getMessage()); }
 
     /** Each run gets its own file (hypercc_probe_<stamp>.txt); hypercc_probe.txt is always a copy of the latest. Keeps the newest KEEP_REPORTS. */
+    private synchronized String snapshot() { return out.toString(); }
+
     private void write(Context ctx) {
         File dir = ctx.getFilesDir();
         // v0.25: SystemUI restarted after the part B crash and the next (skipped) run overwrote hypercc_probe.txt. A run without part B now writes hypercc_probe_noB.txt.
-        boolean hasB = out.indexOf("part B: onCreate on main thread") >= 0;
+        final String snap = snapshot();
+        boolean hasB = snap.contains("part B: onCreate on main thread");
         File[] targets = { new File(dir, "hypercc_probe_" + RUN_STAMP + ".txt"), new File(dir, hasB ? "hypercc_probe.txt" : "hypercc_probe_noB.txt") };
         for (File t : targets) {
-            try { FileWriter w = new FileWriter(t); w.write(out.toString()); w.close(); }
+            try { FileWriter w = new FileWriter(t); w.write(snap); w.close(); }
             catch (Throwable e) { Log.w(TAG, "cannot write " + t + ": " + e); }
         }
         if (finished) {

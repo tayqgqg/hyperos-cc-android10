@@ -66,6 +66,7 @@ final class Live {
             }
         });
         listenCollapse();
+        try { Thread mw = new Thread(new MainWatch(), "hypercc-mainwatch"); mw.setDaemon(true); mw.start(); } catch (Throwable t) { out.line("LIVE mainwatch not started: " + t); }
         if (!new File(filesDir, "hypercc_notrigger").exists()) addTrigger();
         else out.line("LIVE trigger window disabled (hypercc_notrigger)");
         poll();
@@ -513,25 +514,102 @@ final class Live {
         }
     }
 
+    // v0.39.12b: the first build wrote Settings/AudioManager from the main thread on every onProgressChanged and SystemUI hit an ANR
+    // ("System UI isn't responding") after a few drags. Writes now go through one worker thread, coalesced (latest value wins, 80 ms).
+    private android.os.Handler workH;
+    private final int[] pend = { -1, -1 };
+    private final int[] lastWritten = { -1, -1 };
+    private boolean flushPosted;
+    private int musicMax = -1;
+    private volatile long lastUserMs;
+    private int writeLogged;
+
+    private android.os.Handler workHandler() {
+        if (workH == null) {
+            android.os.HandlerThread ht = new android.os.HandlerThread("hypercc-slider");
+            ht.start();
+            workH = new android.os.Handler(ht.getLooper());
+        }
+        return workH;
+    }
+
+    private int musicMax() {
+        if (musicMax <= 0) {
+            try {
+                android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
+                musicMax = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+            } catch (Throwable t) { musicMax = 15; }
+        }
+        return musicMax;
+    }
+
+    /** Main thread: only computes the target value and schedules the write. */
     private void applySlider(int kind, int p, int max) {
         if (max <= 0) return;
-        try {
-            if (kind == 0) {
-                int v = Math.max(1, Math.min(255, Math.round(p * 255f / max)));
-                android.provider.Settings.System.putInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, v);
-                if (applyLogged++ < 6) out.line("SLIDERS brightness -> " + v + "/255");
-            } else {
-                android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
-                int sm = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-                int v = Math.max(0, Math.min(sm, Math.round(p * (float) sm / max)));
-                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0);
-                if (applyLogged++ < 6) out.line("SLIDERS media volume -> " + v + "/" + sm);
+        int v = kind == 0 ? Math.max(1, Math.min(255, Math.round(p * 255f / max)))
+                          : Math.max(0, Math.min(musicMax(), Math.round(p * (float) musicMax() / max)));
+        lastUserMs = System.currentTimeMillis();
+        synchronized (pend) {
+            pend[kind] = v;
+            if (flushPosted) return;
+            flushPosted = true;
+        }
+        workHandler().postDelayed(new Flush(), 80);
+    }
+
+    /** Worker thread: writes the latest pending brightness / media volume. */
+    private final class Flush implements Runnable {
+        @Override public void run() {
+            int b, m;
+            synchronized (pend) { b = pend[0]; m = pend[1]; pend[0] = -1; pend[1] = -1; flushPosted = false; }
+            if (b >= 0 && b != lastWritten[0]) {
+                try {
+                    android.provider.Settings.System.putInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, b);
+                    lastWritten[0] = b;
+                    if (writeLogged++ < 6) out.line("SLIDERS brightness -> " + b + "/255 (worker)");
+                } catch (Throwable t) { if (writeLogged++ < 6) out.line("SLIDERS brightness FAILED: " + Stage4.chain(t)); }
             }
-        } catch (Throwable t) { if (applyLogged++ < 6) out.line("SLIDERS apply FAILED kind=" + kind + ": " + Stage4.chain(t)); }
+            if (m >= 0 && m != lastWritten[1]) {
+                try {
+                    android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
+                    am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, m, 0);
+                    lastWritten[1] = m;
+                    if (writeLogged++ < 6) out.line("SLIDERS media volume -> " + m + "/" + musicMax() + " (worker)");
+                } catch (Throwable t) { if (writeLogged++ < 6) out.line("SLIDERS volume FAILED: " + Stage4.chain(t)); }
+            }
+        }
+    }
+
+    // v0.39.12b: if SystemUI's main thread stalls for more than 2.5 s, log its stack (max 6 dumps) so an ANR explains itself.
+    private volatile long mainAck = System.currentTimeMillis();
+
+    private final class Ack implements Runnable {
+        @Override public void run() { mainAck = System.currentTimeMillis(); }
+    }
+
+    private final class MainWatch implements Runnable {
+        @Override public void run() {
+            Ack ack = new Ack();
+            int dumps = 0;
+            long lastDump = 0;
+            while (dumps < 6) {
+                h.post(ack);
+                try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                long now = System.currentTimeMillis();
+                long late = now - mainAck;
+                if (late > 2500 && now - lastDump > 2500) {
+                    dumps++;
+                    lastDump = now;
+                    out.line("MAINWATCH main thread stuck for " + late + " ms (shown=" + shown + ", dragging=" + dragging + ")");
+                    StackTraceElement[] st = Looper.getMainLooper().getThread().getStackTrace();
+                    for (int i = 0; i < st.length && i < 24; i++) out.line("  main stack: " + st[i]);
+                }
+            }
+        }
     }
 
     private void syncSliders() {
-        if (sliderBars.size() < 2 || dragging) return;
+        if (sliderBars.size() < 2 || dragging || System.currentTimeMillis() - lastUserMs < 1500) return;
         try {
             android.widget.ProgressBar b = sliderBars.get(0);
             int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
@@ -539,7 +617,7 @@ final class Live {
             if (!b.isPressed() && b.getProgress() != p) b.setProgress(p);
             android.widget.ProgressBar vb = sliderBars.get(1);
             android.media.AudioManager am = (android.media.AudioManager) sysui.getSystemService(Context.AUDIO_SERVICE);
-            int sm = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+            int sm = musicMax();
             if (sm > 0) {
                 int vp = Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * (float) vb.getMax() / sm);
                 if (!vb.isPressed() && vb.getProgress() != vp) vb.setProgress(vp);

@@ -1,9 +1,7 @@
-Probe v0.39.12: connect the brightness and volume sliders to the system
+Probe v0.39.13: slider writes off the main thread, log main-thread stalls
 
-v0.39.11 log: panel is fully drawn (31 items, real tiles, media card), but
-BrightnessControllerBase / VolumeDialogController are no-op proxies so the
-sliders neither show nor change the real values. Wrap each slider's own
-SeekBar listener and write SCREEN_BRIGHTNESS / STREAM_MUSIC on user drags,
-and sync the bars from the system once a second. Also bump Probe.VERSION
-(header still said 0.39.6) and add probe result 39 to the docs.
+v0.39.12: brightness slider works, but SystemUI later showed the ANR dialog.
+Write Settings/AudioManager values from one worker thread (coalesced), keep
+the sync from overwriting a value just dragged, and add a main-thread stall
+watchdog that logs the main thread stack. Probe.line is now synchronized.
 Compiles with javac 17 against API 29; untested on device.

@@ -193,3 +193,14 @@ v0.39.12 (`Live`):
 - `SYNC` task (every 1 s while the panel is open): finds the two `ToggleSliderView` bars (order: brightness, volume), wraps each `SeekBar`'s own `OnSeekBarChangeListener` (read from `mOnSeekBarChangeListener`, called first) and, for user drags only, writes `Settings.System.SCREEN_BRIGHTNESS` (1..255) or calls `AudioManager.setStreamVolume(STREAM_MUSIC, ..., 0)`. The same task copies the system value back into the bars (not while dragging).
 - Log lines: `SLIDERS bar N <class> progress=..`, `SLIDERS bar N original listener=..`, `SLIDERS brightness -> v/255`, `SLIDERS media volume -> v/max`, `SLIDERS ... FAILED` (first 6 only).
 - Not verified on the phone. Compiled with javac 17 against android.jar API 29 (all source roots); Gradle/AGP is run by CI.
+
+# Probe result 40 (v0.39.12 run, brightness works, SystemUI ANR) / v0.39.13
+
+- Brightness slider works (screen dims when dragged, screenshot 13:19:26). Then Android shows "System UI isn't responding" (ANR dialog); after OK/restart a new run (`run=20261221-131941`) started, so the uploaded `probe_latest.txt` is that fresh run (ends in the startup part) and has no `SLIDERS` lines. The log of the run that ANR'd is `hypercc_probe_20261221-131901.txt`.
+- Suspect (not proven): v0.39.12 wrote `Settings.System.SCREEN_BRIGHTNESS` / `AudioManager.setStreamVolume` on the main thread for every `onProgressChanged` of a drag, and SystemUI's own observers run on that same thread.
+
+v0.39.13:
+- `Live`: slider writes go to one `hypercc-slider` HandlerThread, coalesced (latest value wins, 80 ms); the main thread only computes the target. Sync from the system is suppressed for 1.5 s after the last user change (no flicker back). Log: `SLIDERS brightness -> v/255 (worker)`.
+- `Live.MainWatch`: daemon thread pings the main looper every second; when the ack is older than 2.5 s it logs `MAINWATCH main thread stuck for N ms` plus 24 frames of the main thread stack (max 6 dumps). If the ANR returns, this names the blocking call.
+- `Probe.line` is synchronized and `write` uses a snapshot, because lines now come from several threads.
+- Compiled with javac 17 against API 29; not run on the phone.
