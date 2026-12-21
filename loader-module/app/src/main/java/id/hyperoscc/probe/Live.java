@@ -107,6 +107,7 @@ final class Live {
         long[] delays = { 0, 60, 200, 500, 1200 };
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
         h.postDelayed(new Task(Task.SHOW_PANEL, opens), 80);
+        for (int delay : new int[] { 150, 700, 1800 }) h.postDelayed(new Task(Task.ROUND, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
         for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
@@ -116,7 +117,7 @@ final class Live {
 
     /** Delayed work scheduled by show(); each task is ignored when the panel was closed or reopened in the meantime. */
     private final class Task implements Runnable {
-        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5;
+        static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5, ROUND = 6;
         private final int what;
         private final int openNo;
         Task(int what, int openNo) { this.what = what; this.openNo = openNo; }
@@ -128,6 +129,9 @@ final class Live {
                 call("showPanel", !new File(filesDir, "hypercc_noanim").exists(), true);
             } else if (openNo != opens) {
                 return;
+            } else if (what == ROUND) {
+                try { out.line("LIVE round sliders: " + roundSliders(view)); }
+                catch (Throwable t) { out.line("LIVE round sliders FAILED: " + t); }
             } else if (what == STATE) {
                 logState("t+");
             } else if (what == FORCE_EXPAND) {
@@ -400,5 +404,30 @@ final class Live {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) reportSeekBars(g.getChildAt(i), depth + 1, budget);
         }
+    }
+
+    private static final class RoundOutline extends android.view.ViewOutlineProvider {
+        private final float radius;
+        RoundOutline(float radius) { this.radius = radius; }
+        @Override public void getOutline(View x, android.graphics.Outline o) {
+            o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), radius);
+        }
+    }
+
+    /** v0.39.7: the slider backgrounds draw square corners on Android 10; clip them like the media card. */
+    private static int roundSliders(View v) {
+        if (v.getClass().getSimpleName().equals("ToggleSliderView")) {
+            final float radius = 20f * v.getResources().getDisplayMetrics().density;
+            v.setOutlineProvider(new RoundOutline(radius));
+            v.setClipToOutline(true);
+            v.invalidateOutline();
+            return 1;
+        }
+        int n = 0;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) n += roundSliders(g.getChildAt(i));
+        }
+        return n;
     }
 }

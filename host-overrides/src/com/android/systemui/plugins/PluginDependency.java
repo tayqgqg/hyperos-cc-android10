@@ -142,6 +142,27 @@ public class PluginDependency {
         throw new NoSuchMethodException(target.getClass().getName() + "." + name);
     }
 
+    private static Object hostFromTuner(ClassLoader host) throws Exception {
+        Object tuner = Class.forName("com.android.systemui.Dependency", true, host).getMethod("get", Class.class)
+                .invoke(null, Class.forName("com.android.systemui.tuner.TunerService", false, host));
+        for (Class<?> k = tuner.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+            for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                f.setAccessible(true);
+                Object map = f.get(tuner);
+                if (!(map instanceof java.util.Map)) continue;
+                for (Object set : ((java.util.Map<?, ?>) map).values()) {
+                    if (!(set instanceof java.util.Collection)) continue;
+                    for (Object o : ((java.util.Collection<?>) set).toArray()) {
+                        for (Class<?> c = o == null ? null : o.getClass(); c != null; c = c.getSuperclass()) {
+                            if (c.getName().equals(QSTILEHOST)) return o;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     /**
      * Finds SystemUI's own QSTileHost. v0.39 log: Application.getComponent(Class) is not a public method on this host, so use declared
      * methods up the hierarchy, then Dependency.get, then the SystemUI service array. Null when not (yet) available.
@@ -163,6 +184,12 @@ public class PluginDependency {
                 Object svc = invokeAny(app, "getServices", null, null);
                 if (svc instanceof Object[]) for (Object x : (Object[]) svc) if (x != null && sb.isInstance(x)) roots.add(x);
             } catch (Throwable t) { why.append(" getServices:").append(root(t)).append(';'); }
+            // v0.39.7: QSTileHost registers itself as a Tunable ("sysui_qs_tiles"), so TunerService holds a reference.
+            try {
+                Object t = hostFromTuner(host);
+                if (t != null) { realQsHost = t; log("QSHOST QSTileHost via TunerService = " + t.getClass().getName()); return t; }
+                why.append(" tuner:not-found;");
+            } catch (Throwable t) { why.append(" tuner:").append(root(t)).append(';'); }
             for (Object r : roots) {
                 Object v = scanForHost(r, 2, seen);
                 if (v != null) { realQsHost = v; log("QSHOST QSTileHost = " + v.getClass().getName()); return v; }

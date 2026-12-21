@@ -1,1 +1,6 @@
-Probe v0.39.6: panel stuck at ExpandState.EXPANDING (expansion ~0.09, items alpha 0, no touch). The expand animation died in BlurController.setBlurRatio with NoClassDefFoundError BackgroundBlurDrawable (Android 12 class). Hook every BlurController method and swallow linkage errors so the animation can finish; log BLURGUARD lines. Also dump expansionAnimator fields and expand-controller method names.
+Probe v0.39.7: find QSTileHost via TunerService, round slider corners
+
+v0.39.6 log: panel reaches EXPANDED and takes touch, but QSHOST found no
+QSTileHost (tile grid empty) and the sliders draw square white corners.
+Look the host up among TunerService's tunables, and clip ToggleSliderView
+to a rounded outline. Untested on device.
