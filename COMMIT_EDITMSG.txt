@@ -1,8 +1,8 @@
-Probe v0.39.22: long press, and WiFi/data/Bluetooth cards
+Probe v0.39.23: add wifi, cell and bt; fix tile long press
 
-Long press: the plugin's detector needs View.hasOnLongClickListeners(),
-missing on Android 10. Handle it in the panel window: performLongClick on
-tiles and cards, Settings for the two sliders.
-Cards: the plugin builds them with host.getQsFactories(); if they are
-missing, add a factory that returns the real tile from getTiles().
+v0.39.22 log: SystemUI's tile list has no wifi/cell/bt, so no card could
+be built. Create them in the real QSTileHost, let the bridge wrap them and
+give them to the card and grid controllers.
+Tile long press hit a LinkageError inside the plugin; call SystemUI's own
+tile.longClick() (or its long click intent) instead.
 Untested on device.

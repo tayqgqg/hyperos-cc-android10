@@ -75,11 +75,58 @@ final class LongPress implements Runnable {
                 openSlider(owner.sliderKind(v));
                 return;
             }
+            String spec = specOf(v);
+            if (spec != null) { longClickTile(spec); return; }
             String before = topActivity();
             boolean handled = v.performLongClick();
             out.line("LONGPRESS " + name + " \"" + v.getContentDescription() + "\" handled=" + handled);
             h.postDelayed(new CloseIfLaunched(before), 700);
         } catch (Throwable t) { out.line("LONGPRESS FAILED: " + Stage4.chain(t)); }
+    }
+
+    /** Tile and card views keep the last QSTile.State in a field "state"; its spec names the tile. */
+    private static String specOf(View v) {
+        for (Class<?> c = v.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField("state");
+                f.setAccessible(true);
+                Object state = f.get(v);
+                Object spec = state == null ? null : state.getClass().getField("spec").get(state);
+                return spec == null ? null : spec.toString();
+            } catch (NoSuchFieldException ignored) {
+            } catch (Throwable t) { return null; }
+        }
+        return null;
+    }
+
+    /**
+     * The plugin's own long click throws LinkageError on this device (v0.39.22 log), so ask SystemUI's tile instead.
+     */
+    private void longClickTile(String spec) throws Exception {
+        Object tile = Tiles.map(Tiles.realHost(sysui)).get(spec);
+        if (tile == null) tile = Cards.REAL.get(spec);
+        if (tile == null) { out.line("LONGPRESS no SystemUI tile for " + spec); return; }
+        String before = topActivity();
+        Tiles.method(tile.getClass(), "longClick").invoke(tile);
+        out.line("LONGPRESS tile " + spec);
+        h.postDelayed(new OpenIfNothing(tile, before), 700);
+    }
+
+    /** longClick() only dismisses the stock shade: if no activity appeared, start the tile's own long click intent. */
+    private final class OpenIfNothing implements Runnable {
+        private final Object tile;
+        private final String before;
+        OpenIfNothing(Object tile, String before) { this.tile = tile; this.before = before; }
+        @Override public void run() {
+            try {
+                String now = topActivity();
+                if (now != null && !now.equals(before)) { owner.closeForActivity("long press opened " + now); return; }
+                Intent i = (Intent) Tiles.method(tile.getClass(), "getLongClickIntent").invoke(tile);
+                if (i == null) { out.line("LONGPRESS tile has no settings page"); return; }
+                sysui.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                owner.closeForActivity("long press intent " + i.getAction());
+            } catch (Throwable t) { out.line("LONGPRESS intent FAILED: " + Stage4.chain(t)); }
+        }
     }
 
     /** The tile opens Settings behind our status bar window: close the panel when the top activity changed. */

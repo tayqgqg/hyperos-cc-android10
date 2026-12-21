@@ -132,7 +132,7 @@ final class Live {
     private final class FixCards implements Runnable {
         @Override public void run() {
             if (cardsDone || !shown || new File(filesDir, "hypercc_nocards").exists()) return;
-            cardsDone = new Cards(out, plugin).fix(content, view) || ++cardTries >= 3;
+            cardsDone = new Cards(sysui, out, plugin).fix(content, view) || ++cardTries >= 3;
         }
     }
 

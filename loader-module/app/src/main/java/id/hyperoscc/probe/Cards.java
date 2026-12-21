@@ -13,15 +13,46 @@ import java.util.LinkedList;
 import java.util.Map;
 
 /**
- * v0.39.22: WiFi, mobile data and Bluetooth are not in the tile grid. The plugin shows them as "cards", which it creates through
- * MiuiQSHost.getQsFactories() (read from the APK; the grid uses getTiles()). If cards are missing, give QSController a host whose
- * extra factory returns the real tile from getTiles(), then let QSCardsController build the cards again.
+ * v0.39.23: SystemUI's tile list has no wifi, cell or bt (v0.39.22 log), because MIUI 12 draws them outside that list. Create them in the
+ * real QSTileHost just long enough for the bridge to wrap them, then hand the wrapped tiles to the plugin: wifi and cell as "cards"
+ * (QSController.host, getQsFactories), bt in the grid (QSListController.host, getTiles).
  */
 final class Cards {
+    private static final String[] EXTRA = { "bt", "wifi", "cell" };
+
+    private final android.content.Context sysui;
     private final Contract.Sink out;
     private final ClassLoader plugin;
 
-    Cards(Contract.Sink out, ClassLoader plugin) { this.out = out; this.plugin = plugin; }
+    Cards(android.content.Context sysui, Contract.Sink out, ClassLoader plugin) { this.sysui = sysui; this.out = out; this.plugin = plugin; }
+
+    /** Wrapped (plugin-side) versions of the EXTRA tiles. The real host's map is restored before returning. */
+    private ArrayList<Object> extras(Object bridge) throws Exception {
+        Object real = Tiles.realHost(sysui);
+        Map<String, Object> map = Tiles.map(real);
+        ArrayList<String> added = new ArrayList<String>();
+        ArrayList<Object> result = new ArrayList<Object>();
+        try {
+            for (String s : EXTRA) {
+                if (map.containsKey(s)) continue;
+                try {
+                    Object tile = Tiles.create(real, s);
+                    if (tile == null) { out.line("CARDS SystemUI cannot create " + s); continue; }
+                    map.put(s, tile);
+                    added.add(s);
+                } catch (Throwable t) { out.line("CARDS create " + s + " FAILED: " + Stage4.chain(t)); }
+            }
+            Collection<?> all = (Collection<?>) call(bridge, "getTiles");
+            for (String s : EXTRA) for (Object t : all.toArray()) if (s.equals(spec(t))) result.add(t);
+        } finally {
+            for (String s : added) { Object tile = map.remove(s); REAL.put(s, tile); }
+        }
+        out.line("CARDS created " + added + ", wrapped " + result.size());
+        return result;
+    }
+
+    /** Real SystemUI tiles that are not in the host's map, for long press. */
+    static final Map<String, Object> REAL = new java.util.HashMap<String, Object>();
 
     /** Main thread. Returns true when there is nothing more to try. */
     boolean fix(Object content, Object view) {
@@ -33,50 +64,79 @@ final class Cards {
             Collection<?> specs = (Collection<?>) call(qs, "getCardStyleTileSpecs");
             Field hostField = field(qs.getClass(), "host");
             Object host = hostField.get(qs);
-            Collection<?> tiles = (Collection<?>) call(host, "getTiles");
-            StringBuilder all = new StringBuilder();
-            for (Object t : tiles) all.append(spec(t)).append(' ');
             Collection<?> records = (Collection<?>) get(cards, "cardRecords");
-            out.line("CARDS wanted=" + specs + " built=" + records.size() + " hostTiles=[" + all + "]");
-            try { out.line("CARDS available=" + call(cards, "available")); } catch (Throwable t) { out.line("CARDS available FAILED: " + t); }
-            if (records.size() >= specs.size()) return true;
+            out.line("CARDS wanted=" + specs + " built=" + records.size());
+            ArrayList<Object> extra = extras(host);
+            if (extra.isEmpty()) return false;
             Class<?> factoryType = plugin.loadClass("com.android.systemui.plugins.qs.QSFactory");
-            Object factory = Proxy.newProxyInstance(factoryType.getClassLoader(), new Class<?>[] { factoryType }, new Factory(host));
+            Object factory = Proxy.newProxyInstance(factoryType.getClassLoader(), new Class<?>[] { factoryType }, new Factory(extra));
             Class<?> hostType = hostField.getType();
-            hostField.set(qs, Proxy.newProxyInstance(hostType.getClassLoader(), new Class<?>[] { hostType }, new Host(host, factory)));
+            hostField.set(qs, Proxy.newProxyInstance(hostType.getClassLoader(), new Class<?>[] { hostType }, new Host(host, factory, null)));
             call(cards, "createCardTiles");
             call(cards, "distributeTiles");
             call(cards, "onStart"); // startListening on the new records
             records = (Collection<?>) get(cards, "cardRecords");
             out.line("CARDS rebuilt: " + records.size() + " of " + specs.size());
+            addToGrid(content, view, extra);
             return true;
         } catch (Throwable t) { out.line("CARDS FAILED: " + Stage4.chain(t)); return true; }
     }
 
+    /** The grid has its own reference to the host. It skips the specs that are shown as cards. */
+    private void addToGrid(Object content, Object view, ArrayList<Object> extra) {
+        try {
+            Object list = search(new Object[] { content, view }, ".panel.main.qs.QSListController");
+            if (list == null) { out.line("CARDS list controller not found"); return; }
+            Field hostField = field(list.getClass(), "host");
+            Object host = hostField.get(list);
+            Class<?> hostType = hostField.getType();
+            hostField.set(list, Proxy.newProxyInstance(hostType.getClassLoader(), new Class<?>[] { hostType }, new Host(host, null, extra)));
+            for (Method m : list.getClass().getDeclaredMethods()) {
+                if (!m.getName().equals("distributeTiles")) continue;
+                Class<?>[] p = m.getParameterTypes();
+                Object[] args = new Object[p.length];
+                for (int i = 0; i < p.length; i++) if (p[i] == boolean.class) args[i] = false;
+                m.setAccessible(true);
+                m.invoke(list, args);
+                out.line("CARDS grid redistributed");
+                return;
+            }
+            out.line("CARDS distributeTiles not found");
+        } catch (Throwable t) { out.line("CARDS grid FAILED: " + Stage4.chain(t)); }
+    }
+
     private static final class Host implements InvocationHandler {
         private final Object real, factory;
-        Host(Object real, Object factory) { this.real = real; this.factory = factory; }
+        private final ArrayList<Object> extra;
+        Host(Object real, Object factory, ArrayList<Object> extra) { this.real = real; this.factory = factory; this.extra = extra; }
         @Override public Object invoke(Object self, Method m, Object[] args) throws Throwable {
             if (m.getDeclaringClass() == Object.class) return objectMethod(self, m, args);
             Object r;
             try { m.setAccessible(true); r = m.invoke(real, args); }
             catch (InvocationTargetException e) { throw e.getCause(); }
-            if (!m.getName().equals("getQsFactories")) return r;
             ArrayList<Object> list = new ArrayList<Object>();
-            if (r instanceof Collection) list.addAll((Collection<?>) r);
-            list.add(factory); // last: a real factory wins
-            return list;
+            if (factory != null && m.getName().equals("getQsFactories")) {
+                if (r instanceof Collection) list.addAll((Collection<?>) r);
+                list.add(factory); // last: a real factory wins
+                return list;
+            }
+            if (extra != null && m.getName().equals("getTiles")) {
+                list.addAll(extra);
+                list.addAll((Collection<?>) r);
+                return list;
+            }
+            return r;
         }
     }
 
     private final class Factory implements InvocationHandler {
-        private final Object host;
-        Factory(Object host) { this.host = host; }
+        private final ArrayList<Object> tiles;
+        Factory(ArrayList<Object> tiles) { this.tiles = tiles; }
         @Override public Object invoke(Object self, Method m, Object[] args) throws Throwable {
             if (m.getDeclaringClass() == Object.class) return objectMethod(self, m, args);
             if (m.getName().equals("createTile") && args != null && args.length == 1) {
-                for (Object t : (Collection<?>) call(host, "getTiles")) if (args[0].equals(spec(t))) return t;
-                out.line("CARDS no host tile for " + args[0]);
+                for (Object t : tiles) if (args[0].equals(spec(t))) return t;
+                out.line("CARDS no tile for " + args[0]);
             }
             return null;
         }
