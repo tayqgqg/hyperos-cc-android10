@@ -90,6 +90,7 @@ final class Live {
             if (root == null) root = new LiveRoot(sysui);
             root.removeAllViews();
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+            applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                     | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT);
@@ -187,6 +188,58 @@ final class Live {
         if (!added) return;
         try { wm.removeViewImmediate(root != null ? root : view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
         added = false;
+        if (root != null) root.setBackground(null);
+    }
+
+    // v0.39.18: Android 10 has no window blur. Take one screenshot as the panel opens, blur a small copy and put it behind the plugin view
+    // (which already dims by 40%). The picture does not move while the panel is open. Disable with files/hypercc_noblur.
+    private void applyBackdrop() {
+        root.setBackground(null);
+        if (new File(filesDir, "hypercc_noblur").exists()) return;
+        try {
+            long t0 = System.currentTimeMillis();
+            android.view.Display d = wm.getDefaultDisplay();
+            if (d.getRotation() != android.view.Surface.ROTATION_0) return; // portrait only for now
+            android.graphics.Point size = new android.graphics.Point();
+            d.getRealSize(size);
+            int w = size.x / 8, hh = size.y / 8;
+            android.graphics.Bitmap shot = (android.graphics.Bitmap) Class.forName("android.view.SurfaceControl")
+                    .getMethod("screenshot", android.graphics.Rect.class, int.class, int.class, int.class)
+                    .invoke(null, new android.graphics.Rect(), w, hh, 0);
+            if (shot == null) { out.line("BLUR screenshot returned null"); return; }
+            android.graphics.Bitmap soft = shot.copy(android.graphics.Bitmap.Config.ARGB_8888, true); // the shot is a hardware bitmap
+            int[] px = new int[w * hh], tmp = new int[w * hh];
+            soft = android.graphics.Bitmap.createScaledBitmap(soft, w, hh, true); // in case the shot came back in another size
+            soft.getPixels(px, 0, w, 0, 0, w, hh);
+            for (int pass = 0; pass < 3; pass++) {
+                boxBlur(px, tmp, w, hh, 1, w, 4);  // rows
+                boxBlur(tmp, px, hh, w, w, 1, 4);  // columns
+            }
+            soft.setPixels(px, 0, w, 0, 0, w, hh);
+            android.graphics.drawable.BitmapDrawable bg = new android.graphics.drawable.BitmapDrawable(sysui.getResources(), soft);
+            root.setBackground(bg);
+            android.animation.ObjectAnimator.ofInt(bg, "alpha", 0, 255).setDuration(220).start();
+            if (opens <= 3) out.line("BLUR backdrop " + w + "x" + hh + " in " + (System.currentTimeMillis() - t0) + " ms");
+        } catch (Throwable t) { out.line("BLUR FAILED: " + Stage4.chain(t)); }
+    }
+
+    /** One box blur pass over lines of length len: step is the distance inside a line, stride between lines. Edges repeat. */
+    private static void boxBlur(int[] in, int[] outPx, int len, int lines, int step, int stride, int r) {
+        int n = 2 * r + 1;
+        for (int l = 0; l < lines; l++) {
+            int base = l * stride, red = 0, green = 0, blue = 0;
+            for (int i = -r; i <= r; i++) {
+                int c = in[base + Math.max(0, Math.min(len - 1, i)) * step];
+                red += (c >> 16) & 255; green += (c >> 8) & 255; blue += c & 255;
+            }
+            for (int i = 0; i < len; i++) {
+                outPx[base + i * step] = 0xFF000000 | (red / n) << 16 | (green / n) << 8 | (blue / n);
+                int add = in[base + Math.min(len - 1, i + r + 1) * step], sub = in[base + Math.max(0, i - r) * step];
+                red += ((add >> 16) & 255) - ((sub >> 16) & 255);
+                green += ((add >> 8) & 255) - ((sub >> 8) & 255);
+                blue += (add & 255) - (sub & 255);
+            }
+        }
     }
 
     private void call(String name, boolean a, boolean b) {
