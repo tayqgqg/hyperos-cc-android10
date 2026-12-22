@@ -1,1 +1,1 @@
-Probe v0.39.96: music pill (MusicIsland) built into the module
+Probe v0.39.97: merge music pill source (fixes ClassNotFound under Vector)

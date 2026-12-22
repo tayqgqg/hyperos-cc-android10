@@ -5,5 +5,12 @@
         <meta-data android:name="xposeddescription" android:value="Stage 1 probe: loads MIUISystemUIPlugin into SystemUI and logs what is missing (read-only)"/>
         <meta-data android:name="xposedminversion" android:value="93"/>
         <meta-data android:name="xposedscope" android:resource="@array/xposed_scope"/>
+        <meta-data android:name="xposedsharedprefs" android:value="true"/>
+        <activity android:name="com.example.musicisland.SettingsActivity" android:exported="true" android:label="Pil Musik">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
