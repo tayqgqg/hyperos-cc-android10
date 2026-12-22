@@ -1190,74 +1190,28 @@ final class Live {
             }
         }
 
-        /** Puts the plugin's main panel back to NORMAL mode, which ends the edit. */
+        /** Puts the plugin's main panel back to NORMAL mode through MainPanelModeController.changeMode (names from the v0.39.77 log). */
         private void finishEdit() {
             try {
-                View tile = LongPress.findEditing(view);
-                Object mode = tile == null ? null : fieldValue(tile, "mode");
-                if (!(mode instanceof Enum)) { out.line("EDIT done: tile mode not found"); return; }
-                Class<?> type = ((Enum<?>) mode).getDeclaringClass();
-                Object normal = null;
-                for (Object c : type.getEnumConstants()) if ("NORMAL".equals(((Enum<?>) c).name())) normal = c;
-                Cards finder = new Cards(sysui, out, plugin);
-                Object[] roots = { content, view };
-                Object owner = finder.search(roots, ".devicecontrol.DeviceControlsEntryController");
-                java.util.ArrayList<Object> targets = new java.util.ArrayList<Object>();
-                // v0.39.77: the field holds a dagger Lazy (v0.39.76 log: E0.d with get()), the controller is behind it
-                if (owner != null) targets.add(unwrapLazy(fieldValue(owner, "mainPanelModeController")));
-                targets.add(finder.search(roots, ".panel.main.MainPanelModeController"));
-                targets.add(finder.search(roots, ".panel.main.MainPanelController"));
-                if (normal == null) { out.line("EDIT done: no NORMAL in " + type.getName()); return; }
-                for (Object target : targets) if (target != null && changeMode(target, type, normal)) return;
-                for (Object target : targets) {
-                    if (target == null) continue;
-                    StringBuilder sb = new StringBuilder("EDIT done: no working method (mode=" + type.getName() + ") on " + target.getClass().getName() + ":");
-                    for (java.lang.reflect.Method m : target.getClass().getDeclaredMethods()) sb.append(' ').append(m.getName()).append(java.util.Arrays.toString(m.getParameterTypes()));
-                    out.line(sb.toString());
+                Object controller = new Cards(sysui, out, plugin).search(new Object[] { content, view }, ".panel.main.MainPanelModeController");
+                if (controller == null) { out.line("EDIT done: mode controller not found"); return; }
+                for (java.lang.reflect.Method m : controller.getClass().getDeclaredMethods()) {
+                    if (!m.getName().equals("changeMode$default")) continue;
+                    // static: (controller, mode, level, flag, mask, null); mask 6 = use the plugin's defaults for level and flag
+                    Class<?>[] p = m.getParameterTypes();
+                    Object normal = null;
+                    for (Object c : p[1].getEnumConstants()) if ("NORMAL".equals(((Enum<?>) c).name())) normal = c;
+                    m.setAccessible(true);
+                    m.invoke(null, controller, normal, 0, false, 6, null);
+                    java.lang.reflect.Method mode = controller.getClass().getDeclaredMethod("getMode");
+                    mode.setAccessible(true);
+                    out.line("EDIT done: changeMode(NORMAL), mode=" + mode.invoke(controller));
+                    return;
                 }
+                out.line("EDIT done: changeMode$default not found");
             } catch (Throwable t) { out.line("EDIT done FAILED: " + Stage4.chain(t)); }
         }
 
-        /** Calls a method taking the mode (plus optional booleans, passed false); true once edit mode has ended. */
-        private boolean changeMode(Object target, Class<?> type, Object normal) {
-            for (Class<?> c = target.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
-                    Class<?>[] p = m.getParameterTypes();
-                    if (p.length == 0 || p[0] != type || m.getReturnType() != void.class || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-                    Object[] args = new Object[p.length];
-                    args[0] = normal;
-                    boolean usable = true;
-                    for (int i = 1; i < p.length; i++) { if (p[i] == boolean.class) args[i] = false; else usable = false; }
-                    if (!usable) continue;
-                    try {
-                        m.setAccessible(true);
-                        m.invoke(target, args);
-                        out.line("EDIT done: " + c.getName() + "." + m.getName() + "(NORMAL), stillEditing=" + editing());
-                        if (!editing()) return true;
-                    } catch (Throwable t) { out.line("EDIT done: " + m.getName() + " FAILED: " + Stage4.chain(t)); }
-                }
-            }
-            return false;
-        }
-
-        private Object unwrapLazy(Object o) {
-            if (o == null) return null;
-            try {
-                java.lang.reflect.Method get = o.getClass().getMethod("get");
-                get.setAccessible(true);
-                Object inner = get.invoke(o);
-                return inner == null ? o : inner;
-            } catch (NoSuchMethodException notLazy) { return o;
-            } catch (Throwable t) { out.line("EDIT done: Lazy.get FAILED: " + Stage4.chain(t)); return o; }
-        }
-
-        private Object fieldValue(Object o, String name) throws IllegalAccessException {
-            for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
-                try { java.lang.reflect.Field f = c.getDeclaredField(name); f.setAccessible(true); return f.get(o); }
-                catch (NoSuchFieldException ignored) { }
-            }
-            return null;
-        }
 
         /** v0.39.31: swipe up closes the panel and follows the finger. True = the touch belongs to us. */
         private boolean closeDrag(MotionEvent e) {

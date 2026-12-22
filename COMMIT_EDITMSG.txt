@@ -1,1 +1,1 @@
-Probe v0.39.77: check button unwraps the Lazy mode controller to leave edit mode
+Probe v0.39.78: check button calls MainPanelModeController.changeMode(NORMAL)
