@@ -33,7 +33,6 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
     /** A round or pill button; "on" is re-read a few times per second. */
     private abstract class Button {
         TextView view;
-        boolean round;
         abstract boolean on();
         abstract void press();
         void update() {
@@ -75,7 +74,7 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
             paint.setColor(0x44FFFFFF); c.drawRect(0, 0, w, h, paint);
             paint.setColor(0xFFFFFFFF); c.drawRect(0, h * (1f - value), w, h, paint);
             c.restore();
-            drawIcon(c, paint, icon, w / 2f, h - 30 * d, 11 * d);
+            if (icon != NONE) drawIcon(c, paint, icon, w / 2f, h - 30 * d, 11 * d, 0xFF2B7BFF);
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
@@ -121,24 +120,31 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
     }
 
     private void brightnessPanel(LinearLayout column) {
-        Bar bar = new Bar(SUN, -1);
+        View sun = new View(sysui) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas c) { drawIcon(c, paint, SUN, getWidth() / 2f, getHeight() / 2f, 16 * d, 0xFFFFFFFF); }
+        };
+        LinearLayout.LayoutParams top = new LinearLayout.LayoutParams(dp(48), dp(48));
+        top.bottomMargin = dp(20);
+        column.addView(sun, top);
+        Bar bar = new Bar(NONE, -1);
         bars.add(bar);
         column.addView(bar, new LinearLayout.LayoutParams(dp(120), dp(320)));
         LinearLayout row = row(column, 36);
-        round(row, "Otomatis", new Button() {
+        round(row, AUTO, "Kecerahan", new Button() {
             boolean on() { return Settings.System.getInt(sysui.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1; }
             void press() { Settings.System.putInt(sysui.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, on() ? 0 : 1); }
         });
         // v0.39.87: prefer SystemUI's own dark mode tile; UiModeManager only when there is none
         Button dark = tileButton("night");
-        if (dark != null) round(row, "Gelap", dark);
-        else round(row, "Gelap", new Button() {
+        if (dark != null) round(row, DARK, "Mode Gelap", dark);
+        else round(row, DARK, "Mode Gelap", new Button() {
             private final UiModeManager ui = (UiModeManager) sysui.getSystemService(Context.UI_MODE_SERVICE);
             boolean on() { return ui.getNightMode() == UiModeManager.MODE_NIGHT_YES; }
             void press() { ui.setNightMode(on() ? UiModeManager.MODE_NIGHT_NO : UiModeManager.MODE_NIGHT_YES); }
         });
         Button reading = tileButton("papermode");
-        if (reading != null) round(row, "Baca", reading);
+        if (reading != null) round(row, BOOK, "Mode Baca", reading);
     }
 
     private void volumePanel(LinearLayout column) {
@@ -160,11 +166,7 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
     /** Round icon button plus "slide to set a timer". */
     private void timerRow(LinearLayout column, int icon, Button b, boolean zen) {
         LinearLayout row = row(column, 12);
-        Toggle toggle = new Toggle(icon, b);
-        toggle.setOnClickListener(this);
-        b.view = toggle;
-        buttons.add(b);
-        row.addView(toggle, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        row.addView(toggle(icon, b, false), new LinearLayout.LayoutParams(dp(56), dp(56)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(56), 1f);
         lp.leftMargin = dp(12);
         row.addView(new TimerBar(b, zen), lp);
@@ -173,10 +175,14 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
     private final class Toggle extends TextView {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int icon;
-        private final Button button;
-        Toggle(int icon, Button button) { super(sysui); this.icon = icon; this.button = button; }
+        private final boolean pill;
+        Toggle(int icon, Button button, boolean pill) { super(sysui); this.icon = icon; this.pill = pill; }
         @Override protected void onDraw(Canvas c) {
-            drawIcon(c, paint, icon, getWidth() / 2f, getHeight() / 2f, 11 * d);
+            int color = getCurrentTextColor();
+            float x = pill ? 30 * d : getWidth() / 2f, y = getHeight() / 2f;
+            if (pill) { paint.setStyle(Paint.Style.FILL); paint.setColor(color == 0xFFFFFFFF ? 0x33FFFFFF : 0x22000000); c.drawCircle(x, y, 21 * d, paint); }
+            drawIcon(c, paint, icon, x, y, 11 * d, color);
+            super.onDraw(c);
         }
         @Override public void setBackground(android.graphics.drawable.Drawable bg) { super.setBackground(bg); invalidate(); }
     }
@@ -208,7 +214,7 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
                 if (act == MotionEvent.ACTION_UP && minutes > 0) {
                     try {
                         if (zen) zen(1, minutes);
-                        else { if (!button.on()) button.press(); muteFor(sysui, out, minutes); }
+                        else { if (!button.on()) button.press(); muteFor(sysui, out, minutes * 60000L); }
                         out.line("CONTROL timer " + (zen ? "dnd " : "mute ") + minutes + " min");
                     } catch (Throwable t) { out.line("CONTROL timer FAILED: " + Stage4.chain(t)); }
                 }
@@ -234,9 +240,9 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
     private static final Handler MAIN = new Handler(android.os.Looper.getMainLooper());
     private static Runnable muteEnd;
 
-    private static void muteFor(Context sysui, Contract.Sink out, int minutes) throws java.io.IOException {
+    private static void muteFor(Context sysui, Contract.Sink out, long millis) throws java.io.IOException {
         java.io.FileWriter w = new java.io.FileWriter(new java.io.File(sysui.getFilesDir(), "hypercc_mute_until"));
-        try { w.write(String.valueOf(System.currentTimeMillis() + minutes * 60000L)); } finally { w.close(); }
+        try { w.write(String.valueOf(System.currentTimeMillis() + millis)); } finally { w.close(); }
         resume(sysui, out);
     }
 
@@ -265,10 +271,10 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
         } catch (Throwable t) { out.line("CONTROL mute timer FAILED: " + Stage4.chain(t)); }
     }
 
-    static final int SUN = 0, SPEAKER = 1, BELL = 2, CLOCK = 3, NOTIFY = 4, MOON = 5;
+    static final int NONE = -1, SUN = 0, SPEAKER = 1, BELL = 2, CLOCK = 3, NOTIFY = 4, MOON = 5, AUTO = 6, DARK = 7, BOOK = 8, BED = 9, BELL_OFF = 10, PLUS = 11;
 
-    private static void drawIcon(Canvas c, Paint p, int icon, float x, float y, float s) {
-        p.setColor(0xFF2B7BFF); p.setStyle(Paint.Style.FILL); p.setStrokeWidth(s * 0.22f); p.setStrokeCap(Paint.Cap.ROUND);
+    private static void drawIcon(Canvas c, Paint p, int icon, float x, float y, float s, int color) {
+        p.setColor(color); p.setStyle(Paint.Style.FILL); p.setStrokeWidth(s * 0.22f); p.setStrokeCap(Paint.Cap.ROUND);
         Path path = new Path();
         if (icon == SUN) {
             c.drawCircle(x, y, s * 0.45f, p);
@@ -282,12 +288,13 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
             c.drawPath(path, p);
             p.setStyle(Paint.Style.STROKE);
             c.drawArc(new RectF(x - s * 0.1f, y - s * 0.65f, x + s, y + s * 0.65f), -50, 100, false, p);
-        } else if (icon == BELL) {
+        } else if (icon == BELL || icon == BELL_OFF) {
             path.moveTo(x - s * 0.9f, y + s * 0.55f); path.lineTo(x - s * 0.6f, y + s * 0.2f); path.lineTo(x - s * 0.6f, y - s * 0.2f);
             path.cubicTo(x - s * 0.6f, y - s, x + s * 0.6f, y - s, x + s * 0.6f, y - s * 0.2f);
             path.lineTo(x + s * 0.6f, y + s * 0.2f); path.lineTo(x + s * 0.9f, y + s * 0.55f); path.close();
             c.drawPath(path, p);
             c.drawCircle(x, y + s * 0.8f, s * 0.22f, p);
+            if (icon == BELL_OFF) c.drawLine(x - s * 0.9f, y - s * 0.9f, x + s * 0.9f, y + s * 0.9f, p);
         } else if (icon == CLOCK) {
             p.setStyle(Paint.Style.STROKE);
             c.drawCircle(x, y + s * 0.1f, s * 0.75f, p);
@@ -296,6 +303,28 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
         } else if (icon == NOTIFY) {
             c.drawRoundRect(x - s * 0.85f, y - s * 0.6f, x + s * 0.6f, y + s * 0.85f, s * 0.35f, s * 0.35f, p);
             c.drawCircle(x + s * 0.7f, y - s * 0.7f, s * 0.3f, p);
+        } else if (icon == AUTO) {
+            for (int i = 0; i < 8; i++) {
+                float cos = (float) Math.cos(i * Math.PI / 4), sin = (float) Math.sin(i * Math.PI / 4);
+                c.drawLine(x + cos * s * 0.85f, y + sin * s * 0.85f, x + cos * s * 1.15f, y + sin * s * 1.15f, p);
+            }
+            p.setStyle(Paint.Style.STROKE); c.drawCircle(x, y, s * 0.6f, p);
+            p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(s * 0.85f); p.setFakeBoldText(true);
+            c.drawText("A", x, y + s * 0.3f, p);
+        } else if (icon == DARK) {
+            p.setStyle(Paint.Style.STROKE); c.drawCircle(x, y, s * 0.95f, p);
+            p.setStyle(Paint.Style.FILL); c.drawArc(new RectF(x - s * 0.55f, y - s * 0.55f, x + s * 0.55f, y + s * 0.55f), -90, 180, true, p);
+        } else if (icon == BOOK) {
+            c.drawRoundRect(x - s, y - s * 0.75f, x - s * 0.08f, y + s * 0.75f, s * 0.2f, s * 0.2f, p);
+            c.drawRoundRect(x + s * 0.08f, y - s * 0.75f, x + s, y + s * 0.75f, s * 0.2f, s * 0.2f, p);
+        } else if (icon == BED) {
+            c.drawLine(x - s, y - s * 0.7f, x - s, y + s * 0.7f, p);
+            c.drawRect(x - s, y + s * 0.05f, x + s, y + s * 0.4f, p);
+            c.drawLine(x + s, y + s * 0.2f, x + s, y + s * 0.7f, p);
+            c.drawCircle(x - s * 0.55f, y - s * 0.25f, s * 0.22f, p);
+            c.drawRoundRect(x - s * 0.2f, y - s * 0.4f, x + s, y + s * 0.1f, s * 0.2f, s * 0.2f, p);
+        } else if (icon == PLUS) {
+            c.drawLine(x - s * 0.8f, y, x + s * 0.8f, y, p); c.drawLine(x, y - s * 0.8f, x, y + s * 0.8f, p);
         } else {
             path.addCircle(x, y, s * 0.9f, Path.Direction.CW);
             Path cut = new Path();
@@ -304,12 +333,13 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
             c.drawPath(path, p);
         }
         p.setStyle(Paint.Style.FILL);
+        p.setFakeBoldText(false);
     }
 
     private void focusPanel(LinearLayout column) {
         Button dnd = tileButton("quietmode"), mute = tileButton("mute");
-        if (dnd != null) pill(column, "\u263e   Jangan Ganggu", dnd);
-        pill(column, "Tidur (sampai 07.00)", new Button() {
+        if (dnd != null) pill(column, MOON, "Jangan Ganggu", dnd);
+        pill(column, BED, "Tidur (sampai 07.00)", new Button() {
             boolean on() { return zenMode(sysui) == 3; }
             void press() {
                 try {
@@ -324,8 +354,8 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
                 } catch (Exception e) { out.line("CONTROL sleep FAILED: " + Stage4.chain(e)); }
             }
         });
-        if (mute != null) pill(column, "Senyap", mute);
-        pill(column, "+   Pengaturan Fokus", new Button() {
+        if (mute != null) pill(column, BELL_OFF, "Senyap", mute);
+        pill(column, PLUS, "Pengaturan Fokus", new Button() {
             boolean on() { return false; }
             void press() { listener.openSettings("android.settings.ZEN_MODE_SETTINGS"); }
         });
@@ -367,27 +397,35 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
         return row;
     }
 
-    private void add(LinearLayout parent, String text, Button b, LinearLayout.LayoutParams lp) {
-        b.view = new TextView(sysui);
-        b.view.setText(text);
-        b.view.setTextSize(b.round ? 11 : 14);
-        b.view.setGravity(Gravity.CENTER);
-        b.view.setOnClickListener(this);
+    private Toggle toggle(int icon, Button b, boolean pill) {
+        Toggle t = new Toggle(icon, b, pill);
+        t.setOnClickListener(this);
+        b.view = t;
         buttons.add(b);
-        parent.addView(b.view, lp);
+        return t;
     }
 
-    private void round(LinearLayout row, String text, Button b) {
-        b.round = true;
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(68), dp(68));
-        lp.setMargins(dp(10), 0, dp(10), 0);
-        add(row, text, b, lp);
+    private void round(LinearLayout row, int icon, String caption, Button b) {
+        LinearLayout cell = new LinearLayout(sysui);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.addView(toggle(icon, b, false), new LinearLayout.LayoutParams(dp(60), dp(60)));
+        TextView text = new TextView(sysui);
+        text.setText(caption); text.setTextSize(11); text.setTextColor(0xFFFFFFFF); text.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams below = new LinearLayout.LayoutParams(-2, -2);
+        below.topMargin = dp(8);
+        cell.addView(text, below);
+        row.addView(cell, new LinearLayout.LayoutParams(dp(92), -2));
     }
 
-    private void pill(LinearLayout column, String text, Button b) {
+    private void pill(LinearLayout column, int icon, String text, Button b) {
+        Toggle t = toggle(icon, b, true);
+        t.setText(text); t.setTextSize(14);
+        t.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        t.setPadding(dp(62), 0, dp(12), 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(56));
-        lp.topMargin = dp(12);
-        add(column, text, b, lp);
+        lp.topMargin = dp(10);
+        column.addView(t, lp);
     }
 
     private int dp(int v) { return Math.round(v * d); }

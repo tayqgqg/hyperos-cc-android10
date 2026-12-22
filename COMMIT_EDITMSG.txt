@@ -1,1 +1,1 @@
-Probe v0.39.80: editable 2x2 connectivity card in the grid
+Probe v0.39.90: icons for the brightness and focus panels as in the reference video
