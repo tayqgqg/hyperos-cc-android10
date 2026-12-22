@@ -38,6 +38,9 @@ final class Island {
                     last = now;
                     IslandController.setPanelOpen(now);
                 }
+                try {
+                    PillSheet.chip(l != null && l.editingNow() ? l : null);
+                } catch (Throwable t) { XposedBridge.log("HyperCC: pill chip: " + t); }
                 h.postDelayed(this, 250);
             }
         });

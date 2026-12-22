@@ -1,6 +1,5 @@
 package com.example.musicisland;
 
-import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.RemoteInput;
@@ -63,7 +62,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-import de.robv.android.xposed.XSharedPreferences;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
@@ -94,7 +92,7 @@ public class IslandController {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private MediaSessionManager msm;
-    private KeyguardManager km;
+    private Object km; // never name the keyguard class here, see keyguardLocked()
 
     private Cfg cfg = new Cfg();
 
@@ -232,7 +230,7 @@ public class IslandController {
         try {
             wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
             msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
-            km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+            km = ctx.getSystemService(Context.KEYGUARD_SERVICE);
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             if (pm != null) screenOn = pm.isInteractive();
             portrait = ctx.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
@@ -257,12 +255,13 @@ public class IslandController {
         }
     }
 
+    private SharedPreferences prefs() {
+        return ctx.createDeviceProtectedStorageContext().getSharedPreferences("hypercc_pill", Context.MODE_PRIVATE);
+    }
+
     private Cfg loadCfg() {
         try {
-            XSharedPreferences p = new XSharedPreferences(Cfg.PKG, Cfg.FILE);
-            p.makeWorldReadable();
-            p.reload();
-            return Cfg.from(p);
+            return Cfg.from(prefs());
         } catch (Throwable t) {
             log("gagal baca pengaturan: " + t);
             return new Cfg();
@@ -436,7 +435,7 @@ public class IslandController {
     private boolean allowedNow() {
         boolean locked = false;
         try {
-            locked = km != null && km.isKeyguardLocked();
+            locked = keyguardLocked();
         } catch (Throwable ignored) {
         }
         return started && screenOn && !locked && !(cfg.hideLandscape && !portrait);
@@ -2114,6 +2113,56 @@ public class IslandController {
         if (i != null) i.handler.post(i.applyRunnable);
     }
 
+    // ---- tuning sheet (PillSheet); call on the main thread
+
+    public static boolean ready() { return instance != null && instance.cfg != null; }
+    public static int offsetDp() { return instance.cfg.offsetDp; }
+    public static int widthDp() { return instance.cfg.pillWidthDp; }
+
+    /** Keeps the pill on screen (also without music) while the sheet is open. */
+    public static void preview(boolean on) {
+        IslandController i = instance;
+        i.previewUntil = on ? SystemClock.uptimeMillis() + 600000L : 0L;
+        i.applyVisibility();
+    }
+
+    public static void tune(int offsetDp, int widthDp) {
+        IslandController i = instance;
+        i.cfg.offsetDp = offsetDp;
+        i.cfg.pillWidthDp = widthDp;
+        if (i.lp != null) i.lp.y = i.statusBarHeight() + i.dp(offsetDp);
+        i.updatePillTarget();
+        i.wSpring.snap(i.wSpring.target);
+        i.settleWindow();
+        if (i.attached) {
+            i.wm.updateViewLayout(i.root, i.lp);
+            i.render();
+        }
+    }
+
+    public static void save() {
+        instance.prefs().edit().putInt(Cfg.K_OFFSET, offsetDp()).putInt(Cfg.K_PILL_W, widthDp()).apply();
+    }
+
+    public static void playPause() {
+        MediaController c = instance.current;
+        if (c == null) return;
+        if (instance.playing) c.getTransportControls().pause();
+        else c.getTransportControls().play();
+    }
+
+    /**
+     * Reflection on purpose: naming the keyguard service class in source drops the host-shims placeholder for its
+     * nested listener type from the APK, and the control center panel then fails to load.
+     */
+    private boolean keyguardLocked() {
+        try {
+            return km != null && Boolean.TRUE.equals(km.getClass().getMethod("isKeyguardLocked").invoke(km));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private void applyVisibility() {
         handler.removeCallbacks(applyRunnable);
         long now = SystemClock.uptimeMillis();
@@ -2130,7 +2179,7 @@ public class IslandController {
 
         boolean locked = false;
         try {
-            locked = km != null && km.isKeyguardLocked();
+            locked = keyguardLocked();
         } catch (Throwable ignored) {
         }
         boolean allowed = started && !panelOpen && screenOn && !locked && !(headsUp && cfg.avoidHeadsUp) && !(cfg.hideLandscape && !portrait);

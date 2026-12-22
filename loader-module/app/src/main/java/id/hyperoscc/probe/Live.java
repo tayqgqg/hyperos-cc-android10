@@ -37,6 +37,9 @@ final class Live {
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean shown;
     boolean panelShown() { return shown; }
+    boolean editingNow() { return shown && editing(); }
+    android.content.Context context() { return sysui; }
+    void closeForPill() { hide("pill settings"); }
     private boolean added;
     private View trigger;
     private int opens;

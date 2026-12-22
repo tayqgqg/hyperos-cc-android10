@@ -1,1 +1,1 @@
-Probe v0.39.97: merge music pill source (fixes ClassNotFound under Vector)
+Probe v0.39.99: fix panel not loading (pill code dropped the keyguard listener shim)
