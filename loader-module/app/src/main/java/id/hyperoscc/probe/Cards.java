@@ -85,7 +85,7 @@ final class Cards {
             ArrayList<Object> extra = extras(host);
             if (extra.isEmpty()) return false;
             Class<?> hostType = hostField.getType();
-            hostField.set(list, Proxy.newProxyInstance(hostType.getClassLoader(), new Class<?>[] { hostType }, new Host(host, extra)));
+            hostField.set(list, Proxy.newProxyInstance(hostType.getClassLoader(), new Class<?>[] { hostType }, new Host(sysui, host, extra)));
             for (Method m : list.getClass().getDeclaredMethods()) {
                 if (!m.getName().equals("distributeTiles")) continue;
                 Class<?>[] p = m.getParameterTypes();
@@ -105,7 +105,10 @@ final class Cards {
     private static final class Host implements InvocationHandler {
         private final Object real;
         private final ArrayList<Object> extra;
-        Host(Object real, ArrayList<Object> extra) { this.real = real; this.extra = extra; }
+        Host(android.content.Context sysui, Object real, ArrayList<Object> extra) { this.sysui = sysui; this.real = real; this.extra = extra; }
+        private final android.content.Context sysui;
+        /** v0.39.73: added tiles the host no longer has after a restart. null = creation failed, not retried. */
+        private final Map<String, Object> created = new java.util.HashMap<String, Object>();
         private final java.io.File filesDir = new java.io.File("/data/user_de/0/com.android.systemui/files");
         private final Contract.Sink out = Cards.sink;
         @Override public Object invoke(Object self, Method m, Object[] args) throws Throwable {
@@ -119,11 +122,11 @@ final class Cards {
             ArrayList<Object> list = new ArrayList<Object>();
             for (Object t : extra) list.add(fix ? TileFix.wrap(t, out) : t);
             for (Object t : ((Collection<?>) r).toArray()) list.add(fix ? TileFix.wrap(t, out) : t);
-            return edited(list);
+            return edited(list, fix);
         }
 
         /** v0.39.72: order and removals from the last edit (files/hypercc_tiles). Without the file, or if nothing matches, everything. */
-        private ArrayList<Object> edited(ArrayList<Object> all) {
+        private synchronized ArrayList<Object> edited(ArrayList<Object> all, boolean fix) {
             java.io.File f = new java.io.File(filesDir, "hypercc_tiles");
             if (!f.exists()) return all;
             try {
@@ -134,12 +137,32 @@ final class Cards {
                 try {
                     for (String s = in.readLine(); s != null; s = in.readLine()) {
                         Object t = bySpec.remove(s);
-                        if (t != null) result.add(t);
+                        if (t == null && s.length() > 0) t = added(s, fix);
+                        if (t != null && !result.contains(t)) result.add(t);
                     }
                 } finally { in.close(); }
                 out.line("CARDS edited list: showing " + result.size() + " of " + all.size());
                 return result.isEmpty() ? all : result;
             } catch (Throwable t) { out.line("CARDS edited list FAILED: " + Stage4.chain(t)); return all; }
+        }
+
+        /** A tile that is in the saved list but not in the host's: create the real SystemUI tile again. */
+        private Object added(String s, boolean fix) {
+            if (created.containsKey(s)) return created.get(s);
+            Object result = null;
+            try {
+                Object tile = Tiles.create(Tiles.realHost(sysui), s);
+                if (tile == null) out.line("CARDS SystemUI cannot create added tile " + s);
+                else {
+                    try { Tiles.method(tile.getClass(), "setTileSpec", String.class).invoke(tile, s); }
+                    catch (Throwable t) { out.line("CARDS setTileSpec " + s + " FAILED: " + Stage4.chain(t)); }
+                    REAL.put(s, tile); // long press looks here
+                    result = fix ? TileFix.wrap(tile, out) : tile;
+                    out.line("CARDS restored added tile " + s);
+                }
+            } catch (Throwable t) { out.line("CARDS create added tile " + s + " FAILED: " + Stage4.chain(t)); }
+            created.put(s, result);
+            return result;
         }
     }
 

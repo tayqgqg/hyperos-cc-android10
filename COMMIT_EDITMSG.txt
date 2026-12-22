@@ -1,1 +1,1 @@
-Probe v0.39.72: keep the edited tile order and removals across SystemUI restarts
+Probe v0.39.73: recreate added tiles that the host drops after a SystemUI restart
