@@ -96,6 +96,7 @@ final class Live {
         try {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
             if (root == null) root = new LiveRoot(sysui);
+            root.dropExpanded();
             root.removeAllViews();
             cancelProgressAnim();
             dragOpen = drag;
@@ -287,6 +288,7 @@ final class Live {
     }
 
     private void removeNow() {
+        if (root != null) root.dropExpanded();
         if (!added && !rootAttached()) return; // v0.39.55: `added` can disagree with the window manager; trust the view
         try { wm.removeViewImmediate(root != null ? root : view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
         added = false;
@@ -1167,6 +1169,22 @@ final class Live {
 
         @Override public int sliderKind(View v) { return sliderBars.indexOf(findBar(v)); }
 
+        private ExpandedMedia expanded;
+
+        @Override public void expandMedia(View card) {
+            if (expanded != null || Media.instance == null) return;
+            try {
+                expanded = new ExpandedMedia(getContext(), Media.instance, card, view, new Runnable() {
+                    @Override public void run() { expanded = null; }
+                });
+                addView(expanded, new FrameLayout.LayoutParams(-1, -1));
+                out.line("MEDIA expanded");
+            } catch (Throwable t) { expanded = null; out.line("MEDIA expand FAILED: " + Stage4.chain(t)); }
+        }
+
+        /** Remove the large player at once (the panel window is going away). */
+        void dropExpanded() { if (expanded != null) expanded.remove(); }
+
         @Override protected void onDetachedFromWindow() {
             longPress.stop();
             super.onDetachedFromWindow();
@@ -1175,6 +1193,11 @@ final class Live {
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             boolean r = false;
             int act = e.getActionMasked();
+            if (expanded != null) { // the large player owns every touch: no close drag, long press or plugin fallback
+                fingerDown = act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL;
+                try { super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("MEDIA expanded touch FAILED: " + Stage4.chain(t)); }
+                return true;
+            }
             if (act == MotionEvent.ACTION_DOWN) { fingerDown = true; userTouched = true; }
             else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) fingerDown = false;
             try { if (closeDrag(e)) return true; } catch (Throwable t) { cTaking = false; out.line("DRAG close FAILED: " + Stage4.chain(t)); }
@@ -1201,7 +1224,7 @@ final class Live {
 
         @Override public boolean dispatchKeyEvent(KeyEvent e) {
             if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-                if (e.getAction() == KeyEvent.ACTION_UP) hide("back key");
+                if (e.getAction() == KeyEvent.ACTION_UP) { if (expanded != null) expanded.close(); else hide("back key"); }
                 return true;
             }
             return super.dispatchKeyEvent(e);

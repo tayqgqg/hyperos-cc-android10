@@ -341,7 +341,7 @@ final class Media {
             + (hit != null ? " view=" + hit.getClass().getSimpleName() + "/" + idName(hit) : "") + " session=" + current.getPackageName());
         long now = SystemClock.uptimeMillis();
         main.removeCallbacks(launchApp);
-        if (role == 0) { openApp(); return true; }
+        if (role == 0) return false; // not a button: the caller expands the card
         lastButton = now;
         try { view.performHapticFeedback(0); } catch (Throwable ignored) { }
         if (role == PLAY) { if (playing()) current.getTransportControls().pause(); else current.getTransportControls().play(); }
@@ -490,15 +490,15 @@ final class Media {
         }
     }
 
-    /** Long press on the card, and the device button: the sound output / volume panel. */
-    static boolean longPress() {
-        Media m = instance;
-        if (m == null) return false;
-        m.openOutput();
-        return true;
-    }
+    // v0.39.60: used by ExpandedMedia
+    MediaController session() { return current; }
+    boolean isPlaying() { return playing(); }
+    void toggle() { if (current != null) { if (playing()) current.getTransportControls().pause(); else current.getTransportControls().play(); } }
+    void step(boolean next) { if (current != null) skip(next); }
+    void launchPlayer() { openApp(); }
 
-    private void openOutput() {
+    /** The device button and the "..." of the large player: the sound output / volume panel. */
+    void openOutput() {
         String[] actions = { "android.settings.panel.action.VOLUME", "android.settings.SOUND_SETTINGS" };
         for (String a : actions) {
             try {

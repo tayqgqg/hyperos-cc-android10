@@ -1,8 +1,5 @@
-Probe v0.39.59: log the panel items and the raw slider changes
+Probe v0.39.60: media card expands into a large player
 
-- Live.logListItems: one LIVE item line per child of the main panel list (class, size, first label), first three lists only. Shows which
-  controllers (device controls, device center, media) the plugin actually puts in the panel, so API 30/33 shims target the real ones.
-- Live.pollUser: first 40 raw progress changes per bar are logged with pressed state and time, to tell whether the slider jumps come
-  from the bar itself or from our writes.
-- Device controls (android.service.controls.*) are still not shimmed: those classes do not exist on Android 10.
-- No behaviour change in the panel.
+- Tap (outside the buttons) or long press on the media card grows it into a large player: cover, title, position bar, previous/play/next, volume.
+- Tap outside or back shrinks it back. Tap the cover to open the player app; "..." opens the sound output panel.
+- New ExpandedMedia.java (plain Android views; the plugin's secondary media panel is not used).

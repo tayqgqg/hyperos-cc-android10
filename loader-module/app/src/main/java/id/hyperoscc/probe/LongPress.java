@@ -22,6 +22,8 @@ final class LongPress implements Runnable {
         void closeForActivity(String why);
         /** 0 brightness, 1 volume, -1 unknown. */
         int sliderKind(View sliderView);
+        /** v0.39.60: grow the media card into the large player. */
+        void expandMedia(View card);
     }
 
     private final Context sysui;
@@ -64,7 +66,8 @@ final class LongPress implements Runnable {
             // handle it ourselves (button under the finger, or open the playing app) and cancel the touch for the plugin.
             mediaDown = false;
             View t = target;
-            if (t != null && t.isAttachedToWindow() && Media.tap(t, e.getRawX(), e.getRawY())) {
+            if (t != null && t.isAttachedToWindow() && Media.instance != null) {
+                if (!Media.tap(t, e.getRawX(), e.getRawY())) owner.expandMedia(t);
                 MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
                 owner.cancelTouch(c);
                 c.recycle();
@@ -91,7 +94,7 @@ final class LongPress implements Runnable {
                 openSlider(owner.sliderKind(v));
                 return;
             }
-            if (name.equals("MediaPlayerPanel")) { Media.longPress(); return; }
+            if (name.equals("MediaPlayerPanel")) { if (Media.instance != null) owner.expandMedia(v); return; }
             String spec = specOf(v);
             if (spec != null) { longClickTile(spec); return; }
             String before = topActivity();
