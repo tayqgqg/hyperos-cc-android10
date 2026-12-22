@@ -1,1 +1,1 @@
-Probe v0.40.0: add missing SharedPreferences import
+Probe v0.41.0: all pill settings in the panel sheet, notification pill on by default

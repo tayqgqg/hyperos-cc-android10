@@ -57,7 +57,7 @@ final class Cfg {
     int cardWidthDp = 330;  // lebar kartu saat diperluas
     int cardHeightDp = 165; // tinggi kartu saat diperluas
     boolean gradient = true; // gradien warna dari sampul album
-    boolean notifPill = false;    // notifikasi heads-up ditampilkan sebagai pil
+    boolean notifPill = true;    // notifikasi heads-up ditampilkan sebagai pil
     int notifSec = 5;            // lama pil notifikasi tampil
     boolean hideInApp = true;    // pil musik hilang selagi aplikasi pemutarnya terbuka
     boolean notifExpand = true;  // geser ke bawah / tahan: perluas notifikasi (balas, aksi)

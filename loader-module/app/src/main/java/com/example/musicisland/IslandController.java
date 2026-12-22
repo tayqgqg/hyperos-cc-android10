@@ -2114,35 +2114,47 @@ public class IslandController {
         if (i != null) i.handler.post(i.applyRunnable);
     }
 
-    // ---- tuning sheet (PillSheet); call on the main thread
+    // ---- settings sheet (PillSheet); call on the main thread
 
     public static boolean ready() { return instance != null && instance.cfg != null; }
-    public static int offsetDp() { return instance.cfg.offsetDp; }
-    public static int widthDp() { return instance.cfg.pillWidthDp; }
+
+    public static SharedPreferences store() { return instance.prefs(); }
+
+    /** Re-reads the stored settings and rebuilds the pill. openCard = show the expanded card too. */
+    public static void refresh(boolean openCard) {
+        IslandController i = instance;
+        i.reload();
+        if (openCard) i.setExpanded(true);
+    }
 
     /** Keeps the pill on screen (also without music) while the sheet is open. */
     public static void preview(boolean on) {
         IslandController i = instance;
+        i.handler.removeCallbacks(i.demoOpen);
+        i.handler.removeCallbacks(i.demoClose);
+        i.handler.removeCallbacks(i.demoNotif);
         i.previewUntil = on ? SystemClock.uptimeMillis() + 600000L : 0L;
-        i.applyVisibility();
+        i.reload();
     }
 
-    public static void tune(int offsetDp, int widthDp) {
+    /** Live vertical move while dragging, without rebuilding. */
+    public static void move(int offsetDp) {
         IslandController i = instance;
         i.cfg.offsetDp = offsetDp;
-        i.cfg.pillWidthDp = widthDp;
-        if (i.lp != null) i.lp.y = i.statusBarHeight() + i.dp(offsetDp);
-        i.updatePillTarget();
-        i.wSpring.snap(i.wSpring.target);
-        i.settleWindow();
-        if (i.attached) {
-            i.wm.updateViewLayout(i.root, i.lp);
-            i.render();
-        }
+        if (i.lp == null) return;
+        i.lp.y = i.statusBarHeight() + i.dp(offsetDp);
+        if (i.attached) i.wm.updateViewLayout(i.root, i.lp);
     }
 
-    public static void save() {
-        instance.prefs().edit().putInt(Cfg.K_OFFSET, offsetDp()).putInt(Cfg.K_PILL_W, widthDp()).apply();
+    public static void demoAnimation() {
+        IslandController i = instance;
+        i.handler.postDelayed(i.demoOpen, 300);
+        i.handler.postDelayed(i.demoClose, 3300);
+    }
+
+    public static void demoNotification() {
+        IslandController i = instance;
+        i.handler.postDelayed(i.demoNotif, 300);
     }
 
     public static void playPause() {
