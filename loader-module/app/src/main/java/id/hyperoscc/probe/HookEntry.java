@@ -13,6 +13,10 @@ public class HookEntry implements IXposedHookLoadPackage {
 
     @Override
     public void handleLoadPackage(final XC_LoadPackage.LoadPackageParam lp) {
+        if ("android".equals(lp.packageName) && "android".equals(lp.processName)) {
+            PowerSpy.hook(lp.classLoader);
+            return;
+        }
         if (!"com.android.systemui".equals(lp.packageName)) return;
         XposedBridge.log("HyperCC: handleLoadPackage proc=" + lp.processName + " first=" + lp.isFirstApplication);
         if (!"com.android.systemui".equals(lp.processName)) return;
