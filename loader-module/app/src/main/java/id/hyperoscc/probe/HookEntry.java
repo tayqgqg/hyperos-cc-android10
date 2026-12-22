@@ -14,7 +14,7 @@ public class HookEntry implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(final XC_LoadPackage.LoadPackageParam lp) {
         if ("android".equals(lp.packageName) && "android".equals(lp.processName)) {
-            PowerSpy.hook(lp.classLoader);
+            PowerHook.hook(lp.classLoader);
             return;
         }
         if (!"com.android.systemui".equals(lp.packageName)) return;
@@ -22,7 +22,6 @@ public class HookEntry implements IXposedHookLoadPackage {
         if (!"com.android.systemui".equals(lp.processName)) return;
         Island.start(lp);
         VolumeBar.hook(lp.classLoader);
-        PowerMenu.hook(lp.classLoader);
         try {
             XposedHelpers.findAndHookMethod("com.android.systemui.SystemUIApplication", lp.classLoader, "onCreate",
                 new XC_MethodHook() {

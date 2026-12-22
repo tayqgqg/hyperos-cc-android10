@@ -1,5 +1,6 @@
 package id.hyperoscc.probe;
 
+import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -10,14 +11,14 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import java.io.File;
 
-/** v0.52.0: slide-to-confirm power menu (files/hypercc_powermenu, off by default). */
+/** v0.54.0: slide-to-confirm power menu (files/hypercc_powermenu, off by default). */
 final class PowerMenu extends View {
     private static final String MARKER = "/data/user_de/0/com.android.systemui/files/hypercc_powermenu";
     private static final String[] TEXT = { "Geser untuk mematikan", "Geser untuk mulai ulang", "Geser ke Recovery", "Geser ke Fastboot", "Geser untuk restart SystemUI" };
@@ -36,39 +37,18 @@ final class PowerMenu extends View {
 
     static boolean enabled() { return new File(MARKER).exists(); }
 
-    /** SystemUI's own power menu entry point; if MIUI does not use it, the broadcast in listen() still opens ours. */
-    static void hook(ClassLoader cl) {
-        try {
-            int n = XposedBridge.hookAllMethods(cl.loadClass("com.android.systemui.globalactions.GlobalActionsComponent"),
-                "handleShowGlobalActionsMenu", new XC_MethodHook() {
-                    @Override protected void beforeHookedMethod(MethodHookParam param) {
-                        if (!enabled()) return;
-                        try {
-                            Object context = null;
-                            for (Class<?> c = param.thisObject.getClass(); c != null && context == null; c = c.getSuperclass()) {
-                                try { java.lang.reflect.Field f = c.getDeclaredField("mContext"); f.setAccessible(true); context = f.get(param.thisObject); }
-                                catch (NoSuchFieldException ignored) { }
-                            }
-                            show((Context) context);
-                            param.setResult(null);
-                        } catch (Throwable t) { XposedBridge.log("HyperCC: power menu failed: " + t); }
-                    }
-                }).size();
-            XposedBridge.log("HyperCC: power hook methods=" + n);
-        } catch (Throwable t) { XposedBridge.log("HyperCC: power hook skipped: " + t); }
-    }
-
+    /** Answers PowerHook in system_server. RESULT_OK means our menu is up; anything else keeps MIUI's. */
     static void listen(Context c) {
         c.registerReceiver(new BroadcastReceiver() {
-            @Override public void onReceive(final Context context, Intent intent) {
-                String reason = intent.getStringExtra("reason");
-                XposedBridge.log("HyperCC: close system dialogs reason=" + reason);
-                if ("globalactions".equals(reason) && enabled()) {
-                    try { show(context); }
-                    catch (Throwable t) { XposedBridge.log("HyperCC: power menu failed: " + t); }
-                }
+            @Override public void onReceive(Context context, Intent intent) {
+                // A late delivery is ignored: system_server has already opened MIUI's menu.
+                if (!enabled() || SystemClock.uptimeMillis() - intent.getLongExtra("at", 0) > 1200) return;
+                try {
+                    show(context);
+                    if (isOrderedBroadcast()) setResultCode(Activity.RESULT_OK);
+                } catch (Throwable t) { XposedBridge.log("HyperCC: power menu failed: " + t); }
             }
-        }, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
+        }, new IntentFilter(PowerHook.ACTION), "android.permission.STATUS_BAR_SERVICE", null);
     }
 
     static void show(Context c) {

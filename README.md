@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.53.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.54.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -40,6 +40,7 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.54.0**: menu geser menggantikan menu daya MIUI lewat tombol power.
 - **v0.53.0**: pencatat menu daya di Sistem Android (hanya mencatat).
 - **v0.52.0**: Menu daya diperluas; panel volume dinaikkan sedikit (belum dites di perangkat).
 - **v0.51.0**: panel volume pindah ke kanan dan bisa dibesarkan (belum dites di perangkat).
