@@ -125,6 +125,10 @@ final class Live {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                     | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT);
             lp.setTitle("HyperCCPanel");
+            // v0.56.0: let the backdrop reach behind the status bar on notched screens; the padding keeps the contents where they were.
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            android.view.DisplayCutout cutout = wm.getDefaultDisplay().getCutout();
+            root.setPadding(0, cutout == null ? 0 : cutout.getSafeInsetTop(), 0, 0);
             touchLogged = 0; fallbackActive = false; fallbackSent = 0;
             wm.addView(root, lp);
             added = true;
