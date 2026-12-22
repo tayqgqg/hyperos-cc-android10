@@ -1475,6 +1475,58 @@ final class Live {
             }
         }
 
+        private final Runnable cardDrag = new CardDrag();
+
+        /**
+         * v0.39.83: the plugin's 2x2 view (CCNewTileCardView) does not get dragged by itself in edit mode, so after a
+         * still long press ask the list's own ItemTouchHelper to start the drag. The log tells whether drag is allowed.
+         */
+        private final class CardDrag implements Runnable {
+            @Override public void run() {
+                try {
+                    if (!gArmed || !editing() || cardHost == null || !(cardHost.getParent() instanceof ViewGroup)) return;
+                    ViewGroup list = (ViewGroup) cardHost.getParent();
+                    Object adapter = list.getClass().getMethod("getAdapter").invoke(list);
+                    Object holder = null;
+                    for (java.lang.reflect.Method m : list.getClass().getMethods())
+                        if (m.getName().equals("getChildViewHolder") && m.getParameterTypes().length == 1) holder = m.invoke(list, cardHost);
+                    java.lang.reflect.Field f = adapter.getClass().getDeclaredField("itemTouchHelper");
+                    f.setAccessible(true);
+                    Object helper = f.get(adapter);
+                    java.lang.reflect.Method start = null;
+                    for (Class<?> c = helper.getClass(); c != null && start == null; c = c.getSuperclass())
+                        for (java.lang.reflect.Method m : c.getDeclaredMethods())
+                            if (m.getName().equals("startDrag") && m.getParameterTypes().length == 1) start = m;
+                    out.line("GROUP drag start holder=" + (holder == null ? null : holder.getClass().getName()) + " startDrag=" + (start != null));
+                    if (holder == null || start == null) return;
+                    logDragFlags(helper, list, holder);
+                    gArmed = false; // no tap on release
+                    list.requestDisallowInterceptTouchEvent(false);
+                    start.setAccessible(true);
+                    start.invoke(helper, holder);
+                    cardHost.performHapticFeedback(0 /* LONG_PRESS */);
+                } catch (Throwable t) { out.line("GROUP drag FAILED: " + Stage4.chain(t)); }
+            }
+
+            private void logDragFlags(Object helper, ViewGroup list, Object holder) {
+                try {
+                    for (Class<?> c = helper.getClass(); c != null; c = c.getSuperclass()) {
+                        for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                            if (!f.getName().equals("mCallback")) continue;
+                            f.setAccessible(true);
+                            Object callback = f.get(helper);
+                            for (java.lang.reflect.Method m : callback.getClass().getDeclaredMethods())
+                                if (m.getName().equals("getMovementFlags")) {
+                                    m.setAccessible(true);
+                                    out.line("GROUP drag flags=0x" + Integer.toHexString((Integer) m.invoke(callback, list, holder)));
+                                }
+                            return;
+                        }
+                    }
+                } catch (Throwable t) { out.line("GROUP drag flags unknown: " + Stage4.chain(t)); }
+            }
+        }
+
         /** A tap on the card: a circle toggles its tile, the rest opens the large panel (in edit mode: the chooser). */
         private boolean cardTap(MotionEvent e) {
             int act = e.getActionMasked();
@@ -1486,9 +1538,12 @@ final class Live {
                 gx = e.getRawX(); gy = e.getRawY();
                 float m = editing() ? 0.2f : 0f;
                 gArmed = x >= cardHost.getWidth() * m && x < cardHost.getWidth() * (1 - m) && y >= cardHost.getHeight() * m && y < cardHost.getHeight() * (1 - m);
+                removeCallbacks(cardDrag);
+                if (gArmed && editing() && cardHost.getClass().getSimpleName().equals("CCNewTileCardView")) postDelayed(cardDrag, 300);
                 return false;
             }
-            if (act == MotionEvent.ACTION_MOVE && Math.hypot(e.getRawX() - gx, e.getRawY() - gy) > slop) gArmed = false;
+            if (act == MotionEvent.ACTION_MOVE && Math.hypot(e.getRawX() - gx, e.getRawY() - gy) > slop) { gArmed = false; removeCallbacks(cardDrag); }
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN) removeCallbacks(cardDrag);
             if (act != MotionEvent.ACTION_UP || !gArmed || e.getEventTime() - e.getDownTime() > 350) return false;
             gArmed = false;
             longPress.stop();
