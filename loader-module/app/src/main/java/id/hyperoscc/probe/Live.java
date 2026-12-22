@@ -887,6 +887,11 @@ final class Live {
         } catch (Throwable t) { return 0; }
     }
 
+    private boolean listCanScroll() {
+        View rv = firstByName(view, "MainPanelRecyclerView");
+        return rv != null && rv.canScrollVertically(1);
+    }
+
     private boolean editing() {
         View tile = firstByName(view, "QSTileItemView");
         return tile != null && LongPress.inEditMode(tile);
@@ -1135,7 +1140,8 @@ final class Live {
             if (act == MotionEvent.ACTION_DOWN) {
                 cTaking = false;
                 cdx = e.getRawX(); cdy = e.getRawY();
-                cArmed = canCloseFrom((int) cdx, (int) cdy);
+                // v0.39.67: while the list can still scroll, an upward swipe scrolls it (to reach "Edit"); the bottom strip still closes
+                cArmed = canCloseFrom((int) cdx, (int) cdy) && (cdy >= getHeight() * 0.86f || !listCanScroll());
                 if (cvt != null) cvt.recycle();
                 cvt = android.view.VelocityTracker.obtain();
                 cvt.addMovement(e);
@@ -1269,7 +1275,8 @@ final class Live {
             if (act == MotionEvent.ACTION_DOWN) {
                 px = e.getRawX(); py = e.getRawY(); pTaking = false;
                 // anywhere on the panel except sliders, edit mode, a scrolling list; the bottom strip stays the close gesture
-                pArmed = expanded == null && Media.instance != null && py < getHeight() * 0.86f && canCloseFrom((int) px, (int) py);
+                pArmed = expanded == null && Media.instance != null && py < getHeight() * 0.86f && canCloseFrom((int) px, (int) py)
+                    && (!listCanScroll() || viewAt(view, (int) px, (int) py, "MediaPlayerPanel"));
                 if (pvt != null) pvt.recycle();
                 pvt = android.view.VelocityTracker.obtain();
             }

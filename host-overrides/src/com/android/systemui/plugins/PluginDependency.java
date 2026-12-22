@@ -402,7 +402,16 @@ public class PluginDependency {
                             Method t = findByNameAndArgs(real.getClass(), name, args);
                             if (t != null) {
                                 t.setAccessible(true);
-                                Object r = wrapTiles(t.invoke(real, unwrapTiles(args)), real);
+                                Object raw = t.invoke(real, unwrapTiles(args));
+                                Object r = wrapTiles(raw, real);
+                                // v0.39.67: the edit mode's TileQueryHelper calls createTile; our wrapper is a different QSTile class than
+                                // this interface returns (ClassCastException on PluginBg). Return "no tile" so the query can finish.
+                                if (name.equals("createTile") && r != null && !m.getReturnType().isInstance(r)) {
+                                    try { Method d = raw.getClass().getMethod("destroy"); d.setAccessible(true); d.invoke(raw); }
+                                    catch (Throwable x) { log("QSHOST createTile destroy FAILED: " + root(x)); }
+                                    if (firstTime("qs.createTile.type")) log("QSHOST createTile -> null (QSTile type differs)");
+                                    return null;
+                                }
                                 if (firstTime("qs." + name)) log("QSHOST " + name + " -> real QSTileHost: " + (r instanceof java.util.Collection ? "Collection size " + ((java.util.Collection<?>) r).size() : String.valueOf(r)));
                                 return r;
                             }
