@@ -3,6 +3,11 @@ package id.hyperoscc.probe;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.view.Display;
+import android.graphics.Typeface;
+import android.graphics.Rect;
+import android.graphics.Bitmap;
+import android.app.AlarmManager;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Canvas;
@@ -18,21 +23,28 @@ import android.view.WindowManager;
 import de.robv.android.xposed.XposedBridge;
 import java.io.File;
 
-/** v0.54.0: slide-to-confirm power menu (files/hypercc_powermenu, off by default). */
+/** v0.55.0: blurred, animated slide-to-confirm power menu (files/hypercc_powermenu, off by default). */
 final class PowerMenu extends View {
     private static final String MARKER = "/data/user_de/0/com.android.systemui/files/hypercc_powermenu";
-    private static final String[] TEXT = { "Geser untuk mematikan", "Geser untuk mulai ulang", "Geser ke Recovery", "Geser ke Fastboot", "Geser untuk restart SystemUI" };
-    private static final int[] TINT = { 0xFFFF3B30, 0xFF1C1C1E, 0xFF0A84FF, 0xFFFF9F0A, 0xFF1C1C1E };
+    private static final String[] TEXT = { "Geser untuk mematikan", "Geser untuk memulai ulang", "Geser ke Recovery", "Geser ke Fastboot", "Geser untuk memulai ulang SystemUI" };
+    private static final int[] TINT = { 0xFFFF3B30, 0xFF8E8E93, 0xFF5E5CE6, 0xFFFF9F0A, 0xFF8E8E93 };
+    private static final float[] ROW = { 0.274f, 0.405f, 0.534f, 0.661f, 0.829f };
+    /** One timeline: blur, knobs slide in, stretch into sliders, labels. Closing plays it backwards. */
+    private static final float END = 950;
     private static PowerMenu shown;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float d;
+    private final Paint back = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private Bitmap blurred;
+    private String alarm;
+    private long opened, closing;
+    private float closeFrom, drag, downX;
     private int active = -1;
-    private float drag;
 
     private PowerMenu(Context c) {
         super(c);
-        d = c.getResources().getDisplayMetrics().density;
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        opened = SystemClock.uptimeMillis();
     }
 
     static boolean enabled() { return new File(MARKER).exists(); }
@@ -54,11 +66,77 @@ final class PowerMenu extends View {
     static void show(Context c) {
         if (shown != null) return;
         PowerMenu menu = new PowerMenu(c);
+        WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+        menu.blurred = snapshot(wm.getDefaultDisplay());
+        menu.alarm = nextAlarm(c);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2020,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
-        ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(menu, lp);
+        // Cover the status bar on phones with a notch or punch hole.
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        wm.addView(menu, lp);
         shown = menu;
+    }
+
+    /** A tiny screenshot, box-blurred; stretched back to full size it looks like a heavy blur. */
+    private static Bitmap snapshot(Display display) {
+        try {
+            if (display.getRotation() != 0) return null;
+            android.graphics.Point size = new android.graphics.Point();
+            display.getRealSize(size);
+            Bitmap shot = (Bitmap) Class.forName("android.view.SurfaceControl")
+                .getMethod("screenshot", Rect.class, int.class, int.class, int.class)
+                .invoke(null, new Rect(), size.x / 14, size.y / 14, 0);
+            Bitmap soft = shot.copy(Bitmap.Config.ARGB_8888, true);
+            int w = soft.getWidth(), h = soft.getHeight();
+            int[] a = new int[w * h], b = new int[w * h];
+            soft.getPixels(a, 0, w, 0, 0, w, h);
+            for (int pass = 0; pass < 3; pass++) { blur(a, b, w, h, 1, w); blur(b, a, h, w, w, 1); }
+            soft.setPixels(a, 0, w, 0, 0, w, h);
+            return soft;
+        } catch (Throwable t) {
+            XposedBridge.log("HyperCC: power blur unavailable: " + t);
+            return null;
+        }
+    }
+
+    private static void blur(int[] in, int[] out, int length, int lines, int step, int lineStep) {
+        for (int line = 0; line < lines; line++) {
+            for (int i = 0; i < length; i++) {
+                int r = 0, g = 0, b = 0;
+                for (int k = -2; k <= 2; k++) {
+                    int p = in[line * lineStep + Math.max(0, Math.min(length - 1, i + k)) * step];
+                    r += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255;
+                }
+                out[line * lineStep + i * step] = 0xFF000000 | (r / 5) << 16 | (g / 5) << 8 | b / 5;
+            }
+        }
+    }
+
+    private static String nextAlarm(Context c) {
+        try {
+            AlarmManager.AlarmClockInfo next = ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).getNextAlarmClock();
+            if (next == null) return null;
+            long at = next.getTriggerTime();
+            String day = android.text.format.DateUtils.isToday(at) ? "Hari ini"
+                : android.text.format.DateUtils.isToday(at - 86400000L) ? "Besok"
+                : new java.text.SimpleDateFormat("EEE", new java.util.Locale("id")).format(new java.util.Date(at));
+            return "Alarm berikutnya: " + day + " " + android.text.format.DateFormat.getTimeFormat(c).format(new java.util.Date(at));
+        } catch (Throwable t) { return null; }
+    }
+
+    private float time() {
+        long now = SystemClock.uptimeMillis();
+        return closing == 0 ? Math.min(END, now - opened) : Math.max(0, closeFrom - (now - closing));
+    }
+
+    private void dismiss() {
+        if (closing != 0) return;
+        closeFrom = time();
+        closing = SystemClock.uptimeMillis();
+        active = -1;
+        invalidate();
     }
 
     private void close() {
@@ -67,70 +145,121 @@ final class PowerMenu extends View {
         shown = null;
     }
 
-    private RectF pill(int i) {
-        float left = getWidth() / 2f - 135 * d, top = getHeight() * 0.2f + i * 82 * d + (i == 4 ? 40 * d : 0);
-        return new RectF(left, top, left + 270 * d, top + 60 * d);
+    private static float part(float t, float from, float length) {
+        return Math.max(0, Math.min(1, (t - from) / length));
     }
+
+    private static float ease(float x) { return 1 - (1 - x) * (1 - x) * (1 - x); }
+
+    private static float mix(float a, float b, float f) { return a + (b - a) * f; }
+
+    private RectF pill(int i, float t) {
+        float w = getWidth(), h = 0.176f * w, y = ROW[i] * getHeight();
+        float slide = ease(part(t, 60, 220)), stretch = ease(part(t, 350, 450));
+        float circle = mix(w + h / 2, 0.855f * w, slide);
+        return new RectF(mix(circle - h / 2, 0.15f * w, stretch), y - h / 2,
+            mix(circle + h / 2, 0.854f * w, stretch), y + h / 2);
+    }
+
+    private float range() { return (0.854f - 0.15f - 0.176f) * getWidth(); }
 
     @Override protected void onDraw(Canvas canvas) {
-        canvas.drawColor(0xE6101012);
-        paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(14 * d);
-        for (int i = 0; i < TEXT.length; i++) {
-            RectF r = pill(i);
-            float x = r.left + 30 * d + (i == active ? drag : 0), y = r.centerY();
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0x40FFFFFF);
-            canvas.drawRoundRect(r, 30 * d, 30 * d, paint);
-            paint.setColor(0xFFFFFFFF);
-            canvas.drawText(TEXT[i], r.centerX() + 24 * d, y + 5 * d, paint);
-            canvas.drawCircle(x, y, 26 * d, paint);
-            glyph(canvas, i, x, y);
+        float t = time(), w = getWidth(), fade = part(t, 0, 260);
+        if (blurred != null) {
+            back.setAlpha((int) (255 * fade));
+            canvas.drawBitmap(blurred, null, new Rect(0, 0, getWidth(), getHeight()), back);
         }
+        canvas.drawColor((int) ((blurred != null ? 0x66 : 0xE6) * fade) << 24);
+        float stretch = part(t, 350, 450), words = part(t, 750, 200);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0x99FFFFFF);
-        canvas.drawText("Ketuk di luar tombol untuk batal", getWidth() / 2f, getHeight() - 40 * d, paint);
+        paint.setTextAlign(Paint.Align.CENTER);
+        for (int i = 0; i < TEXT.length; i++) {
+            RectF r = pill(i, t);
+            float h = r.height(), y = r.centerY(), moved = i == active ? drag : 0;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor((int) (0x66 * Math.min(1, stretch * 4)) << 24 | 0xFFFFFF);
+            canvas.drawRoundRect(r, h / 2, h / 2, paint);
+
+            float left = r.left + h, right = r.right - 0.03f * w;
+            float alpha = words * (i == active ? Math.max(0, 1 - 2 * drag / range()) : 1);
+            if (alpha > 0) {
+                paint.setColor((int) (255 * alpha) << 24 | 0xFFFFFF);
+                paint.setTextSize(0.042f * w);
+                float wide = paint.measureText(TEXT[i]);
+                if (wide > right - left) paint.setTextSize(0.042f * w * (right - left) / wide);
+                canvas.drawText(TEXT[i], (left + right) / 2, y + paint.getTextSize() * 0.35f, paint);
+            }
+
+            float x = r.left + h / 2 + moved;
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawCircle(x, y, 0.077f * w, paint);
+            glyph(canvas, i, x, y, w * 0.0033f);
+        }
+        if (words > 0) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor((int) (0xCC * words) << 24 | 0xFFFFFF);
+            paint.setTextSize(0.031f * w);
+            canvas.drawText(alarm != null ? alarm : "Ketuk di luar tombol untuk batal", w / 2, 0.949f * getHeight(), paint);
+        }
+        if (closing != 0 && t <= 0) post(new Runnable() { @Override public void run() { close(); } });
+        else if (closing != 0 || t < END) postInvalidateOnAnimation();
     }
 
-    private void glyph(Canvas canvas, int i, float x, float y) {
-        float r = 10 * d;
+    /** Drawn on a grid where the knob has a radius of about 23 units. */
+    private void glyph(Canvas canvas, int i, float x, float y, float u) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.scale(u, u);
         paint.setColor(TINT[i]);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2.5f * d);
+        paint.setStrokeWidth(2.6f);
         paint.setStrokeCap(Paint.Cap.ROUND);
         if (i == 0) {
-            canvas.drawArc(x - r, y - r, x + r, y + r, -55, 290, false, paint);
-            canvas.drawLine(x, y - 12 * d, x, y - 2 * d, paint);
+            canvas.drawArc(-9, -8, 9, 10, -55, 290, false, paint);
+            canvas.drawLine(0, -11, 0, -1, paint);
         } else if (i == 2) {
-            canvas.drawCircle(x - 4 * d, y - 4 * d, 5 * d, paint);
-            canvas.drawLine(x, y, x + 9 * d, y + 9 * d, paint);
-        } else if (i == 3) {
-            Path bolt = new Path();
-            bolt.moveTo(x + 2 * d, y - r); bolt.lineTo(x - 6 * d, y + 2 * d); bolt.lineTo(x, y + 2 * d);
-            bolt.lineTo(x - 2 * d, y + r); bolt.lineTo(x + 6 * d, y - 2 * d); bolt.lineTo(x, y - 2 * d);
-            bolt.close();
             paint.setStyle(Paint.Style.FILL);
+            Path head = new Path(), mouth = new Path();
+            head.addCircle(4, -4, 6.5f, Path.Direction.CW);
+            mouth.moveTo(4, -4); mouth.lineTo(7, -13); mouth.lineTo(13, -7); mouth.close();
+            head.op(mouth, Path.Op.DIFFERENCE);
+            canvas.drawPath(head, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(4.2f);
+            canvas.drawLine(-8, 8, 2, -2, paint);
+        } else if (i == 3) {
+            paint.setStyle(Paint.Style.FILL);
+            Path bolt = new Path();
+            bolt.moveTo(2, -11); bolt.lineTo(-7, 2); bolt.lineTo(-1, 2);
+            bolt.lineTo(-2, 11); bolt.lineTo(7, -2); bolt.lineTo(1, -2);
+            bolt.close();
             canvas.drawPath(bolt, paint);
         } else {
-            canvas.drawArc(x - r, y - r, x + r, y + r, -30, 300, false, paint);
-            if (i == 4) canvas.drawCircle(x, y, 2 * d, paint);
+            canvas.drawArc(-9, -9, 9, 9, -55, 300, false, paint);
+            paint.setStyle(Paint.Style.FILL);
+            Path tip = new Path();
+            tip.moveTo(0, -13.5f); tip.lineTo(7, -9); tip.lineTo(0, -4.5f); tip.close();
+            canvas.drawPath(tip, paint);
+            if (i == 4) canvas.drawRoundRect(-3.5f, -3.5f, 3.5f, 3.5f, 1.2f, 1.2f, paint);
         }
+        canvas.restore();
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
-        float max = 210 * d;
+        if (closing != 0) return true;
+        float t = time(), max = range();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 active = -1;
                 drag = 0;
                 boolean inside = false;
                 for (int i = 0; i < TEXT.length; i++) {
-                    RectF r = pill(i);
+                    RectF r = pill(i, t);
                     if (!r.contains(e.getX(), e.getY())) continue;
                     inside = true;
-                    if (e.getX() <= r.left + 70 * d) { active = i; downX = e.getX(); }
+                    if (t >= 800 && e.getX() <= r.left + r.height() * 1.2f) { active = i; downX = e.getX(); }
                 }
-                if (!inside) close();
+                if (!inside) dismiss();
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (active >= 0) drag = Math.max(0, Math.min(max, e.getX() - downX));
@@ -146,8 +275,6 @@ final class PowerMenu extends View {
         invalidate();
         return true;
     }
-
-    private float downX;
 
     /** SystemUI's own permission first; root (su) when the system refuses. */
     private void run(int i) {
