@@ -1175,6 +1175,7 @@ final class Live {
             }
             // v0.39.76: the window root is emptied on every show (removeAllViews), so add the button again each time
             if (done.getParent() != this) addView(done);
+            ExpandedControl.resume(sysui, out);
             removeCallbacks(doneSync);
             post(doneSync);
             removeCallbacks(cardSync);
