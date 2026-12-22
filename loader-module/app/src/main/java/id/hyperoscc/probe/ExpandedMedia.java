@@ -317,7 +317,12 @@ final class ExpandedMedia extends FrameLayout {
                 Bitmap soft = art.copy(Bitmap.Config.ARGB_8888, false); // some players hand out hardware bitmaps
                 Bitmap tiny = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(soft, 32, 32, true), 4, 6, true);
                 ambient = new android.graphics.drawable.BitmapDrawable(getResources(), Bitmap.createScaledBitmap(tiny, 32, 64, true));
-                ambient.setColorFilter(0x40000000, PorterDuff.Mode.SRC_ATOP); // a little darker, so the card still stands out
+                // v0.39.94: a bit more colour and less darkening (picked from the comparison: "Sedikit")
+                ColorMatrix tone = new ColorMatrix(), dim = new ColorMatrix();
+                tone.setSaturation(1.2f);
+                dim.setScale(0.87f, 0.87f, 0.87f, 1f);
+                tone.postConcat(dim);
+                ambient.setColorFilter(new ColorMatrixColorFilter(tone));
             }
         } catch (Throwable ignored) { } // keep the plain dim
         shadeBackground();

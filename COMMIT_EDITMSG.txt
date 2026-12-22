@@ -1,1 +1,1 @@
-Probe v0.39.93: blur around the large media player follows the album cover colours
+Probe v0.39.95: capsule-shaped sliders and DND card

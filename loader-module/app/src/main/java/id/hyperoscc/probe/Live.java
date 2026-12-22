@@ -2118,14 +2118,16 @@ final class Live {
         private final float radius;
         RoundOutline(float radius) { this.radius = radius; }
         @Override public void getOutline(View x, android.graphics.Outline o) {
-            o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), radius);
+            // v0.39.95: radius < 0 = capsule, fully round ends like the reference
+            o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), radius < 0 ? Math.min(x.getWidth(), x.getHeight()) / 2f : radius);
         }
     }
 
     /** v0.39.7: the slider backgrounds draw square corners on Android 10; clip them like the media card. */
     private static int roundSliders(View v) {
-        if (v.getClass().getSimpleName().equals("ToggleSliderView")) {
-            final float radius = 20f * v.getResources().getDisplayMetrics().density;
+        // sliders and the wide DND card
+        if (v.getClass().getSimpleName().equals("ToggleSliderView") || v.getClass().getSimpleName().equals("QSCardItemView")) {
+            final float radius = -1f;
             v.setOutlineProvider(new RoundOutline(radius));
             v.setClipToOutline(true);
             v.invalidateOutline();
