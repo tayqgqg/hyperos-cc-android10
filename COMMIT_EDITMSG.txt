@@ -1,1 +1,1 @@
-Probe v0.43.0: system tile icons in Cari Kontrol, fix white edge on connectivity card in edit mode
+Probe v0.45.0: wiggle and built-in opening animation settings, fix top buttons setting, update README

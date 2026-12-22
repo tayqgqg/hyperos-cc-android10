@@ -38,6 +38,7 @@ final class Live {
     private boolean shown;
     boolean panelShown() { return shown; }
     boolean editingNow() { return shown && editing(); }
+    View editList() { return firstByName(view, "MainPanelRecyclerView"); }
     android.content.Context context() { return sysui; }
     void closeForPill() { hide("pill settings"); }
     private boolean added;
@@ -991,7 +992,7 @@ final class Live {
                 float r = blurRatio();
                 if (d != null && r >= 0f) {
                     if (cascade && shownP < 1f) r = backdropStage(shownP);
-                    int a = Math.round(Math.max(0f, Math.min(1f, r)) * 255f);
+                    int a = Math.round(Math.max(0f, Math.min(1f, r)) * 2.55f * Gallery.blur());
                     if (a != last) { last = a; d.setAlpha(a); }
                 }
             } catch (Throwable ignored) { }

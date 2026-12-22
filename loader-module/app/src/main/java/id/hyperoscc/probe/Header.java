@@ -185,6 +185,7 @@ final class Header {
             lastAnchorTop = anchorTop;
             if (row.getPaddingBottom() != want) row.setPadding(row.getPaddingLeft(), 0, row.getPaddingRight(), want);
         }
+        row.setVisibility(Gallery.hideTop() ? View.INVISIBLE : View.VISIBLE);
         row.setAlpha(Math.min(open, close));
         row.setTranslationY(-Math.max(1f - open, 1f - close) * 16f * d);
         long now = System.currentTimeMillis();

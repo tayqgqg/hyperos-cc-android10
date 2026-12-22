@@ -39,6 +39,9 @@ final class Island {
                     IslandController.setPanelOpen(now);
                 }
                 try {
+                    Jiggle.update(l != null && l.editingNow() ? l.editList() : null);
+                } catch (Throwable t) { XposedBridge.log("HyperCC: jiggle: " + t); }
+                try {
                     PillSheet.chip(l != null && l.editingNow() ? l : null);
                 } catch (Throwable t) { XposedBridge.log("HyperCC: pill chip: " + t); }
                 h.postDelayed(this, 250);

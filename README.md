@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.95, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.45.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -18,8 +18,30 @@ Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 - Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level. Slider kecerahan memakai rentang kecerahan MIUI dan kurva gamma yang sama dengan slider sistem, jadi posisinya sama.
 - Latar belakang panel diblur.
 
+## Mode edit: Cari Kontrol
+
+Di mode edit, ketuk **+ Tambah Kontrol**. Lembar ini berisi kolom cari, daftar kontrol per kategori (ketuk untuk menambah/menghapus, biru = aktif), dan bagian **Kustomisasi**:
+
+| Setelan | Fungsi |
+|---|---|
+| Tombol atas | Menampilkan baris atas panel (bawaan: disembunyikan) |
+| Animasi pembukaan bawaan | Aktif = animasi bertingkat buatan modul dimatikan |
+| Animasi goyang | Mati / Ringan / Penuh, hanya kontrol kecil |
+| Buram latar belakang | 0–100% |
+| Pulau musik | Pengaturan pil musik dan notifikasi |
+| Ekspor / Impor tata letak | `Download/hypercc_layout.txt` (daftar dan urutan kontrol saja) |
+| Atur ulang tata letak | Ketuk dua kali |
+
+Belum dibuat: UI membulat, Ikon iOS, Menu daya diperluas, Panel volume iOS, bagian Modul.
+
 ## Changelog
 
+- **v0.45.0**: Animasi goyang dan Animasi pembukaan bawaan; setelan Tombol atas diperbaiki (belum dites di perangkat).
+- **v0.44.0**: bagian Kustomisasi (buram latar, ekspor/impor/atur ulang tata letak).
+- **v0.43.0**: ikon tile sistem di Cari Kontrol; pinggiran putih kartu konektivitas di mode edit diperbaiki.
+- **v0.42.0**: lembar Cari Kontrol di mode edit.
+- **v0.41.0**: pengaturan pil musik di panel; pil notifikasi menyala secara bawaan.
+- **v0.39.96 - v0.40.0**: pil musik (MusicIsland) digabung ke modul.
 - **v0.39.95**: slider dan kartu DND berbentuk kapsul (belum di-compile/dites).\n- **v0.39.94**: warna latar pemutar besar sedikit lebih hidup dan lebih terang (belum di-compile/dites).\n- **v0.39.93**: latar blur di sekeliling pemutar besar mengikuti warna sampul album; kartunya tetap gelap (belum di-compile/dites).
 - **v0.39.84**: tampilan kartu konektivitas disamakan dengan kartu media (latar gelap transparan); view bawaan plugin disembunyikan di luar mode edit (belum dites di perangkat).
 - **v0.39.83**: tahan kartu 2x2 di mode edit untuk menggeser; modul memanggil `ItemTouchHelper.startDrag` dan menulis `GROUP drag` ke log (belum dites di perangkat).

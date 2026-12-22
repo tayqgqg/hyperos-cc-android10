@@ -20,7 +20,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import de.robv.android.xposed.XposedBridge;
+import android.widget.SeekBar;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -154,13 +159,7 @@ final class Gallery {
         box.removeAllViews();
         if (query.length() == 0) {
             box.addView(heading(c, "Kustomisasi"));
-            TextView row = text(c, "Pulau musik                                Sesuaikan  \u203a", 15, 0xFFFFFFFF);
-            row.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 16));
-            row.setBackground(round(c, 0x26FFFFFF, 18));
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { close(); PillSheet.start(live); }
-            });
-            box.addView(row);
+            box.addView(custom(live, c));
         }
         final List<String> active = active(c);
         List<String> all = available(c, active);
@@ -231,14 +230,169 @@ final class Gallery {
         List<String> after = new ArrayList<String>(before);
         if (!after.remove(spec)) after.add(spec);
         if (after.isEmpty()) return;
+        apply(c, before, after);
+    }
+
+    private static final String DIR = "/data/user_de/0/com.android.systemui/files/";
+    private static final String BACKUP = "/sdcard/Download/hypercc_layout.txt";
+    private static int blur = -1;
+    private static Boolean top;
+    private static int jiggle = -1;
+    private static final String[] JIGGLE = { "Mati", "Ringan", "Penuh" };
+
+    static int blur() {
+        if (blur < 0) {
+            try { blur = Math.max(0, Math.min(100, Integer.parseInt(read(DIR + "hypercc_blur").trim()))); }
+            catch (Exception e) { blur = 100; }
+        }
+        return blur;
+    }
+
+    static boolean hideTop() {
+        if (top == null) top = !new File(DIR + "hypercc_header").exists();
+        return top;
+    }
+
+    static int jiggle() {
+        if (jiggle < 0) {
+            try { jiggle = Math.max(0, Math.min(2, Integer.parseInt(read(DIR + "hypercc_jiggle").trim()))); }
+            catch (Exception e) { jiggle = 0; }
+        }
+        return jiggle;
+    }
+
+    private static boolean apply(Context c, List<String> before, List<String> after) {
         try {
             Object host = Tiles.realHost(c);
             Tiles.method(host.getClass(), "changeTiles", List.class, List.class).invoke(host, before, after);
             StringBuilder sb = new StringBuilder();
             for (String s : after) sb.append(s).append('\n');
-            FileOutputStream f = new FileOutputStream("/data/user_de/0/com.android.systemui/files/hypercc_tiles");
-            try { f.write(sb.toString().getBytes("UTF-8")); } finally { f.close(); }
-        } catch (Throwable t) { XposedBridge.log("HyperCC: gallery toggle " + spec + " failed: " + t); }
+            write(DIR + "hypercc_tiles", sb.toString());
+            return true;
+        } catch (Throwable t) { XposedBridge.log("HyperCC: gallery apply failed: " + t); return false; }
+    }
+
+    private static String read(String path) throws Exception {
+        BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(path), "UTF-8"));
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (String l = r.readLine(); l != null; l = r.readLine()) sb.append(l).append('\n');
+            return sb.toString();
+        } finally { r.close(); }
+    }
+
+    private static void write(String path, String value) throws Exception {
+        FileOutputStream f = new FileOutputStream(path);
+        try { f.write(value.getBytes("UTF-8")); } finally { f.close(); }
+    }
+
+    private static View custom(final Live live, final Context c) {
+        LinearLayout group = column(c);
+        group.setBackground(round(c, 0x26FFFFFF, 18));
+
+        final TextView topValue = value(c, hideTop() ? "Disembunyikan  \u2304" : "Ditampilkan  \u2304");
+        group.addView(row(c, "Tombol atas", topValue, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    File f = new File(DIR + "hypercc_header");
+                    if (hideTop()) f.createNewFile(); else f.delete();
+                    top = !f.exists();
+                    topValue.setText(top ? "Disembunyikan  \u2304" : "Ditampilkan  \u2304");
+                } catch (Exception e) { XposedBridge.log("HyperCC: top buttons setting failed: " + e); }
+            }
+        }));
+
+        final File nocascade = new File(DIR + "hypercc_nocascade");
+        final TextView opening = value(c, nocascade.exists() ? "Aktif" : "Mati");
+        group.addView(row(c, "Animasi pembukaan bawaan", opening, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    if (nocascade.exists()) nocascade.delete(); else nocascade.createNewFile();
+                    opening.setText(nocascade.exists() ? "Aktif" : "Mati");
+                } catch (Exception e) { XposedBridge.log("HyperCC: opening setting failed: " + e); }
+            }
+        }));
+
+        final TextView shake = value(c, JIGGLE[jiggle()] + "  \u2304");
+        group.addView(row(c, "Animasi goyang", shake, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                jiggle = (jiggle() + 1) % 3;
+                shake.setText(JIGGLE[jiggle] + "  \u2304");
+                try { write(DIR + "hypercc_jiggle", String.valueOf(jiggle)); }
+                catch (Exception e) { XposedBridge.log("HyperCC: jiggle setting failed: " + e); }
+            }
+        }));
+
+        final TextView percent = value(c, blur() + "%");
+        group.addView(row(c, "Buram latar belakang", percent, 0xFFFFFFFF, null));
+        SeekBar bar = new SeekBar(c);
+        bar.setMax(100);
+        bar.setProgress(blur());
+        bar.setPadding(dp(c, 24), 0, dp(c, 24), dp(c, 14));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) { blur = p; percent.setText(p + "%"); }
+            @Override public void onStartTrackingTouch(SeekBar s) { }
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                try { write(DIR + "hypercc_blur", String.valueOf(blur)); }
+                catch (Exception e) { XposedBridge.log("HyperCC: blur setting failed: " + e); }
+            }
+        });
+        group.addView(bar);
+
+        group.addView(row(c, "Pulau musik", value(c, "Sesuaikan  \u203a"), 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) { close(); PillSheet.start(live); }
+        }));
+
+        final TextView exported = value(c, "\u203a");
+        group.addView(row(c, "Ekspor tata letak", exported, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    StringBuilder sb = new StringBuilder();
+                    for (String s : active(c)) sb.append(s).append('\n');
+                    write(BACKUP, sb.toString());
+                    exported.setText("Tersimpan di Download");
+                } catch (Exception e) { exported.setText("Gagal"); XposedBridge.log("HyperCC: export failed: " + e); }
+            }
+        }));
+
+        final TextView imported = value(c, "\u203a");
+        group.addView(row(c, "Impor tata letak", imported, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    List<String> list = new ArrayList<String>();
+                    for (String s : read(BACKUP).split("\n")) if (s.trim().length() > 0) list.add(s.trim());
+                    imported.setText(!list.isEmpty() && apply(c, active(c), list) ? "Diterapkan" : "Gagal");
+                } catch (Exception e) { imported.setText("File tidak ada"); }
+            }
+        }));
+
+        final TextView reset = value(c, "\u203a");
+        group.addView(row(c, "Atur ulang tata letak", reset, 0xFFFF453A, new View.OnClickListener() {
+            private boolean armed;
+            @Override public void onClick(View v) {
+                if (!armed) { armed = true; reset.setText("Ketuk lagi"); return; }
+                armed = false;
+                List<String> list = new ArrayList<String>();
+                for (String res : new String[] { "miui_quick_settings_tiles", "quick_settings_tiles" }) {
+                    int id = c.getResources().getIdentifier(res, "string", "com.android.systemui");
+                    if (id != 0 && list.isEmpty()) for (String s : c.getString(id).split(",")) if (s.length() > 0) list.add(s);
+                }
+                reset.setText(!list.isEmpty() && apply(c, active(c), list) ? "Selesai" : "Gagal");
+            }
+        }));
+        return group;
+    }
+
+    private static TextView value(Context c, String s) { return text(c, s, 14, 0xAAFFFFFF); }
+
+    private static View row(Context c, String label, TextView value, int color, View.OnClickListener click) {
+        LinearLayout line = new LinearLayout(c);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(dp(c, 16), dp(c, 16), dp(c, 16), dp(c, 16));
+        line.addView(text(c, label, 15, color), new LinearLayout.LayoutParams(0, -2, 1f));
+        line.addView(value);
+        if (click != null) line.setOnClickListener(click);
+        return line;
     }
 
     private static int section(String spec) {
