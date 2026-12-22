@@ -47,8 +47,8 @@ final class Cards {
                 } catch (Throwable t) { out.line("CARDS create " + s + " FAILED: " + Stage4.chain(t)); }
             }
             Collection<?> all = (Collection<?>) call(bridge, "getTiles");
-            // v0.39.69: a tile saved 2 wide (edit mode) is drawn as a card, which cannot link here and leaves the list empty
-            for (Object t : all.toArray()) makeSmall(spec(t));
+            // v0.39.71: wide tiles keep their saved size (MiuiQSTile override). files/hypercc_small forces 1x1 again if the list is empty.
+            if (new java.io.File(sysui.getFilesDir(), "hypercc_small").exists()) for (Object t : all.toArray()) makeSmall(spec(t));
             for (String s : EXTRA) for (Object t : all.toArray()) if (s.equals(spec(t)) && makeSmall(s)) result.add(t);
         } finally {
             for (String s : added) { Object tile = map.remove(s); REAL.put(s, tile); }
