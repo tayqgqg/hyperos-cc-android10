@@ -37,7 +37,7 @@ final class ExpandedMedia extends FrameLayout {
         }
     };
 
-    ExpandedMedia(Context c, Media m, View card, View panel, Runnable onGone) {
+    ExpandedMedia(Context c, Media m, View panel, final boolean dragged, Runnable onGone) {
         super(c);
         this.media = m; this.panel = panel; this.onGone = onGone;
         d = c.getResources().getDisplayMetrics().density;
@@ -134,7 +134,8 @@ final class ExpandedMedia extends FrameLayout {
             @Override public boolean onPreDraw() {
                 box.getViewTreeObserver().removeOnPreDrawListener(this);
                 frame(0f);
-                postOnAnimation(new Runnable() { @Override public void run() { animateTo(1f, 480, null); } });
+                if (!dragged) postOnAnimation(new Runnable() { @Override public void run() { animateTo(1f, 480, null); } });
+                else frame(p);
                 return true;
             }
         });
@@ -150,16 +151,68 @@ final class ExpandedMedia extends FrameLayout {
         if (gone) return;
         gone = closing = true;
         removeCallbacks(tick);
-        if (anim != null) anim.cancel();
+        if (anim != null) { anim.removeAllListeners(); anim.cancel(); } // cancel() would otherwise run the close end action
         panel.setAlpha(1f); panel.setTranslationY(0f);
         panel.setLayerType(View.LAYER_TYPE_NONE, null);
         if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
         onGone.run();
     }
 
+    /** Finger on the page: 0 = panel, 1 = player. */
+    void drag(float v) {
+        if (gone) return;
+        if (anim != null) { anim.removeAllListeners(); anim.cancel(); } // cancel() would otherwise run the close end action
+        closing = false;
+        panel.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        frame(Math.max(0f, Math.min(1f, v)));
+    }
+
+    /** Finger lifted. velocity is in pixels per second, positive = downwards. A flick wins over the position. */
+    void release(float velocity) {
+        boolean open = Math.abs(velocity) > 600 * d ? velocity < 0 : p > 0.5f;
+        if (open) animateTo(1f, 360, null); else close();
+    }
+
+    /** How far the finger travels for a whole page: the player follows it one to one. */
+    float travel() { return Math.max(1, panel.getHeight()) * 0.55f; }
+
+    float position() { return p; }
+
+    private float startX, startY, startP;
+    private boolean paging;
+    private VelocityTracker tracker;
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int act = e.getActionMasked();
+        float x = e.getRawX(), y = e.getRawY();
+        if (act == MotionEvent.ACTION_DOWN) {
+            startX = x; startY = y; startP = p; paging = false;
+            if (tracker != null) tracker.recycle();
+            tracker = VelocityTracker.obtain();
+        }
+        if (tracker != null) { // screen coordinates, the view itself does not move but its children do
+            MotionEvent copy = MotionEvent.obtain(e); copy.setLocation(x, y); tracker.addMovement(copy); copy.recycle();
+        }
+        float dy = y - startY;
+        if (!paging && act == MotionEvent.ACTION_MOVE && !seeking && !sliding
+                && dy > ViewConfiguration.get(getContext()).getScaledTouchSlop() && dy > Math.abs(x - startX) * 1.2f) {
+            paging = true;
+            MotionEvent cancel = MotionEvent.obtain(e); cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel); cancel.recycle();
+        }
+        if (!paging) { super.dispatchTouchEvent(e); return true; }
+        if (act == MotionEvent.ACTION_MOVE) drag(startP - dy / travel());
+        else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+            tracker.computeCurrentVelocity(1000);
+            paging = false;
+            release(tracker.getYVelocity());
+        }
+        return true;
+    }
+
     private void animateTo(float to, final long ms, final Runnable end) {
         if (gone) return;
-        if (anim != null) anim.cancel();
+        if (anim != null) { anim.removeAllListeners(); anim.cancel(); } // cancel() would otherwise run the close end action
         anim = ValueAnimator.ofFloat(p, to);
         anim.setDuration(ms);
         anim.setInterpolator(spring(ms / 1000f, to > 0.5f));
@@ -189,7 +242,7 @@ final class ExpandedMedia extends FrameLayout {
     /** As in the reference: a vertical page change. The panel leaves upwards while the player rises from below. */
     private void frame(float v) {
         p = v;
-        float c = Math.max(0f, Math.min(1f, v)), h = Math.max(1, getHeight()), rest = -0.06f * h;
+        float c = Math.max(0f, Math.min(1f, v)), h = Math.max(1, panel.getHeight()), rest = -0.06f * h;
         box.setTranslationY(rest + (1f - v) * 0.55f * h);
         box.setScaleX(0.88f + 0.12f * v); box.setScaleY(0.88f + 0.12f * v);
         box.setAlpha(Math.max(0f, Math.min(1f, (c - 0.15f) / 0.55f)));

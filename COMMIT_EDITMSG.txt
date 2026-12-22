@@ -1,5 +1,6 @@
-Probe v0.39.62: large player follows the reference video
+Probe v0.39.63: side icons and page drag between panel and player
 
-- Transition is a vertical page change: panel leaves upwards, player rises from below (480 ms open, 420 ms close).
-- Layout: narrower dark card, thin bars without thumbs, speaker icons beside the volume, output pill with the device name.
-- Includes the v0.39.60/61 large player.
+- Heart / note icons on the right edge; note opens the player, heart returns to the panel.
+- Drag up on the media card: the player page follows the finger. Drag down on the player: back to the panel. A flick wins over the position.
+- The close drag no longer starts on the media card.
+- Includes the v0.39.60-62 large player.

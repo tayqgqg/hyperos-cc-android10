@@ -12,6 +12,8 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import java.io.File;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -112,6 +114,7 @@ final class Live {
             else view.setTransitionAlpha(0f);
             setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+            root.addRail();
             applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -889,6 +892,7 @@ final class Live {
         if (flag("noclosedrag") || flag("nodrag")) return false;
         String no = null;
         if (viewAt(view, x, y, "ToggleSliderView")) no = "slider";
+        if (no == null && Media.instance != null && viewAt(view, x, y, "MediaPlayerPanel")) no = "media card (page drag)";
         View edit = firstByName(view, "CustomizePanel");
         if (no == null && edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) no = "edit mode";
         View rv = firstByName(view, "MainPanelRecyclerView");
@@ -1171,15 +1175,89 @@ final class Live {
 
         private ExpandedMedia expanded;
 
-        @Override public void expandMedia(View card) {
+        @Override public void expandMedia(View card) { openPlayer(false); }
+
+        private void openPlayer(boolean dragged) {
             if (expanded != null || Media.instance == null) return;
             try {
-                expanded = new ExpandedMedia(getContext(), Media.instance, card, view, new Runnable() {
+                expanded = new ExpandedMedia(getContext(), Media.instance, view, dragged, new Runnable() {
                     @Override public void run() { expanded = null; }
                 });
                 addView(expanded, new FrameLayout.LayoutParams(-1, -1));
+                if (rail != null) rail.bringToFront();
                 out.line("MEDIA expanded");
             } catch (Throwable t) { expanded = null; out.line("MEDIA expand FAILED: " + Stage4.chain(t)); }
+        }
+
+        // v0.39.63: side icons (heart = panel, note = player) and a page drag that starts on the media card
+        private LinearLayout rail;
+        private boolean pArmed, pTaking;
+        private float px, py;
+        private android.view.VelocityTracker pvt;
+
+        void addRail() {
+            rail = new LinearLayout(getContext());
+            rail.setOrientation(LinearLayout.VERTICAL);
+            float d = getResources().getDisplayMetrics().density;
+            for (int i = 0; i < 2; i++) {
+                final boolean music = i == 1;
+                TextView t = new TextView(getContext());
+                t.setText(music ? "\u266B" : "\u2665");
+                t.setTextSize(18); t.setTextColor(0xFFFFFFFF); t.setGravity(Gravity.CENTER);
+                t.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) {
+                    if (music) openPlayer(false); else if (expanded != null) expanded.close();
+                } });
+                rail.addView(t, new LinearLayout.LayoutParams(Math.round(36 * d), Math.round(40 * d)));
+            }
+            addView(rail, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
+            post(new RailSync(rail));
+        }
+
+        private final class RailSync implements Runnable {
+            private final LinearLayout mine;
+            RailSync(LinearLayout mine) { this.mine = mine; }
+            @Override public void run() {
+                if (mine != rail || !mine.isAttachedToWindow()) return;
+                float page = expanded == null ? 0f : expanded.position();
+                mine.setAlpha(Math.max(0f, Math.min(1f, progress)));
+                mine.setVisibility(Media.instance == null || progress < 0.5f ? View.INVISIBLE : View.VISIBLE);
+                mine.getChildAt(0).setAlpha(1f - 0.65f * Math.min(1f, page));
+                mine.getChildAt(1).setAlpha(0.35f + 0.65f * Math.min(1f, page));
+                mine.postOnAnimation(this);
+            }
+        }
+
+        /** Upward drag on the media card: the player page follows the finger. True = the touch belongs to us. */
+        private boolean pageDrag(MotionEvent e) {
+            int act = e.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                px = e.getRawX(); py = e.getRawY(); pTaking = false;
+                pArmed = expanded == null && Media.instance != null && viewAt(view, (int) px, (int) py, "MediaPlayerPanel");
+                if (pvt != null) pvt.recycle();
+                pvt = android.view.VelocityTracker.obtain();
+            }
+            if (!pArmed && !pTaking) return false;
+            if (pvt != null) pvt.addMovement(e);
+            float dy = e.getRawY() - py;
+            if (!pTaking && act == MotionEvent.ACTION_MOVE && dy < -cTrig() && -dy > Math.abs(e.getRawX() - px) * 1.2f) {
+                longPress.stop();
+                MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                cancelTouch(c);
+                c.recycle();
+                openPlayer(true);
+                pTaking = expanded != null;
+                pArmed = false;
+            }
+            if (!pTaking) return false;
+            if (expanded != null) {
+                if (act == MotionEvent.ACTION_MOVE) expanded.drag(-dy / expanded.travel());
+                else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    pvt.computeCurrentVelocity(1000);
+                    expanded.release(pvt.getYVelocity());
+                }
+            }
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) pTaking = false;
+            return true;
         }
 
         /** Remove the large player at once (the panel window is going away). */
@@ -1193,6 +1271,7 @@ final class Live {
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             boolean r = false;
             int act = e.getActionMasked();
+            try { if (pageDrag(e)) return true; } catch (Throwable t) { pTaking = false; out.line("PAGE drag FAILED: " + Stage4.chain(t)); }
             if (expanded != null) { // the large player owns every touch: no close drag, long press or plugin fallback
                 fingerDown = act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL;
                 try { super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("MEDIA expanded touch FAILED: " + Stage4.chain(t)); }
