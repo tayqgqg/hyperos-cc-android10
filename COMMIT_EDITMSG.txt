@@ -1,1 +1,1 @@
-Probe v0.42.0: Cari Kontrol sheet in edit mode (search, control sections, Pulau musik row)
+Probe v0.43.0: system tile icons in Cari Kontrol, fix white edge on connectivity card in edit mode

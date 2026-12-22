@@ -2,6 +2,11 @@ package id.hyperoscc.probe;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import java.util.HashMap;
+import java.util.Map;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
@@ -31,6 +36,45 @@ final class Gallery {
         { "flashlight", "screenshot", "screenrecord", "screenlock", "caffeine", "batterysaver", "batterysaver_ultra", "rotation", "scanner" },
         { "wifi", "cell", "bt", "airplane", "hotspot", "gps", "location", "nfc", "cast", "sync", "vpn" } };
     private static View sheet;
+    private static final Map<String, Object> temp = new HashMap<String, Object>();
+
+    /** The running tile for this spec, or a temporary one that is destroyed when the sheet closes. */
+    private static Object tile(Context c, String spec) {
+        try {
+            Object host = Tiles.realHost(c);
+            Object t = Tiles.map(host).get(spec);
+            if (t != null) return t;
+            if (!temp.containsKey(spec)) {
+                t = Tiles.create(host, spec);
+                temp.put(spec, t);
+                if (t != null) Tiles.method(t.getClass(), "refreshState").invoke(t);
+            }
+            return temp.get(spec);
+        } catch (Throwable e) { return null; }
+    }
+
+    private static Object state(Context c, String spec, String field) {
+        try {
+            Object t = tile(c, spec);
+            return t == null ? null : GroupCard.value(Tiles.method(t.getClass(), "getState").invoke(t), field);
+        } catch (Throwable e) { return null; }
+    }
+
+    private static Drawable icon(Context c, String spec) {
+        try {
+            Object icon = state(c, spec, "icon"), supplier = state(c, spec, "iconSupplier");
+            if (supplier instanceof java.util.function.Supplier) icon = ((java.util.function.Supplier<?>) supplier).get();
+            Drawable d = icon == null ? null : (Drawable) Tiles.method(icon.getClass(), "getDrawable", Context.class).invoke(icon, c);
+            if (d == null && spec.startsWith("custom(")) {
+                ComponentName n = ComponentName.unflattenFromString(spec.substring(7, spec.length() - 1));
+                d = c.getPackageManager().getServiceInfo(n, 0).loadIcon(c.getPackageManager());
+            }
+            if (d == null) return null;
+            if (d.getConstantState() != null) d = d.getConstantState().newDrawable().mutate();
+            d.setTint(0xFFFFFFFF);
+            return d;
+        } catch (Throwable e) { return null; }
+    }
 
     static boolean open() { return sheet != null; }
 
@@ -78,6 +122,10 @@ final class Gallery {
             @Override public void afterTextChanged(Editable s) { fill(live, box, s.toString().trim().toLowerCase()); }
         });
         fill(live, box, "");
+        // tile states arrive asynchronously: draw once more when the icons are ready
+        box.postDelayed(new Runnable() {
+            @Override public void run() { fill(live, box, search.getText().toString().trim().toLowerCase()); }
+        }, 700);
 
         int h = (int) (c.getResources().getDisplayMetrics().heightPixels * 0.92f);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, h, 2014,
@@ -93,6 +141,12 @@ final class Gallery {
         try { ((WindowManager) sheet.getContext().getSystemService(Context.WINDOW_SERVICE)).removeView(sheet); }
         catch (Throwable ignored) { }
         sheet = null;
+        for (Object t : temp.values()) {
+            if (t == null) continue;
+            try { Tiles.method(t.getClass(), "destroy").invoke(t); }
+            catch (Throwable ignored) { }
+        }
+        temp.clear();
     }
 
     private static void fill(final Live live, final LinearLayout box, final String query) {
@@ -124,9 +178,19 @@ final class Gallery {
                 LinearLayout cell = column(c);
                 cell.setGravity(Gravity.CENTER_HORIZONTAL);
                 cell.setPadding(0, dp(c, 8), 0, dp(c, 8));
-                TextView dot = text(c, on ? "\u2713" : label.substring(0, 1).toUpperCase(), 20, 0xFFFFFFFF);
-                dot.setGravity(Gravity.CENTER);
+                FrameLayout dot = new FrameLayout(c);
                 dot.setBackground(round(c, on ? 0xFF0A84FF : 0x40FFFFFF, 30));
+                Drawable d = icon(c, spec);
+                if (d != null) {
+                    ImageView image = new ImageView(c);
+                    image.setImageDrawable(d);
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    dot.addView(image, new FrameLayout.LayoutParams(dp(c, 28), dp(c, 28), Gravity.CENTER));
+                } else {
+                    TextView letter = text(c, label.substring(0, 1).toUpperCase(), 20, 0xFFFFFFFF);
+                    letter.setGravity(Gravity.CENTER);
+                    dot.addView(letter, new FrameLayout.LayoutParams(-1, -1));
+                }
                 cell.addView(dot, new LinearLayout.LayoutParams(dp(c, 60), dp(c, 60)));
                 TextView name = text(c, label, 11, 0xFFFFFFFF);
                 name.setGravity(Gravity.CENTER);
@@ -189,6 +253,8 @@ final class Gallery {
                 return String.valueOf(c.getPackageManager().getServiceInfo(n, 0).loadLabel(c.getPackageManager()));
             } catch (Throwable ignored) { return "Aplikasi"; }
         }
+        Object real = state(c, spec, "label");
+        if (real != null && real.toString().length() > 0) return real.toString();
         String[][] names = { { "cell", "Data seluler" }, { "bt", "Bluetooth" }, { "wifi", "Wi-Fi" }, { "airplane", "Mode pesawat" },
             { "flashlight", "Senter" }, { "autobrightness", "Kecerahan otomatis" }, { "papermode", "Mode baca" },
             { "night", "Mode gelap" }, { "quietmode", "Jangan ganggu" }, { "vibrate", "Getar" }, { "mute", "Senyap" },

@@ -115,5 +115,16 @@ final class GroupCard extends View {
                 d.draw(canvas);
             } catch (Throwable ignored) { }
         }
+        if (!solid) return;
+        float d = getResources().getDisplayMetrics().density, bx = w - 14.5f * d, by = 14.5f * d;
+        paint.setColor(0xFFFF3B30);
+        canvas.drawCircle(bx, by, 9.5f * d, paint);
+        paint.setColor(0xFFFFFFFF);
+        canvas.drawRoundRect(bx - 5 * d, by - d, bx + 5 * d, by + d, d, d, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(3 * d);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawArc(w - 36 * d, h - 36 * d, w - 6 * d, h - 6 * d, 15, 60, false, paint);
+        paint.setStyle(Paint.Style.FILL);
     }
 }

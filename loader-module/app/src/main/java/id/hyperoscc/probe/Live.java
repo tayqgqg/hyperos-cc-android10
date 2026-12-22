@@ -1507,11 +1507,11 @@ final class Live {
             card.setTranslationY(cardHost.getTranslationY());
             // in edit mode the plugin view stays visible (remove badge, resize handle), the card is smaller and solid
             card.setSolid(edit);
-            card.setScaleX(cardHost.getScaleX() * (edit ? 0.82f : 1f));
-            card.setScaleY(cardHost.getScaleY() * (edit ? 0.82f : 1f));
+            card.setScaleX(cardHost.getScaleX());
+            card.setScaleY(cardHost.getScaleY());
             card.setAlpha(cardHost.getAlpha());
             card.setVisibility(cardHost.isShown() ? View.VISIBLE : View.INVISIBLE);
-            cardHost.setTransitionAlpha(edit ? 1f : 0f);
+            cardHost.setTransitionAlpha(0f);
         }
 
         private final class CardSync implements Runnable {
