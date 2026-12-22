@@ -120,6 +120,7 @@ final class Live {
             setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             root.addRail();
+            if (Gallery.topMode() == 0) root.addView(Header.statusRow(sysui), statusParams());
             applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -330,6 +331,14 @@ final class Live {
             try { setRowsVisible(false); } catch (Throwable t) { out.line("PLUGINDRAG rows restore FAILED: " + Stage4.chain(t)); }
         }
         if (root != null) root.setBackground(null);
+    }
+
+    private FrameLayout.LayoutParams statusParams() {
+        android.util.DisplayMetrics m = sysui.getResources().getDisplayMetrics();
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, Math.round(18 * m.density), android.view.Gravity.TOP);
+        p.topMargin = Math.round(28 * m.density); // below the notch padding, just above the first cards
+        p.leftMargin = p.rightMargin = Math.round(m.widthPixels * 0.14f);
+        return p;
     }
 
     // v0.39.18: Android 10 has no window blur. Take one screenshot as the panel opens, blur a small copy and put it behind the plugin view
@@ -994,6 +1003,7 @@ final class Live {
             try {
                 android.graphics.drawable.Drawable d = root.getBackground();
                 float r = blurRatio();
+                if (r >= 0f && root != null) root.shade(cascade && shownP < 1f ? backdropStage(shownP) : r);
                 if (d != null && r >= 0f) {
                     if (cascade && shownP < 1f) r = backdropStage(shownP);
                     int a = Math.round(Math.max(0f, Math.min(1f, r)) * 2.55f * Gallery.blur());
@@ -1355,6 +1365,21 @@ final class Live {
         private boolean pArmed, pTaking;
         private float px, py;
         private android.view.VelocityTracker pvt;
+
+        private final android.graphics.Paint scrim = new android.graphics.Paint();
+        private int scrimAlpha;
+
+        /** v0.57.0: the plugin's 40 % dim starts below the padding, so paint the same dim over the notch strip. */
+        void shade(float ratio) {
+            int a = Math.round(102 * Math.max(0f, Math.min(1f, ratio)));
+            if (a != scrimAlpha) { scrimAlpha = a; invalidate(); }
+        }
+
+        @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+            scrim.setColor(scrimAlpha << 24);
+            canvas.drawRect(0, 0, getWidth(), getPaddingTop(), scrim);
+            super.dispatchDraw(canvas);
+        }
 
         void addRail() {
             rail = new LinearLayout(getContext());

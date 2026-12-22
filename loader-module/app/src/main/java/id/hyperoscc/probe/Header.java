@@ -194,11 +194,57 @@ final class Header {
             lastAnchorTop = anchorTop;
             if (row.getPaddingBottom() != want) row.setPadding(row.getPaddingLeft(), 0, row.getPaddingRight(), want);
         }
-        row.setVisibility(Gallery.topMode() == 2 ? View.INVISIBLE : View.VISIBLE);
+        row.setVisibility(Gallery.topMode() == 1 ? View.VISIBLE : View.INVISIBLE); // mode 0 uses statusRow()
         row.setAlpha(Math.min(open, close));
         row.setTranslationY(-Math.max(1f - open, 1f - close) * 16f * d + (Gallery.topMode() == 0 ? 6f * d - row.getTop() : 0f));
         long now = System.currentTimeMillis();
         if (now - statusAt > 2000) { statusAt = now; refreshStatus(); }
+    }
+
+    /** v0.57.0: iOS style status row: signal and Wi-Fi on the left; alarm, percentage and battery on the right. */
+    static View statusRow(Context c) {
+        float d = c.getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        boolean air = android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1;
+        if (air) row.addView(label(c, "\u2708"));
+        ctxRef = c;
+        sigIcon = new StatusIcon(c, false);
+        wifiIcon = new StatusIcon(c, true);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
+        gap.rightMargin = Math.round(7 * d);
+        row.addView(sigIcon, gap);
+        row.addView(wifiIcon, new LinearLayout.LayoutParams(-2, -2));
+        refreshStatus();
+        row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        android.app.AlarmManager alarms = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (alarms != null && alarms.getNextAlarmClock() != null) row.addView(label(c, "\u23F0\uFE0E  "));
+        Intent i = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        final int level = i == null ? 0 : i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
+        row.addView(label(c, level + "%  "));
+        final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        View pill = new View(c) {
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                float u = getResources().getDisplayMetrics().density;
+                paint.setColor(0x66FFFFFF);
+                canvas.drawRoundRect(0, 0, 23 * u, 12 * u, 3.5f * u, 3.5f * u, paint);
+                canvas.drawRoundRect(24.5f * u, 4 * u, 26 * u, 8 * u, u, u, paint);
+                paint.setColor(0xFFFFFFFF);
+                canvas.drawRoundRect(1.5f * u, 1.5f * u, (1.5f + 20f * level / 100f) * u, 10.5f * u, 2.5f * u, 2.5f * u, paint);
+            }
+        };
+        row.addView(pill, new LinearLayout.LayoutParams(Math.round(26 * d), Math.round(12 * d)));
+        return row;
+    }
+
+    private static TextView label(Context c, String text) {
+        TextView t = new TextView(c);
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setIncludeFontPadding(false);
+        return t;
     }
 
     private static void refreshStatus() {
