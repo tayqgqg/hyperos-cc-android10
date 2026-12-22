@@ -47,6 +47,8 @@ final class Cards {
                 } catch (Throwable t) { out.line("CARDS create " + s + " FAILED: " + Stage4.chain(t)); }
             }
             Collection<?> all = (Collection<?>) call(bridge, "getTiles");
+            // v0.39.69: a tile saved 2 wide (edit mode) is drawn as a card, which cannot link here and leaves the list empty
+            for (Object t : all.toArray()) makeSmall(spec(t));
             for (String s : EXTRA) for (Object t : all.toArray()) if (s.equals(spec(t)) && makeSmall(s)) result.add(t);
         } finally {
             for (String s : added) { Object tile = map.remove(s); REAL.put(s, tile); }
@@ -60,6 +62,8 @@ final class Cards {
             Class<?> free;
             try { free = plugin.loadClass("miui.systemui.controlcenter.ModsCenter.FreeLayout"); }
             catch (ClassNotFoundException e) { return true; } // unmodified plugin: no resizable tiles
+            int[] old = (int[]) Tiles.method(free, "tileSizeOf", String.class).invoke(null, spec);
+            out.line("CARDS saved size " + spec + " = " + java.util.Arrays.toString(old));
             Tiles.method(free, "putTileSize", String.class, int[].class).invoke(null, spec, new int[] { 1, 1 });
             int[] size = (int[]) Tiles.method(free, "tileSizeOf", String.class).invoke(null, spec);
             out.line("CARDS size " + spec + " = " + java.util.Arrays.toString(size));

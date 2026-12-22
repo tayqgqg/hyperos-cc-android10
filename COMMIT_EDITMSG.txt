@@ -1,1 +1,1 @@
-Probe v0.39.68: long press edit mode off by default (blank panel); log the view tree; fix duplicate dumpTree
+Probe v0.39.69: reset saved tile sizes to 1x1 (card views leave the list empty)
