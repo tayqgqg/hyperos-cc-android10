@@ -1,1 +1,1 @@
-Probe v0.39.73: recreate added tiles that the host drops after a SystemUI restart
+Probe v0.39.74: wrap restored tiles in the plugin's QSTile type (fixes Edit not opening)

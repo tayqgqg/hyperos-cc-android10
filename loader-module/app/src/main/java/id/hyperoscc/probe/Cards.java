@@ -151,14 +151,21 @@ final class Cards {
             if (created.containsKey(s)) return created.get(s);
             Object result = null;
             try {
-                Object tile = Tiles.create(Tiles.realHost(sysui), s);
+                Object host = Tiles.realHost(sysui);
+                Object tile = Tiles.create(host, s);
                 if (tile == null) out.line("CARDS SystemUI cannot create added tile " + s);
                 else {
                     try { Tiles.method(tile.getClass(), "setTileSpec", String.class).invoke(tile, s); }
                     catch (Throwable t) { out.line("CARDS setTileSpec " + s + " FAILED: " + Stage4.chain(t)); }
                     REAL.put(s, tile); // long press looks here
-                    result = fix ? TileFix.wrap(tile, out) : tile;
-                    out.line("CARDS restored added tile " + s);
+                    // v0.39.74: the plugin needs its own QSTile type. Like extras(): lend the tile to the host map and take the bridge's wrapper.
+                    Map<String, Object> map = Tiles.map(host);
+                    if (map.containsKey(s)) return null;
+                    map.put(s, tile);
+                    try {
+                        for (Object w : ((Collection<?>) call(real, "getTiles")).toArray()) if (s.equals(spec(w))) result = fix ? TileFix.wrap(w, out) : w;
+                    } finally { map.remove(s); }
+                    out.line(result == null ? "CARDS could not wrap added tile " + s : "CARDS restored added tile " + s);
                 }
             } catch (Throwable t) { out.line("CARDS create added tile " + s + " FAILED: " + Stage4.chain(t)); }
             created.put(s, result);
