@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.47.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.49.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -24,9 +24,9 @@ Di mode edit, ketuk **+ Tambah Kontrol**. Lembar ini berisi kolom cari, daftar k
 
 | Setelan | Fungsi |
 |---|---|
-| Tombol atas | Menampilkan baris atas panel (bawaan: disembunyikan) |
+| Tombol atas | Baris bilah status / Di atas kontrol / Disembunyikan (bawaan) |
 | Animasi pembukaan bawaan | Aktif = animasi bertingkat buatan modul dimatikan |
-| Animasi goyang | Mati / Ringan / Penuh, hanya kontrol kecil |
+| Animasi goyang | Mati / Sedang / Penuh, hanya kontrol kecil |
 | Ikon iOS | Ikon gaya iOS di Cari Kontrol dan kartu konektivitas (12 kontrol, bawaan mati) |
 | Animasi tahan tile | Bawaan / iOS / OxygenOS / One UI / HyperOS / Pixel / Tanpa animasi, untuk panel besar tahan-lama (pemutar musik belum) |
 | Buram latar belakang | 0–100% |
@@ -38,6 +38,8 @@ Belum dibuat: UI membulat, Menu daya diperluas, Panel volume iOS, bagian Modul.
 
 ## Changelog
 
+- **v0.49.0**: saklar hijau untuk setelan Aktif/Mati di Kustomisasi (belum dites di perangkat).
+- **v0.48.0**: setelan berpilihan tampil sebagai daftar bercentang; posisi Tombol atas (belum dites di perangkat).
 - **v0.47.0**: Ikon iOS dan pilihan animasi tahan tile (belum dites di perangkat).
 - **v0.45.0**: Animasi goyang dan Animasi pembukaan bawaan; setelan Tombol atas diperbaiki (belum dites di perangkat).
 - **v0.44.0**: bagian Kustomisasi (buram latar, ekspor/impor/atur ulang tata letak).

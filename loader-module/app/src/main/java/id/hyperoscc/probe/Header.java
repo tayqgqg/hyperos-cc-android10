@@ -185,9 +185,9 @@ final class Header {
             lastAnchorTop = anchorTop;
             if (row.getPaddingBottom() != want) row.setPadding(row.getPaddingLeft(), 0, row.getPaddingRight(), want);
         }
-        row.setVisibility(Gallery.hideTop() ? View.INVISIBLE : View.VISIBLE);
+        row.setVisibility(Gallery.topMode() == 2 ? View.INVISIBLE : View.VISIBLE);
         row.setAlpha(Math.min(open, close));
-        row.setTranslationY(-Math.max(1f - open, 1f - close) * 16f * d);
+        row.setTranslationY(-Math.max(1f - open, 1f - close) * 16f * d + (Gallery.topMode() == 0 ? 6f * d - row.getTop() : 0f));
         long now = System.currentTimeMillis();
         if (now - statusAt > 2000) { statusAt = now; refreshStatus(); }
     }

@@ -2,6 +2,8 @@ package id.hyperoscc.probe;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -238,9 +240,8 @@ final class Gallery {
     private static final String DIR = "/data/user_de/0/com.android.systemui/files/";
     private static final String BACKUP = "/sdcard/Download/hypercc_layout.txt";
     private static int blur = -1;
-    private static Boolean top;
+    private static int topMode = -1;
     private static int jiggle = -1;
-    private static final String[] JIGGLE = { "Mati", "Ringan", "Penuh" };
 
     static int blur() {
         if (blur < 0) {
@@ -250,9 +251,78 @@ final class Gallery {
         return blur;
     }
 
-    static boolean hideTop() {
-        if (top == null) top = !new File(DIR + "hypercc_header").exists();
-        return top;
+    /** 0 = status bar line, 1 = above the controls, 2 = hidden. */
+    static int topMode() {
+        if (topMode < 0) topMode = !new File(DIR + "hypercc_header").exists() ? 2 : new File(DIR + "hypercc_header_status").exists() ? 0 : 1;
+        return topMode;
+    }
+
+    private static void marker(String name, boolean on) throws Exception {
+        File f = new File(DIR + name);
+        if (on) f.createNewFile(); else f.delete();
+    }
+
+    /** iOS-style switch: green track when on, white knob. */
+    private static final class Toggle extends View {
+        boolean on;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Toggle(Context c, boolean on) { super(c); this.on = on; }
+        @Override protected void onDraw(Canvas canvas) {
+            float w = getWidth(), h = getHeight(), r = h / 2f;
+            paint.setColor(on ? 0xFF34C759 : 0x55FFFFFF);
+            canvas.drawRoundRect(0, 0, w, h, r, r, paint);
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawCircle(on ? w - r : r, r, r * 0.85f, paint);
+        }
+    }
+
+    private static void toggleRow(Context c, LinearLayout group, String label, boolean on, final Pick pick) {
+        final Toggle toggle = new Toggle(c, on);
+        LinearLayout line = new LinearLayout(c);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
+        line.addView(text(c, label, 15, 0xFFFFFFFF), new LinearLayout.LayoutParams(0, -2, 1f));
+        line.addView(toggle, new LinearLayout.LayoutParams(dp(c, 50), dp(c, 30)));
+        line.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { pick.pick(toggle.on ? 0 : 1); }
+                catch (Exception e) { XposedBridge.log("HyperCC: switch failed: " + e); return; }
+                toggle.on = !toggle.on;
+                toggle.invalidate();
+            }
+        });
+        group.addView(line);
+    }
+
+    private interface Pick { void pick(int index) throws Exception; }
+
+    /** A row that unfolds its options underneath, the chosen one marked with a blue check. */
+    private static void choice(final Context c, LinearLayout group, String label, final String[] names, int current, final Pick pick) {
+        final TextView shown = value(c, names[current] + "  \u2304");
+        final LinearLayout options = column(c);
+        options.setVisibility(View.GONE);
+        final TextView[] ticks = new TextView[names.length];
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            LinearLayout line = new LinearLayout(c);
+            line.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
+            ticks[i] = text(c, i == current ? "\u2713" : "", 15, 0xFF0A84FF);
+            line.addView(ticks[i], new LinearLayout.LayoutParams(dp(c, 28), -2));
+            line.addView(text(c, names[i], 15, 0xFFFFFFFF));
+            line.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { pick.pick(index); }
+                    catch (Exception e) { XposedBridge.log("HyperCC: setting failed: " + e); return; }
+                    for (int k = 0; k < ticks.length; k++) ticks[k].setText(k == index ? "\u2713" : "");
+                    shown.setText(names[index] + "  \u2304");
+                }
+            });
+            options.addView(line);
+        }
+        group.addView(row(c, label, shown, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) { options.setVisibility(options.getVisibility() == View.GONE ? View.VISIBLE : View.GONE); }
+        }));
+        group.addView(options);
     }
 
     static int jiggle() {
@@ -308,60 +378,30 @@ final class Gallery {
         LinearLayout group = column(c);
         group.setBackground(round(c, 0x26FFFFFF, 18));
 
-        final TextView topValue = value(c, hideTop() ? "Disembunyikan  \u2304" : "Ditampilkan  \u2304");
-        group.addView(row(c, "Tombol atas", topValue, 0xFFFFFFFF, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    File f = new File(DIR + "hypercc_header");
-                    if (hideTop()) f.createNewFile(); else f.delete();
-                    top = !f.exists();
-                    topValue.setText(top ? "Disembunyikan  \u2304" : "Ditampilkan  \u2304");
-                } catch (Exception e) { XposedBridge.log("HyperCC: top buttons setting failed: " + e); }
+        choice(c, group, "Tombol atas", new String[] { "Baris bilah status", "Di atas kontrol", "Disembunyikan" }, topMode(), new Pick() {
+            @Override public void pick(int i) throws Exception {
+                File shown = new File(DIR + "hypercc_header"), status = new File(DIR + "hypercc_header_status");
+                if (i == 2) shown.delete(); else shown.createNewFile();
+                if (i == 0) status.createNewFile(); else status.delete();
+                topMode = i;
             }
-        }));
+        });
 
-        final File nocascade = new File(DIR + "hypercc_nocascade");
-        final TextView opening = value(c, nocascade.exists() ? "Aktif" : "Mati");
-        group.addView(row(c, "Animasi pembukaan bawaan", opening, 0xFFFFFFFF, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    if (nocascade.exists()) nocascade.delete(); else nocascade.createNewFile();
-                    opening.setText(nocascade.exists() ? "Aktif" : "Mati");
-                } catch (Exception e) { XposedBridge.log("HyperCC: opening setting failed: " + e); }
-            }
-        }));
+        toggleRow(c, group, "Animasi pembukaan bawaan", new File(DIR + "hypercc_nocascade").exists(), new Pick() {
+            @Override public void pick(int on) throws Exception { marker("hypercc_nocascade", on == 1); }
+        });
 
-        final TextView shake = value(c, JIGGLE[jiggle()] + "  \u2304");
-        group.addView(row(c, "Animasi goyang", shake, 0xFFFFFFFF, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                jiggle = (jiggle() + 1) % 3;
-                shake.setText(JIGGLE[jiggle] + "  \u2304");
-                try { write(DIR + "hypercc_jiggle", String.valueOf(jiggle)); }
-                catch (Exception e) { XposedBridge.log("HyperCC: jiggle setting failed: " + e); }
-            }
-        }));
+        choice(c, group, "Animasi goyang", new String[] { "Mati", "Sedang", "Penuh" }, jiggle(), new Pick() {
+            @Override public void pick(int i) throws Exception { jiggle = i; write(DIR + "hypercc_jiggle", String.valueOf(i)); }
+        });
 
-        final TextView iosValue = value(c, iosIcons() ? "Aktif" : "Mati");
-        group.addView(row(c, "Ikon iOS", iosValue, 0xFFFFFFFF, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    File f = new File(DIR + "hypercc_iosicons");
-                    if (iosIcons()) f.delete(); else f.createNewFile();
-                    ios = f.exists();
-                    iosValue.setText(ios ? "Aktif" : "Mati");
-                } catch (Exception e) { XposedBridge.log("HyperCC: icon setting failed: " + e); }
-            }
-        }));
+        toggleRow(c, group, "Ikon iOS", iosIcons(), new Pick() {
+            @Override public void pick(int on) throws Exception { marker("hypercc_iosicons", on == 1); ios = on == 1; }
+        });
 
-        final TextView pop = value(c, PopAnim.NAMES[press()] + "  \u2304");
-        group.addView(row(c, "Animasi tahan tile", pop, 0xFFFFFFFF, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                press = (press() + 1) % PopAnim.NAMES.length;
-                pop.setText(PopAnim.NAMES[press] + "  \u2304");
-                try { write(DIR + "hypercc_press", String.valueOf(press)); }
-                catch (Exception e) { XposedBridge.log("HyperCC: press animation setting failed: " + e); }
-            }
-        }));
+        choice(c, group, "Animasi tahan tile", PopAnim.NAMES, press(), new Pick() {
+            @Override public void pick(int i) throws Exception { press = i; write(DIR + "hypercc_press", String.valueOf(i)); }
+        });
 
         final TextView percent = value(c, blur() + "%");
         group.addView(row(c, "Buram latar belakang", percent, 0xFFFFFFFF, null));
