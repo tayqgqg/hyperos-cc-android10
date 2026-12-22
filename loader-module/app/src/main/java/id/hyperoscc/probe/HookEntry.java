@@ -18,6 +18,7 @@ public class HookEntry implements IXposedHookLoadPackage {
         if (!"com.android.systemui".equals(lp.processName)) return;
         Island.start(lp);
         VolumeBar.hook(lp.classLoader);
+        PowerMenu.hook(lp.classLoader);
         try {
             XposedHelpers.findAndHookMethod("com.android.systemui.SystemUIApplication", lp.classLoader, "onCreate",
                 new XC_MethodHook() {
@@ -28,6 +29,8 @@ public class HookEntry implements IXposedHookLoadPackage {
                         started = true;
                         final Context ctx = (Context) param.thisObject;
                         final ClassLoader host = lp.classLoader;
+                        try { PowerMenu.listen(ctx); }
+                        catch (Throwable t) { XposedBridge.log("HyperCC: power listener failed: " + t); }
                         Thread t = new Thread(new Runnable() {
                             @Override public void run() {
                                 try { Thread.sleep(10000); } catch (InterruptedException ignored) {}

@@ -403,6 +403,14 @@ final class Gallery {
             @Override public void pick(int on) throws Exception { marker("hypercc_iosvolume", on == 1); }
         });
 
+        toggleRow(c, group, "Menu daya diperluas", PowerMenu.enabled(), new Pick() {
+            @Override public void pick(int on) throws Exception { marker("hypercc_powermenu", on == 1); }
+        });
+
+        group.addView(row(c, "Coba menu daya", value(c, "\u203a"), 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) { close(); PowerMenu.show(c); }
+        }));
+
         choice(c, group, "Animasi tahan tile", PopAnim.NAMES, press(), new Pick() {
             @Override public void pick(int i) throws Exception { press = i; write(DIR + "hypercc_press", String.valueOf(i)); }
         });

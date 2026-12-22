@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.51.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.52.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -30,15 +30,17 @@ Di mode edit, ketuk **+ Tambah Kontrol**. Lembar ini berisi kolom cari, daftar k
 | Ikon iOS | Ikon gaya iOS di Cari Kontrol dan kartu konektivitas (12 kontrol, bawaan mati) |
 | Animasi tahan tile | Bawaan / iOS / OxygenOS / One UI / HyperOS / Pixel / Tanpa animasi, untuk panel besar tahan-lama (pemutar musik belum) |
 | Panel volume iOS | Kapsul volume di kanan layar dengan tombol senyap dan jangan ganggu; tahan atau geser ke kiri untuk membesarkan (4 slider dan timer). Bawaan mati |
+| Menu daya diperluas | Menu geser: matikan, mulai ulang, Recovery, Fastboot, restart SystemUI (bawaan mati). "Coba menu daya" menampilkannya langsung |
 | Buram latar belakang | 0–100% |
 | Pulau musik | Pengaturan pil musik dan notifikasi |
 | Ekspor / Impor tata letak | `Download/hypercc_layout.txt` (daftar dan urutan kontrol saja) |
 | Atur ulang tata letak | Ketuk dua kali |
 
-Belum dibuat: UI membulat, Menu daya diperluas, bagian Modul.
+Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.52.0**: Menu daya diperluas; panel volume dinaikkan sedikit (belum dites di perangkat).
 - **v0.51.0**: panel volume pindah ke kanan dan bisa dibesarkan (belum dites di perangkat).
 - **v0.50.0**: Panel volume iOS; perbaikan header yang tetap tampil; "Tombol atas" jadi "Header" (belum dites di perangkat).
 - **v0.49.0**: saklar hijau untuk setelan Aktif/Mati di Kustomisasi (belum dites di perangkat).

@@ -1,1 +1,1 @@
-Probe v0.51.0: volume panel on the right, expandable with four sliders and quiet timers
+Probe v0.52.0: slide-to-confirm power menu, volume panel slightly higher

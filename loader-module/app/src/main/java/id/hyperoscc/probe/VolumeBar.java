@@ -84,7 +84,7 @@ final class VolumeBar extends View {
         if (!expanded) {
             lp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
             lp.x = Math.round(10 * d);
-            lp.y = Math.round(60 * d);
+            lp.y = Math.round(10 * d);
         }
         return lp;
     }
