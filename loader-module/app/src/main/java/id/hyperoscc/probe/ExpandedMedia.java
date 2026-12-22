@@ -147,7 +147,8 @@ final class ExpandedMedia extends FrameLayout {
         closing = true;
         if (anim != null) { anim.removeAllListeners(); anim.cancel(); }
         panel.setVisibility(View.INVISIBLE); // v0.39.65: the close animation brought the shifted panel back over the player
-        animate().alpha(0f).translationY(-0.12f * getHeight()).setDuration(240);
+        // v0.39.91: finish well before the window is removed (about 280 ms), it used to vanish while still visible
+        animate().alpha(0f).translationY(-0.12f * getHeight()).setDuration(150);
         onDismiss.run();
     }
 
@@ -265,6 +266,8 @@ final class ExpandedMedia extends FrameLayout {
         box.setAlpha(Math.max(0f, Math.min(1f, (c - 0.15f) / 0.55f)));
         panel.setTranslationY(-0.45f * h * v);
         panel.setAlpha(Math.max(0f, 1f - c * 1.6f));
+        // v0.39.91: alpha alone did not keep it hidden, the shifted grid showed up over the player during the close swipe
+        panel.setVisibility(c > 0.995f ? View.INVISIBLE : View.VISIBLE);
         setBackgroundColor(Math.round(0x33 * c) << 24);
     }
 
