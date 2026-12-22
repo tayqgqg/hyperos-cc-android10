@@ -131,6 +131,7 @@ final class Live {
         }
         // The plugin hides its own root while attaching (v0.37 log: vis=8); show again and ask it to animate in.
         // Named inner class instead of anonymous Runnables: javac 17 (CI) crashes with an internal NPE (TransTypes.visitMethodDef) on the anonymous classes that used to be here.
+        h.postDelayed(new TreeDump(opens), 1500);
         long[] delays = { 0, 60, 200, 500, 1200 };
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
         h.postDelayed(new Task(Task.SHOW_PANEL, opens), drag ? 0 : 80);
@@ -216,6 +217,26 @@ final class Live {
     }
 
     /** Delayed work scheduled by show(); each task is ignored when the panel was closed or reopened in the meantime. */
+    /** v0.39.68: log what is on screen 1.5 s after opening, to explain a blank panel. */
+    private final class TreeDump implements Runnable {
+        private final int openNo;
+        TreeDump(int openNo) { this.openNo = openNo; }
+        @Override public void run() {
+            if (!shown || openNo != opens) return;
+            try { dumpTree(view, 0, new int[] { 60 }); } catch (Throwable t) { out.line("TREE FAILED: " + t); }
+        }
+    }
+
+    private void dumpTree(View v, int depth, int[] left) {
+        if (left[0]-- <= 0) return;
+        out.line("TREE " + depth + " " + v.getClass().getSimpleName() + " vis=" + v.getVisibility() + " a=" + v.getAlpha()
+                + " ta=" + v.getTransitionAlpha() + " " + v.getWidth() + "x" + v.getHeight() + " y=" + v.getTranslationY());
+        if (depth < 4 && v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) dumpTree(g.getChildAt(i), depth + 1, left);
+        }
+    }
+
     private final class Task implements Runnable {
         static final int FORCE_VISIBLE = 0, SHOW_PANEL = 1, REPORT = 2, STATE = 3, FORCE_EXPAND = 4, DUMP = 5, ROUND = 6, LISTS = 7, SYNC = 8;
         private final int what;
@@ -1198,6 +1219,8 @@ final class Live {
         @Override public void enterEdit() {
             try {
                 if (editing()) return;
+                // v0.39.68: opt-in only, v0.39.67 could leave the panel blank after this
+                if (!flag("editpress")) { out.line("EDIT long press off (files/hypercc_editpress turns it on)"); return; }
                 View b = editButton(view);
                 while (b != null && !b.hasOnClickListeners()) b = b.getParent() instanceof View && b.getParent() != view ? (View) b.getParent() : null;
                 if (b == null) { out.line("EDIT button not found"); return; }

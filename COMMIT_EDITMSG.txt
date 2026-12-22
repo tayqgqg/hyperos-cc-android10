@@ -1,5 +1,1 @@
-Probe v0.39.67: edit mode no longer crashes while loading tiles; list scrolls to "Edit"
-
-- createTile from the plugin's TileQueryHelper returns null instead of a wrapper of the wrong QSTile class.
-- While the tile list can scroll, an upward swipe scrolls it; the player page follows once the list is at the end (or from the media card).
-- Includes v0.39.60-66.
+Probe v0.39.68: long press edit mode off by default (blank panel); log the view tree
