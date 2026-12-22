@@ -1,1 +1,1 @@
-Probe v0.45.0: wiggle and built-in opening animation settings, fix top buttons setting, update README
+Probe v0.47.0: iOS icons option and selectable long-press animation, update README

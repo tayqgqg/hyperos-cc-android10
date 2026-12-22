@@ -67,6 +67,8 @@ final class Gallery {
 
     private static Drawable icon(Context c, String spec) {
         try {
+            Drawable own = IosIcon.of(spec);
+            if (own != null) return own;
             Object icon = state(c, spec, "icon"), supplier = state(c, spec, "iconSupplier");
             if (supplier instanceof java.util.function.Supplier) icon = ((java.util.function.Supplier<?>) supplier).get();
             Drawable d = icon == null ? null : (Drawable) Tiles.method(icon.getClass(), "getDrawable", Context.class).invoke(icon, c);
@@ -261,6 +263,22 @@ final class Gallery {
         return jiggle;
     }
 
+    private static Boolean ios;
+    private static int press = -1;
+
+    static boolean iosIcons() {
+        if (ios == null) ios = new File(DIR + "hypercc_iosicons").exists();
+        return ios;
+    }
+
+    static int press() {
+        if (press < 0) {
+            try { press = Math.max(0, Integer.parseInt(read(DIR + "hypercc_press").trim()) % PopAnim.NAMES.length); }
+            catch (Exception e) { press = 0; }
+        }
+        return press;
+    }
+
     private static boolean apply(Context c, List<String> before, List<String> after) {
         try {
             Object host = Tiles.realHost(c);
@@ -320,6 +338,28 @@ final class Gallery {
                 shake.setText(JIGGLE[jiggle] + "  \u2304");
                 try { write(DIR + "hypercc_jiggle", String.valueOf(jiggle)); }
                 catch (Exception e) { XposedBridge.log("HyperCC: jiggle setting failed: " + e); }
+            }
+        }));
+
+        final TextView iosValue = value(c, iosIcons() ? "Aktif" : "Mati");
+        group.addView(row(c, "Ikon iOS", iosValue, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    File f = new File(DIR + "hypercc_iosicons");
+                    if (iosIcons()) f.delete(); else f.createNewFile();
+                    ios = f.exists();
+                    iosValue.setText(ios ? "Aktif" : "Mati");
+                } catch (Exception e) { XposedBridge.log("HyperCC: icon setting failed: " + e); }
+            }
+        }));
+
+        final TextView pop = value(c, PopAnim.NAMES[press()] + "  \u2304");
+        group.addView(row(c, "Animasi tahan tile", pop, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                press = (press() + 1) % PopAnim.NAMES.length;
+                pop.setText(PopAnim.NAMES[press] + "  \u2304");
+                try { write(DIR + "hypercc_press", String.valueOf(press)); }
+                catch (Exception e) { XposedBridge.log("HyperCC: press animation setting failed: " + e); }
             }
         }));
 

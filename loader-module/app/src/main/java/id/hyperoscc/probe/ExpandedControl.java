@@ -114,9 +114,9 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
         else if (kind == VOLUME) volumePanel(column);
         else focusPanel(column);
         for (Button b : buttons) b.update();
-        setAlpha(0f); column.setScaleX(0.85f); column.setScaleY(0.85f);
+        setAlpha(0f); 
         animate().alpha(1f).setDuration(200).start();
-        column.animate().scaleX(1f).scaleY(1f).setDuration(220).start();
+        PopAnim.play(column, Gallery.press());
     }
 
     private void brightnessPanel(LinearLayout column) {

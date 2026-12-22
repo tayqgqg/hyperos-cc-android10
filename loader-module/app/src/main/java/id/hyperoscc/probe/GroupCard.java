@@ -106,7 +106,8 @@ final class GroupCard extends View {
                 Object icon = value(state, "icon"), supplier = value(state, "iconSupplier");
                 if (supplier instanceof java.util.function.Supplier) icon = ((java.util.function.Supplier<?>) supplier).get();
                 if (icon == null) continue;
-                Drawable d = (Drawable) Tiles.method(icon.getClass(), "getDrawable", Context.class).invoke(icon, sysui);
+                Drawable d = IosIcon.of(spec);
+                if (d == null) d = (Drawable) Tiles.method(icon.getClass(), "getDrawable", Context.class).invoke(icon, sysui);
                 if (d == null) continue;
                 if (d.getConstantState() != null) d = d.getConstantState().newDrawable().mutate();
                 int half = Math.round(c[2] * 0.55f);
