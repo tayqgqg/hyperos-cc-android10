@@ -1396,21 +1396,58 @@ final class Live {
         private boolean gArmed;
         private final Runnable cardSync = new CardSync();
 
-        private View findHost(View v) {
-            if (v.getVisibility() != View.VISIBLE) return null;
-            if (GroupCard.HOST.equals(LongPress.specOf(v))) return v;
+        private View best;
+        private long bestArea;
+        private String seen = "", lastSeen = "";
+
+        /**
+         * v0.39.81: the plugin can keep the old 2x1 view next to the new 2x2 one, so take the largest view on screen,
+         * not the first. A view matches by its tile spec, or (for item views without a "state" field) by the tile's label.
+         */
+        private View findHost(View root) {
+            best = null; bestArea = 0; seen = "";
+            String label = null;
+            try {
+                Object tile = GroupCard.tile(sysui, GroupCard.HOST);
+                Object l = tile == null ? null : GroupCard.value(Tiles.method(tile.getClass(), "getState").invoke(tile), "label");
+                if (l != null) label = l.toString();
+            } catch (Throwable ignored) { }
+            scanHost(root, label);
+            if (!seen.equals(lastSeen)) { lastSeen = seen; out.line("GROUP candidates:" + seen); }
+            return best;
+        }
+
+        private void scanHost(View v, String label) {
+            if (v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.05f) return;
+            boolean match = GroupCard.HOST.equals(LongPress.specOf(v))
+                || (v instanceof ViewGroup && v.getClass().getSimpleName().endsWith("ItemView") && hasText((ViewGroup) v, label));
+            if (match && v instanceof ViewGroup) {
+                android.graphics.Rect r = new android.graphics.Rect();
+                long area = v.getGlobalVisibleRect(r) ? (long) r.width() * r.height() : 0;
+                seen += " " + v.getClass().getSimpleName() + " " + v.getWidth() + "x" + v.getHeight() + (area > 0 ? "" : " (hidden)");
+                if (area > bestArea) { bestArea = area; best = v; }
+                return;
+            }
             if (v instanceof ViewGroup) {
                 ViewGroup g = (ViewGroup) v;
-                for (int i = 0; i < g.getChildCount(); i++) { View r = findHost(g.getChildAt(i)); if (r != null) return r; }
+                for (int i = 0; i < g.getChildCount(); i++) scanHost(g.getChildAt(i), label);
             }
-            return null;
+        }
+
+        private boolean hasText(ViewGroup g, String label) {
+            if (label == null) return false;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = g.getChildAt(i);
+                if (c instanceof android.widget.TextView && label.contentEquals(((android.widget.TextView) c).getText())) return true;
+                if (c instanceof ViewGroup && hasText((ViewGroup) c, label)) return true;
+            }
+            return false;
         }
 
         private final class CardSync implements Runnable {
             @Override public void run() {
                 try {
-                    View host = cardHost != null && cardHost.isShown() && GroupCard.HOST.equals(LongPress.specOf(cardHost)) ? cardHost
-                        : flag("nogroup") ? null : findHost(view);
+                    View host = flag("nogroup") ? null : findHost(view);
                     if (host != cardHost) {
                         if (cardHost != null) cardHost.getOverlay().remove(card);
                         cardHost = host instanceof ViewGroup ? (ViewGroup) host : null;
