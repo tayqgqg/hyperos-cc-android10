@@ -146,6 +146,7 @@ final class ExpandedMedia extends FrameLayout {
         if (closing) return;
         closing = true;
         if (anim != null) { anim.removeAllListeners(); anim.cancel(); }
+        panel.setVisibility(View.INVISIBLE); // v0.39.65: the close animation brought the shifted panel back over the player
         animate().alpha(0f).translationY(-0.12f * getHeight()).setDuration(240);
         onDismiss.run();
     }
@@ -161,7 +162,7 @@ final class ExpandedMedia extends FrameLayout {
         gone = closing = true;
         removeCallbacks(tick);
         if (anim != null) { anim.removeAllListeners(); anim.cancel(); } // cancel() would otherwise run the close end action
-        panel.setAlpha(1f); panel.setTranslationY(0f);
+        panel.setAlpha(1f); panel.setTranslationY(0f); panel.setVisibility(View.VISIBLE);
         panel.setLayerType(View.LAYER_TYPE_NONE, null);
         if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
         onGone.run();

@@ -1,6 +1,5 @@
-Probe v0.39.64: page swipe from anywhere, tap outside closes from the player
+Probe v0.39.65: no panel ghost when closing from the player page
 
-- Swipe up anywhere on the panel (not sliders, edit mode or a scrolling list) goes to the player page.
-- Swipe up from the bottom 14% still closes the panel.
-- On the player page: tap on empty space or swipe up closes the panel; swipe down, heart or back returns to the panel.
-- Includes v0.39.60-63.
+- Closing from the player hides the panel view, so the tiles no longer flash over the fading player.
+- Side icons appear together with the panel items instead of before them.
+- Includes v0.39.60-64.

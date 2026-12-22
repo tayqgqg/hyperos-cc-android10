@@ -1220,8 +1220,9 @@ final class Live {
             @Override public void run() {
                 if (mine != rail || !mine.isAttachedToWindow()) return;
                 float page = expanded == null ? 0f : expanded.position();
-                mine.setAlpha(Math.max(0f, Math.min(1f, progress)));
-                mine.setVisibility(Media.instance == null || progress < 0.5f ? View.INVISIBLE : View.VISIBLE);
+                float in = cascade ? unit((shownP - 0.6f) / 0.4f) : unit(progress); // appear with the items, not before them
+                mine.setAlpha(in);
+                mine.setVisibility(Media.instance == null || in <= 0f ? View.INVISIBLE : View.VISIBLE);
                 mine.getChildAt(0).setAlpha(1f - 0.65f * Math.min(1f, page));
                 mine.getChildAt(1).setAlpha(0.35f + 0.65f * Math.min(1f, page));
                 mine.postOnAnimation(this);
