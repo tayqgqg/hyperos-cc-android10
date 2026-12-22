@@ -449,6 +449,12 @@ final class PluginPatches {
         Class<?> record = plugin.loadClass("miui.systemui.controlcenter.panel.main.qs.QSRecord");
         int guarded = hookAll(plugin, record, "onBindViewHolder", guard, out) + hookAll(plugin, view, "onStateUpdated", guard, out);
         out.line("PATCH tile views: skipped a11y methods=" + skipped + " guarded=" + guarded);
+        // v0.39.87: the plugin's own brightness page throws "Cannot round NaN value" from a layout pass on this device. Escaping from
+        // performTraversals leaves the main queue blocked (ANR), so stop it here, before it gets that far. Our ExpandedControl replaces it.
+        try {
+            Class<?> animator = plugin.loadClass("miui.systemui.controlcenter.panel.secondary.brightness.BrightnessPanelAnimator");
+            out.line("PATCH brightness page guarded=" + hookAll(plugin, animator, "frameCallback", guard, out));
+        } catch (Throwable t) { out.line("PATCH brightness page guard FAILED: " + Stage4.chain(t)); }
     }
 
     static int hookAll(ClassLoader cl, Class<?> c, String name, XC_MethodHook h, Contract.Sink out) {

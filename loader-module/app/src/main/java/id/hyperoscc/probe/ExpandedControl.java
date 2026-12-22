@@ -130,7 +130,10 @@ final class ExpandedControl extends FrameLayout implements View.OnClickListener,
             boolean on() { return Settings.System.getInt(sysui.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1; }
             void press() { Settings.System.putInt(sysui.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, on() ? 0 : 1); }
         });
-        round(row, "Gelap", new Button() {
+        // v0.39.87: prefer SystemUI's own dark mode tile; UiModeManager only when there is none
+        Button dark = tileButton("night");
+        if (dark != null) round(row, "Gelap", dark);
+        else round(row, "Gelap", new Button() {
             private final UiModeManager ui = (UiModeManager) sysui.getSystemService(Context.UI_MODE_SERVICE);
             boolean on() { return ui.getNightMode() == UiModeManager.MODE_NIGHT_YES; }
             void press() { ui.setNightMode(on() ? UiModeManager.MODE_NIGHT_NO : UiModeManager.MODE_NIGHT_YES); }
