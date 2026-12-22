@@ -440,12 +440,13 @@ public class PluginDependency {
         });
     }
 
-    private static final int HEADER_PX = 302;
+    private static final int HEADER_PX = 150; // v0.39.75: no clock/battery header, only room for the edit check button
     private static volatile Object headerConsumer;
 
     /** Feeds the captured header consumer a FrameLayout.LayoutParams(MATCH_PARENT, heightPx). Returns a status string for the log. */
     @SuppressWarnings("unchecked")
     public static String applyHeader(int heightPx) {
+        if (new java.io.File("/data/user_de/0/com.android.systemui/files/hypercc_header").exists()) heightPx = 302;
         Object c = headerConsumer;
         if (c == null) return "no header consumer captured";
         try {

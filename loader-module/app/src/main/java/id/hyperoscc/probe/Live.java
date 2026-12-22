@@ -1003,7 +1003,7 @@ final class Live {
                 }
             } catch (Throwable ignored) { }
             try {
-                if (!flag("noheader")) {
+                if (flag("header")) {
                     View anchor = sliderBars.size() > 0 && sliderBars.get(0).getParent() instanceof View ? (View) sliderBars.get(0).getParent() : null;
                     Header.frame(out, anchor);
                 }
@@ -1019,7 +1019,7 @@ final class Live {
         private int tries;
         FixHeader(int openNo) { this.openNo = openNo; }
         @Override public void run() {
-            if (!shown || openNo != opens || flag("noheader")) return;
+            if (!shown || openNo != opens || !flag("header")) return; // v0.39.75: off unless files/hypercc_header
             boolean ok = false;
             try { ok = Header.fix(sysui, out, view); } catch (Throwable t) { out.line("HEADER FAILED: " + Stage4.chain(t)); }
             if (!ok && ++tries < 6) h.postDelayed(this, 500);
@@ -1153,6 +1153,75 @@ final class Live {
             super(c);
             longPress = new LongPress(c, h, out, this, this);
             slop = ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        /** v0.39.75: check button, top right, only in edit mode. */
+        private TextView done;
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (done == null) {
+                float d = getResources().getDisplayMetrics().density;
+                done = new TextView(getContext());
+                done.setText("\u2713");
+                done.setTextSize(18); done.setTextColor(0xFFFFFFFF); done.setGravity(Gravity.CENTER);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setColor(0x55FFFFFF); bg.setCornerRadius(16 * d);
+                done.setBackground(bg);
+                done.setVisibility(View.GONE);
+                done.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { finishEdit(); } });
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(56 * d), Math.round(32 * d), Gravity.TOP | Gravity.END);
+                lp.topMargin = Math.round(16 * d); lp.rightMargin = Math.round(20 * d);
+                addView(done, lp);
+            }
+            post(doneSync);
+        }
+
+        private final Runnable doneSync = new DoneSync();
+
+        private final class DoneSync implements Runnable {
+            @Override public void run() {
+                boolean show = editing();
+                if (show && done.getVisibility() != View.VISIBLE) done.bringToFront();
+                done.setVisibility(show ? View.VISIBLE : View.GONE);
+                postDelayed(this, 150);
+            }
+        }
+
+        /** Puts the plugin's main panel back to NORMAL mode, which ends the edit. */
+        private void finishEdit() {
+            try {
+                View tile = firstByName(view, "QSTileItemView");
+                Object mode = tile == null ? null : fieldValue(tile, "mode");
+                if (!(mode instanceof Enum)) { out.line("EDIT done: tile mode not found"); return; }
+                Class<?> type = ((Enum<?>) mode).getDeclaringClass();
+                Object normal = null;
+                for (Object c : type.getEnumConstants()) if ("NORMAL".equals(((Enum<?>) c).name())) normal = c;
+                Object owner = new Cards(sysui, out, plugin).search(new Object[] { content, view }, ".devicecontrol.DeviceControlsEntryController");
+                Object controller = owner == null ? null : fieldValue(owner, "mainPanelModeController");
+                if (normal == null || controller == null) { out.line("EDIT done: mode controller not found"); return; }
+                for (Class<?> c = controller.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                    for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length != 1 || p[0] != type || m.getReturnType() != void.class || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
+                        m.setAccessible(true);
+                        m.invoke(controller, normal);
+                        out.line("EDIT done: " + c.getName() + "." + m.getName() + "(NORMAL), stillEditing=" + editing());
+                        if (!editing()) return;
+                    }
+                }
+                StringBuilder sb = new StringBuilder("EDIT done: no working method on " + controller.getClass().getName() + ":");
+                for (java.lang.reflect.Method m : controller.getClass().getDeclaredMethods()) sb.append(' ').append(m.getName()).append(java.util.Arrays.toString(m.getParameterTypes()));
+                out.line(sb.toString());
+            } catch (Throwable t) { out.line("EDIT done FAILED: " + Stage4.chain(t)); }
+        }
+
+        private Object fieldValue(Object o, String name) throws IllegalAccessException {
+            for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+                try { java.lang.reflect.Field f = c.getDeclaredField(name); f.setAccessible(true); return f.get(o); }
+                catch (NoSuchFieldException ignored) { }
+            }
+            return null;
         }
 
         /** v0.39.31: swipe up closes the panel and follows the finger. True = the touch belongs to us. */
@@ -1332,6 +1401,7 @@ final class Live {
 
         @Override protected void onDetachedFromWindow() {
             longPress.stop();
+            removeCallbacks(doneSync);
             super.onDetachedFromWindow();
         }
 

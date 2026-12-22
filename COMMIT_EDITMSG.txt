@@ -1,1 +1,1 @@
-Probe v0.39.74: wrap restored tiles in the plugin's QSTile type (fixes Edit not opening)
+Probe v0.39.75: check button in edit mode; clock/battery header off by default, smaller top space

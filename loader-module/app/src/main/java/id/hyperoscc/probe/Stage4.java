@@ -352,7 +352,7 @@ final class Stage4 {
                         Method gcc = inst.getClass().getMethod("getControlCenterContent");
                         Object content = gcc.invoke(inst);
                         contentRef[0] = content;
-                        bout.line("B header: " + applyHeaderHeight(plugin, 302));
+                        bout.line("B header: " + applyHeaderHeight(plugin, 150));
                         bout.line("B getControlCenterContent -> " + (content == null ? "null" : content.getClass().getName()));
                         if (content != null) {
                             try {
@@ -418,7 +418,7 @@ final class Stage4 {
                 try {
                     content.getClass().getMethod("showPanel", boolean.class, boolean.class).invoke(content, Boolean.FALSE, Boolean.FALSE);
                     bout.line("B showPanel(false,false) returned");
-                    bout.line("B header again: " + applyHeaderHeight(content.getClass().getClassLoader(), 302));
+                    bout.line("B header again: " + applyHeaderHeight(content.getClass().getClassLoader(), 150));
                 } catch (Throwable t) { bout.line("B showPanel FAILED (rendering anyway): " + chain(t)); }
                 new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                     @Override public void run() {
