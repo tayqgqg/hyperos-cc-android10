@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.78, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.79, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -13,13 +13,14 @@ Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 - Panel mengikuti jari saat dibuka: tarik ke bawah dari sisi kanan status bar. Animasi tile bawaan plugin tetap jalan. Menutup adalah kebalikan dari membuka: geser ke atas dan panel mengikuti jari (memudar dan naik 12% tinggi layar), lepas jari lalu panel menyelesaikan gerakannya. Sejak v0.39.46 gestur tutup juga menggerakkan tile lewat `onExpandChange` / `onExpandFinish` milik plugin (tile melipat mengikuti jari seperti HyperOS asli); membuka masih lewat `showPanel`. Ketuk area kosong, tombol kembali, dan menutup lewat plugin memakai animasi balik yang sama (120-280 ms).
 - Latar blur mengikuti rasio blur plugin: memudar saat membuka/menutup dan hilang saat slider kecerahan ditahan.
 - Edit tile: urutan, penghapusan, penambahan, dan ukuran lebar tile disimpan dan bertahan setelah SystemUI di-restart.
-- Mode edit punya tombol ✓ di kanan atas untuk keluar (sejak v0.39.78, belum dikonfirmasi di perangkat). Selama mode edit, tahan lama tidak membuka detail tile.
+- Mode edit punya tombol ✓ di kanan atas untuk keluar (sejak v0.39.78). Selama mode edit, tahan lama tidak membuka detail tile.
 - Header jam dan baterai mati secara default (sejak v0.39.75), jadi jarak atas panel lebih kecil. Nyalakan lagi dengan `hypercc_header`.
 - Slider kecerahan dan volume media tersambung ke sistem, dan isiannya mengikuti level. Slider kecerahan memakai rentang kecerahan MIUI dan kurva gamma yang sama dengan slider sistem, jadi posisinya sama.
 - Latar belakang panel diblur.
 
 ## Changelog
 
+- **v0.39.79**: tahan tile Mode Pesawat, WiFi, data seluler, Bluetooth, atau hotspot membuka panel konektivitas besar (belum dites di perangkat). Ketuk untuk menyalakan/mematikan, tahan untuk membuka setelan.
 - **v0.39.78**: tombol ✓ keluar dari mode edit lewat `MainPanelModeController.changeMode`.
 - **v0.39.77**: controller mode edit diambil dari pembungkus Lazy. ✓ belum bisa menutup mode edit.
 - **v0.39.76**: tombol ✓ tidak lagi hilang setelah panel dibuka ulang; tahan lama di mode edit tidak membuka detail tile.
@@ -80,6 +81,7 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 | `hypercc_noclosedrag` | Mematikan gestur tutup buatan modul (kebalikan drag buka); gestur tutup bawaan plugin dipakai lagi. |
 | `hypercc_battery16` | Memakai ikon baterai ala iOS 16 lagi. |
 | `hypercc_header` | Menyalakan lagi header jam, tanggal, sinyal, dan baterai (berlaku setelah restart SystemUI). |
+| `hypercc_noconnect` | Mematikan panel konektivitas besar (tahan lama membuka setelan seperti sebelumnya). |
 | `hypercc_tiles` | Daftar tile hasil edit. Hapus untuk kembali ke daftar bawaan. |
 | `hypercc_small` | Memaksa tile WiFi, data seluler, dan Bluetooth kembali 1x1. |
 | `hypercc_editpress` | Tahan lama di area kosong masuk mode edit (eksperimen, pernah membuat panel kosong). |

@@ -17,6 +17,8 @@ import java.util.List;
 final class LongPress implements Runnable {
     interface Owner {
         boolean editing();
+        /** v0.39.79: show the large connectivity panel; false = not available, do the normal long press. */
+        boolean expandConnect();
         /** Sends ACTION_CANCEL to the panel's children. */
         void cancelTouch(MotionEvent cancel);
         /** Close the panel without animation, something else is now in front. */
@@ -109,7 +111,10 @@ final class LongPress implements Runnable {
             }
             if (name.equals("MediaPlayerPanel")) { if (Media.instance != null) owner.expandMedia(v); return; }
             String spec = specOf(v);
-            if (spec != null) { longClickTile(spec); return; }
+            if (spec != null) {
+                if (ExpandedConnect.handles(spec) && owner.expandConnect()) return;
+                longClickTile(spec); return;
+            }
             String before = topActivity();
             boolean handled = v.performLongClick();
             out.line("LONGPRESS " + name + " \"" + v.getContentDescription() + "\" handled=" + handled);
@@ -135,7 +140,7 @@ final class LongPress implements Runnable {
     /**
      * The plugin's own long click throws LinkageError on this device (v0.39.22 log), so ask SystemUI's tile instead.
      */
-    private void longClickTile(String spec) throws Exception {
+    void longClickTile(String spec) throws Exception {
         Object tile = Tiles.map(Tiles.realHost(sysui)).get(spec);
         if (tile == null) tile = Cards.REAL.get(spec);
         if (tile == null) { out.line("LONGPRESS no SystemUI tile for " + spec); return; }

@@ -66,7 +66,7 @@ final class Live {
         view.setFocusableInTouchMode(true);
         view.setOnKeyListener(new View.OnKeyListener() {
             @Override public boolean onKey(View v, int keyCode, KeyEvent e) {
-                if (keyCode == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP) { hide("back key"); return true; }
+                if (keyCode == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP) { if (root != null && root.connect != null) root.closeConnect(); else hide("back key"); return true; }
                 return keyCode == KeyEvent.KEYCODE_BACK;
             }
         });
@@ -1387,8 +1387,38 @@ final class Live {
             return true;
         }
 
+        private ExpandedConnect connect;
+
+        @Override public boolean expandConnect() {
+            if (flag("noconnect")) return false;
+            try {
+                closeConnect();
+                ExpandedConnect panel = new ExpandedConnect(sysui, out, new ConnectListener());
+                if (panel.empty()) return false;
+                connect = panel;
+                addView(panel, new FrameLayout.LayoutParams(-1, -1));
+                out.line("CONNECT opened");
+                return true;
+            } catch (Throwable t) { out.line("CONNECT FAILED: " + Stage4.chain(t)); return false; }
+        }
+
+        void closeConnect() {
+            if (connect == null) return;
+            ExpandedConnect old = connect;
+            connect = null;
+            removeView(old);
+        }
+
+        private final class ConnectListener implements ExpandedConnect.Listener {
+            @Override public void openSettings(String spec) {
+                closeConnect();
+                try { longPress.longClickTile(spec); } catch (Exception e) { out.line("CONNECT settings FAILED: " + Stage4.chain(e)); }
+            }
+            @Override public void closed() { closeConnect(); }
+        }
+
         /** Remove the large player at once (the panel window is going away). */
-        void dropExpanded() { if (expanded != null) expanded.remove(); }
+        void dropExpanded() { closeConnect(); if (expanded != null) expanded.remove(); }
 
         @Override protected void onDetachedFromWindow() {
             longPress.stop();
@@ -1399,6 +1429,11 @@ final class Live {
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             boolean r = false;
             int act = e.getActionMasked();
+            if (connect != null) { // the connectivity panel owns every touch
+                fingerDown = act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL;
+                try { super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("CONNECT touch FAILED: " + Stage4.chain(t)); }
+                return true;
+            }
             try { if (pageDrag(e)) return true; } catch (Throwable t) { pTaking = false; out.line("PAGE drag FAILED: " + Stage4.chain(t)); }
             if (expanded != null) { // the large player owns every touch: no close drag, long press or plugin fallback
                 fingerDown = act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL;
@@ -1431,7 +1466,7 @@ final class Live {
 
         @Override public boolean dispatchKeyEvent(KeyEvent e) {
             if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-                if (e.getAction() == KeyEvent.ACTION_UP) { if (expanded != null) expanded.close(); else hide("back key"); }
+                if (e.getAction() == KeyEvent.ACTION_UP) { if (connect != null) closeConnect(); else if (expanded != null) expanded.close(); else hide("back key"); }
                 return true;
             }
             return super.dispatchKeyEvent(e);
