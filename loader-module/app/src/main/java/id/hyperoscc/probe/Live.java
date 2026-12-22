@@ -36,6 +36,7 @@ final class Live {
     private final WindowManager wm;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean shown;
+    boolean panelShown() { return shown; }
     private boolean added;
     private View trigger;
     private int opens;
@@ -45,7 +46,7 @@ final class Live {
     private int fallbackSent;
 
     private Live(Context sysui, File filesDir, Contract.Sink out, Object content, View view, ClassLoader plugin) {
-        this.sysui = sysui; this.filesDir = filesDir; this.out = out; this.content = content; this.view = view; this.plugin = plugin;
+        Island.panel = this; this.sysui = sysui; this.filesDir = filesDir; this.out = out; this.content = content; this.view = view; this.plugin = plugin;
         this.wm = (WindowManager) sysui.getSystemService(Context.WINDOW_SERVICE);
     }
 

@@ -16,6 +16,7 @@ public class HookEntry implements IXposedHookLoadPackage {
         if (!"com.android.systemui".equals(lp.packageName)) return;
         XposedBridge.log("HyperCC: handleLoadPackage proc=" + lp.processName + " first=" + lp.isFirstApplication);
         if (!"com.android.systemui".equals(lp.processName)) return;
+        Island.start(lp);
         try {
             XposedHelpers.findAndHookMethod("com.android.systemui.SystemUIApplication", lp.classLoader, "onCreate",
                 new XC_MethodHook() {
