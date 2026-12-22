@@ -1,5 +1,5 @@
-Probe v0.39.65: no panel ghost when closing from the player page
+Probe v0.39.66: long press on empty space opens the plugin's edit mode
 
-- Closing from the player hides the panel view, so the tiles no longer flash over the fading player.
-- Side icons appear together with the panel items instead of before them.
-- Includes v0.39.60-64.
+- Long press on empty space clicks the plugin's own "Edit" footer button and logs what happened (EDIT lines).
+- While tiles are in edit mode the close drag, page drag and side icons are off.
+- Includes v0.39.60-65.

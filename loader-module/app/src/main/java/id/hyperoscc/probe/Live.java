@@ -887,11 +887,30 @@ final class Live {
         } catch (Throwable t) { return 0; }
     }
 
+    private boolean editing() {
+        View tile = firstByName(view, "QSTileItemView");
+        return tile != null && LongPress.inEditMode(tile);
+    }
+
+    /** The footer's "Edit" text, in the languages this phone is likely to use. */
+    private static View editButton(View v) {
+        if (v instanceof TextView) {
+            String s = String.valueOf(((TextView) v).getText()).trim();
+            if (s.equalsIgnoreCase("Edit") || s.equalsIgnoreCase("Ubah") || s.equalsIgnoreCase("Edit kontrol")) return v;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { View r = editButton(g.getChildAt(i)); if (r != null) return r; }
+        }
+        return null;
+    }
+
     private boolean canCloseFrom(int x, int y) {
         // v0.39.39: our close drag is the default (the mirror of the open drag). files/hypercc_noclosedrag brings back the plugin's own close gesture.
         if (flag("noclosedrag") || flag("nodrag")) return false;
         String no = null;
         if (viewAt(view, x, y, "ToggleSliderView")) no = "slider";
+        if (no == null && editing()) no = "tiles in edit mode";
         View edit = firstByName(view, "CustomizePanel");
         if (no == null && edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) no = "edit mode";
         View rv = firstByName(view, "MainPanelRecyclerView");
@@ -1170,6 +1189,21 @@ final class Live {
             removeNow();
         }
 
+        @Override public void enterEdit() {
+            try {
+                if (editing()) return;
+                View b = editButton(view);
+                while (b != null && !b.hasOnClickListeners()) b = b.getParent() instanceof View && b.getParent() != view ? (View) b.getParent() : null;
+                if (b == null) { out.line("EDIT button not found"); return; }
+                performHapticFeedback(0);
+                out.line("EDIT click " + b.getClass().getSimpleName() + " -> " + b.performClick());
+                h.postDelayed(new Runnable() { @Override public void run() {
+                    View p = firstByName(view, "CustomizePanel");
+                    out.line("EDIT after: tilesInEditMode=" + editing() + " customizePanel=" + (p == null ? "none" : p.getVisibility() + " " + p.getWidth() + "x" + p.getHeight()));
+                } }, 900);
+            } catch (Throwable t) { out.line("EDIT FAILED: " + Stage4.chain(t)); }
+        }
+
         @Override public int sliderKind(View v) { return sliderBars.indexOf(findBar(v)); }
 
         private ExpandedMedia expanded;
@@ -1222,7 +1256,7 @@ final class Live {
                 float page = expanded == null ? 0f : expanded.position();
                 float in = cascade ? unit((shownP - 0.6f) / 0.4f) : unit(progress); // appear with the items, not before them
                 mine.setAlpha(in);
-                mine.setVisibility(Media.instance == null || in <= 0f ? View.INVISIBLE : View.VISIBLE);
+                mine.setVisibility(Media.instance == null || in <= 0f || editing() ? View.INVISIBLE : View.VISIBLE);
                 mine.getChildAt(0).setAlpha(1f - 0.65f * Math.min(1f, page));
                 mine.getChildAt(1).setAlpha(0.35f + 0.65f * Math.min(1f, page));
                 mine.postOnAnimation(this);

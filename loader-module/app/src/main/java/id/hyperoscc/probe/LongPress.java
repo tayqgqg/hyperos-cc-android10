@@ -24,6 +24,8 @@ final class LongPress implements Runnable {
         int sliderKind(View sliderView);
         /** v0.39.60: grow the media card into the large player. */
         void expandMedia(View card);
+        /** v0.39.66: long press on empty space = the plugin's edit mode. */
+        void enterEdit();
     }
 
     private final Context sysui;
@@ -35,6 +37,7 @@ final class LongPress implements Runnable {
     private float downX, downY;
     private View target;
     private boolean consuming;
+    private boolean emptyDown; // nothing long-pressable under the finger
     private boolean mediaDown; // v0.39.30: the touch started on the media card
 
     LongPress(Context sysui, Handler h, Contract.Sink out, Owner owner, View root) {
@@ -51,7 +54,8 @@ final class LongPress implements Runnable {
             downX = e.getRawX(); downY = e.getRawY();
             target = find(root, (int) downX, (int) downY);
             mediaDown = target != null && target.getClass().getSimpleName().equals("MediaPlayerPanel");
-            if (target != null) h.postDelayed(this, Math.max(200, ViewConfiguration.getLongPressTimeout() - 60));
+            emptyDown = target == null || target.getClass().getSimpleName().contains("RecyclerView");
+            if (target != null || emptyDown) h.postDelayed(this, Math.max(200, ViewConfiguration.getLongPressTimeout() - 60));
             return false;
         }
         if (consuming) return true;
@@ -81,6 +85,14 @@ final class LongPress implements Runnable {
 
     @Override public void run() {
         View v = target;
+        if (emptyDown) {
+            consuming = true;
+            MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+            owner.cancelTouch(c);
+            c.recycle();
+            owner.enterEdit();
+            return;
+        }
         if (v == null || !v.isAttachedToWindow()) return;
         try {
             if (inEditMode(v)) return; // long press drags the tile there
@@ -184,7 +196,7 @@ final class LongPress implements Runnable {
         }
     }
 
-    private static boolean inEditMode(View v) {
+    static boolean inEditMode(View v) {
         for (Class<?> c = v.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
             try {
                 java.lang.reflect.Field f = c.getDeclaredField("mode");
