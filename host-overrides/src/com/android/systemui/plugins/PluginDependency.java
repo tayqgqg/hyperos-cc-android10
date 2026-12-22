@@ -369,6 +369,18 @@ public class PluginDependency {
         return out;
     }
 
+    /** The last argument of changeTiles is the new list of specs; Cards applies it when the panel is loaded. */
+    private static void saveEditedTiles(Object[] args) {
+        if (args == null || args.length == 0 || !(args[args.length - 1] instanceof java.util.Collection)) return;
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (Object s : (java.util.Collection<?>) args[args.length - 1]) sb.append(s).append('\n');
+            java.io.FileOutputStream f = new java.io.FileOutputStream("/data/user_de/0/com.android.systemui/files/hypercc_tiles");
+            try { f.write(sb.toString().getBytes("UTF-8")); } finally { f.close(); }
+            log("QSHOST edited tile list saved");
+        } catch (Throwable t) { log("QSHOST saving tile list FAILED: " + root(t)); }
+    }
+
     private static Object qsHostBridge(final Class<?> c) {
         ClassLoader cl = c.getClassLoader();
         if (cl == null) cl = PluginDependency.class.getClassLoader();
@@ -404,6 +416,8 @@ public class PluginDependency {
                                 t.setAccessible(true);
                                 Object raw = t.invoke(real, unwrapTiles(args));
                                 Object r = wrapTiles(raw, real);
+                                // v0.39.72: QSControlTileHost loads its full list again after a restart, so keep the edit ourselves
+                                if (name.equals("changeTiles")) saveEditedTiles(args);
                                 // v0.39.67: the edit mode's TileQueryHelper calls createTile; our wrapper is a different QSTile class than
                                 // this interface returns (ClassCastException on PluginBg). Return "no tile" so the query can finish.
                                 if (name.equals("createTile") && r != null && !m.getReturnType().isInstance(r)) {

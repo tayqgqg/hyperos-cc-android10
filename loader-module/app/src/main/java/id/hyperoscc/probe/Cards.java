@@ -119,7 +119,27 @@ final class Cards {
             ArrayList<Object> list = new ArrayList<Object>();
             for (Object t : extra) list.add(fix ? TileFix.wrap(t, out) : t);
             for (Object t : ((Collection<?>) r).toArray()) list.add(fix ? TileFix.wrap(t, out) : t);
-            return list;
+            return edited(list);
+        }
+
+        /** v0.39.72: order and removals from the last edit (files/hypercc_tiles). Without the file, or if nothing matches, everything. */
+        private ArrayList<Object> edited(ArrayList<Object> all) {
+            java.io.File f = new java.io.File(filesDir, "hypercc_tiles");
+            if (!f.exists()) return all;
+            try {
+                java.util.LinkedHashMap<String, Object> bySpec = new java.util.LinkedHashMap<String, Object>();
+                for (Object t : all) bySpec.put(spec(t), t);
+                ArrayList<Object> result = new ArrayList<Object>();
+                java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8"));
+                try {
+                    for (String s = in.readLine(); s != null; s = in.readLine()) {
+                        Object t = bySpec.remove(s);
+                        if (t != null) result.add(t);
+                    }
+                } finally { in.close(); }
+                out.line("CARDS edited list: showing " + result.size() + " of " + all.size());
+                return result.isEmpty() ? all : result;
+            } catch (Throwable t) { out.line("CARDS edited list FAILED: " + Stage4.chain(t)); return all; }
         }
     }
 

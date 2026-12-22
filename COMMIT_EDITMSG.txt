@@ -1,1 +1,1 @@
-Probe v0.39.71: override MiuiQSTile so wide card tiles can link; keep saved tile sizes
+Probe v0.39.72: keep the edited tile order and removals across SystemUI restarts
