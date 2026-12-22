@@ -1182,10 +1182,34 @@ final class Live {
         }
 
         private final Runnable doneSync = new DoneSync();
+        private boolean wasEditing;
+
+        /** v0.39.85 diagnostics: what the plugin's tile list holds when edit mode starts and ends, and what is on disk. */
+        private void editReport(String when) {
+            try {
+                java.io.File f = new java.io.File(sysui.getFilesDir(), "hypercc_tiles");
+                out.line("EDITSAVE " + when + ": file " + (f.exists() ? f.length() + " bytes, saved " + new java.util.Date(f.lastModified()) : "missing"));
+                Object list = new Cards(sysui, out, plugin).search(new Object[] { content, view }, ".panel.main.qs.QSListController");
+                if (list == null) { out.line("EDITSAVE list controller not found"); return; }
+                if (when.equals("enter")) PluginPatches.dumpMembers(list.getClass(), out, "EDITSAVE class");
+                for (java.lang.reflect.Field x : list.getClass().getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(x.getModifiers())) continue;
+                    x.setAccessible(true);
+                    Object v = x.get(list);
+                    if (!(v instanceof java.util.Collection) && !(v instanceof java.util.Map)) continue;
+                    Object[] items = v instanceof java.util.Map ? ((java.util.Map<?, ?>) v).keySet().toArray() : ((java.util.Collection<?>) v).toArray();
+                    StringBuilder sb = new StringBuilder();
+                    for (Object o : items) sb.append(' ').append(o);
+                    out.line("EDITSAVE " + when + " " + x.getName() + " size=" + items.length + ":" + (sb.length() > 1500 ? sb.substring(0, 1500) : sb.toString()));
+                    if (when.equals("enter") && items.length > 0 && items[0] != null) PluginPatches.dumpMembers(items[0].getClass(), out, "EDITSAVE item");
+                }
+            } catch (Throwable t) { out.line("EDITSAVE " + when + " FAILED: " + Stage4.chain(t)); }
+        }
 
         private final class DoneSync implements Runnable {
             @Override public void run() {
                 boolean show = editing();
+                if (show != wasEditing) { wasEditing = show; editReport(show ? "enter" : "exit"); }
                 if (show && done.getVisibility() != View.VISIBLE) done.bringToFront();
                 done.setVisibility(show ? View.VISIBLE : View.GONE);
                 postDelayed(this, 150);

@@ -377,7 +377,7 @@ public class PluginDependency {
             for (Object s : (java.util.Collection<?>) args[args.length - 1]) sb.append(s).append('\n');
             java.io.FileOutputStream f = new java.io.FileOutputStream("/data/user_de/0/com.android.systemui/files/hypercc_tiles");
             try { f.write(sb.toString().getBytes("UTF-8")); } finally { f.close(); }
-            log("QSHOST edited tile list saved");
+            log("QSHOST edited tile list saved: " + args[args.length - 1]);
         } catch (Throwable t) { log("QSHOST saving tile list FAILED: " + root(t)); }
     }
 
@@ -395,6 +395,8 @@ public class PluginDependency {
                 }
                 String name = m.getName();
                 Object real = findQsHost();
+                // v0.39.85: keep the edit before anything else, so a failing or missing host changeTiles cannot lose it
+                if (name.equals("changeTiles")) saveEditedTiles(args);
                 try {
                     if (real != null) {
                         if ((name.equals("addCallback") || name.equals("removeCallback")) && args != null && args.length == 1 && args[0] != null) {
@@ -416,8 +418,6 @@ public class PluginDependency {
                                 t.setAccessible(true);
                                 Object raw = t.invoke(real, unwrapTiles(args));
                                 Object r = wrapTiles(raw, real);
-                                // v0.39.72: QSControlTileHost loads its full list again after a restart, so keep the edit ourselves
-                                if (name.equals("changeTiles")) saveEditedTiles(args);
                                 // v0.39.67: the edit mode's TileQueryHelper calls createTile; our wrapper is a different QSTile class than
                                 // this interface returns (ClassCastException on PluginBg). Return "no tile" so the query can finish.
                                 if (name.equals("createTile") && r != null && !m.getReturnType().isInstance(r)) {

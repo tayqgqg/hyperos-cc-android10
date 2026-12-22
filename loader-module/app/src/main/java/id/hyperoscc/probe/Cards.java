@@ -149,7 +149,7 @@ final class Cards {
                         if (t != null && !result.contains(t)) result.add(t);
                     }
                 } finally { in.close(); }
-                out.line("CARDS edited list: showing " + result.size() + " of " + all.size());
+                out.line("CARDS edited list: showing " + result.size() + " of " + all.size() + ", saved " + new java.util.Date(f.lastModified()));
                 return result.isEmpty() ? all : result;
             } catch (Throwable t) { out.line("CARDS edited list FAILED: " + Stage4.chain(t)); return all; }
         }
