@@ -1007,6 +1007,7 @@ final class Live {
                 }
             } catch (Throwable ignored) { }
             try {
+                Header.visible(flag("header"));
                 if (flag("header")) {
                     View anchor = sliderBars.size() > 0 && sliderBars.get(0).getParent() instanceof View ? (View) sliderBars.get(0).getParent() : null;
                     Header.frame(out, anchor);

@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.49.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.50.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -24,20 +24,22 @@ Di mode edit, ketuk **+ Tambah Kontrol**. Lembar ini berisi kolom cari, daftar k
 
 | Setelan | Fungsi |
 |---|---|
-| Tombol atas | Baris bilah status / Di atas kontrol / Disembunyikan (bawaan) |
+| Header | Baris bilah status / Di atas kontrol / Disembunyikan (bawaan) |
 | Animasi pembukaan bawaan | Aktif = animasi bertingkat buatan modul dimatikan |
 | Animasi goyang | Mati / Sedang / Penuh, hanya kontrol kecil |
 | Ikon iOS | Ikon gaya iOS di Cari Kontrol dan kartu konektivitas (12 kontrol, bawaan mati) |
 | Animasi tahan tile | Bawaan / iOS / OxygenOS / One UI / HyperOS / Pixel / Tanpa animasi, untuk panel besar tahan-lama (pemutar musik belum) |
+| Panel volume iOS | Kapsul volume di kiri layar menggantikan dialog volume sistem (bawaan mati) |
 | Buram latar belakang | 0–100% |
 | Pulau musik | Pengaturan pil musik dan notifikasi |
 | Ekspor / Impor tata letak | `Download/hypercc_layout.txt` (daftar dan urutan kontrol saja) |
 | Atur ulang tata letak | Ketuk dua kali |
 
-Belum dibuat: UI membulat, Menu daya diperluas, Panel volume iOS, bagian Modul.
+Belum dibuat: UI membulat, Menu daya diperluas, bagian Modul.
 
 ## Changelog
 
+- **v0.50.0**: Panel volume iOS; perbaikan header yang tetap tampil; "Tombol atas" jadi "Header" (belum dites di perangkat).
 - **v0.49.0**: saklar hijau untuk setelan Aktif/Mati di Kustomisasi (belum dites di perangkat).
 - **v0.48.0**: setelan berpilihan tampil sebagai daftar bercentang; posisi Tombol atas (belum dites di perangkat).
 - **v0.47.0**: Ikon iOS dan pilihan animasi tahan tile (belum dites di perangkat).

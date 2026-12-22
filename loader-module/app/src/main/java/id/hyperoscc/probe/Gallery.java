@@ -378,7 +378,7 @@ final class Gallery {
         LinearLayout group = column(c);
         group.setBackground(round(c, 0x26FFFFFF, 18));
 
-        choice(c, group, "Tombol atas", new String[] { "Baris bilah status", "Di atas kontrol", "Disembunyikan" }, topMode(), new Pick() {
+        choice(c, group, "Header", new String[] { "Baris bilah status", "Di atas kontrol", "Disembunyikan" }, topMode(), new Pick() {
             @Override public void pick(int i) throws Exception {
                 File shown = new File(DIR + "hypercc_header"), status = new File(DIR + "hypercc_header_status");
                 if (i == 2) shown.delete(); else shown.createNewFile();
@@ -397,6 +397,10 @@ final class Gallery {
 
         toggleRow(c, group, "Ikon iOS", iosIcons(), new Pick() {
             @Override public void pick(int on) throws Exception { marker("hypercc_iosicons", on == 1); ios = on == 1; }
+        });
+
+        toggleRow(c, group, "Panel volume iOS", new File(DIR + "hypercc_iosvolume").exists(), new Pick() {
+            @Override public void pick(int on) throws Exception { marker("hypercc_iosvolume", on == 1); }
         });
 
         choice(c, group, "Animasi tahan tile", PopAnim.NAMES, press(), new Pick() {

@@ -37,6 +37,14 @@ final class Header {
     private Header() { }
 
     /** Main thread. True when the header is in place (added now or earlier). */
+    private static View stripRef;
+
+    static void visible(boolean on) {
+        int v = on ? View.VISIBLE : View.GONE;
+        if (boxRef != null) boxRef.setVisibility(v);
+        if (stripRef != null) stripRef.setVisibility(v);
+    }
+
     static boolean fix(final Context sysui, Contract.Sink out, View root) {
         if (!(root instanceof ViewGroup)) return false;
         ViewGroup g = (ViewGroup) root;
@@ -58,6 +66,7 @@ final class Header {
             if (g instanceof FrameLayout && g.getWidth() > 0 && g.getTag() == null) {
                 FrameLayout strip = new FrameLayout(sysui);
                 strip.setTag(TAG);
+                stripRef = strip;
                 ((FrameLayout) g).addView(strip, new FrameLayout.LayoutParams(-1, 302, Gravity.TOP));
                 box = strip;
                 g.setTag(TAG + "_host");
