@@ -16,7 +16,7 @@ import android.widget.*;
 /** v0.39.60: the media card grows into a large player (cover, position, buttons, volume). Plain views, no plugin classes. */
 final class ExpandedMedia extends FrameLayout {
     private final Media media;
-    private final View card, panel;
+    private final View panel;
     private final Runnable onGone;
     private final float d;
     private final LinearLayout box;
@@ -28,8 +28,6 @@ final class ExpandedMedia extends FrameLayout {
     private ValueAnimator anim;
     private boolean seeking, sliding, closing, gone;
     private float p;
-    private final Rect from = new Rect(); // the small card on screen, taken before the panel is scaled
-    private final Rect clip = new Rect();
     private String coverKey;
 
     private final Runnable tick = new Runnable() {
@@ -41,25 +39,18 @@ final class ExpandedMedia extends FrameLayout {
 
     ExpandedMedia(Context c, Media m, View card, View panel, Runnable onGone) {
         super(c);
-        this.media = m; this.card = card; this.panel = panel; this.onGone = onGone;
+        this.media = m; this.panel = panel; this.onGone = onGone;
         d = c.getResources().getDisplayMetrics().density;
         audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { close(); } });
 
         int sw = c.getResources().getDisplayMetrics().widthPixels, sh = c.getResources().getDisplayMetrics().heightPixels;
-        int side = Math.min(sw - dp(88), sh - dp(330));
+        int side = Math.min(Math.round(sw * 0.71f) - dp(32), sh - dp(370));
         box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(20), dp(20), dp(16));
-        box.setBackground(round(0xD9303034, 32));
+        box.setPadding(dp(16), dp(16), dp(16), dp(16));
+        box.setBackground(round(0xD91C1C1E, 32));
         box.setClickable(true); // taps inside do not close
-        box.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline o) { o.setRoundRect(clip, 32 * d); }
-        });
-        box.setClipToOutline(true);
-        int[] xy = new int[2];
-        card.getLocationOnScreen(xy);
-        from.set(xy[0], xy[1], xy[0] + card.getWidth(), xy[1] + card.getHeight());
 
         cover = new ImageView(c);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -119,9 +110,23 @@ final class ExpandedMedia extends FrameLayout {
             @Override public void onStartTrackingTouch(SeekBar s) { sliding = true; }
             @Override public void onStopTrackingTouch(SeekBar s) { sliding = false; }
         });
-        box.addView(volume, space(8));
+        LinearLayout vol = row();
+        vol.addView(new Glyph(c, 2), dp(18), dp(28));
+        vol.addView(volume, new LinearLayout.LayoutParams(0, -2, 1));
+        vol.addView(new Glyph(c, 3), dp(18), dp(28));
+        box.addView(vol, space(8));
 
-        addView(box, new LayoutParams(side + dp(40), -2, Gravity.CENTER));
+        TextView output = text(13, 0xDDFFFFFF);
+        String name = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name");
+        output.setText("\u25CE  " + (name == null ? android.os.Build.MODEL : name));
+        output.setPadding(dp(16), dp(8), dp(16), dp(8));
+        output.setBackground(round(0x26FFFFFF, 20));
+        output.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { media.openOutput(); } });
+        LinearLayout.LayoutParams pill = new LinearLayout.LayoutParams(-2, -2);
+        pill.gravity = Gravity.CENTER_HORIZONTAL; pill.topMargin = dp(12);
+        box.addView(output, pill);
+
+        addView(box, new LayoutParams(side + dp(32), -2, Gravity.CENTER));
         box.setAlpha(0f);
         refresh();
         postDelayed(tick, 500);
@@ -129,7 +134,7 @@ final class ExpandedMedia extends FrameLayout {
             @Override public boolean onPreDraw() {
                 box.getViewTreeObserver().removeOnPreDrawListener(this);
                 frame(0f);
-                postOnAnimation(new Runnable() { @Override public void run() { animateTo(1f, 460, null); } });
+                postOnAnimation(new Runnable() { @Override public void run() { animateTo(1f, 480, null); } });
                 return true;
             }
         });
@@ -138,7 +143,7 @@ final class ExpandedMedia extends FrameLayout {
     void close() {
         if (closing) return;
         closing = true;
-        animateTo(0f, 360, new Runnable() { @Override public void run() { remove(); } });
+        animateTo(0f, 420, new Runnable() { @Override public void run() { remove(); } });
     }
 
     void remove() {
@@ -146,9 +151,8 @@ final class ExpandedMedia extends FrameLayout {
         gone = closing = true;
         removeCallbacks(tick);
         if (anim != null) anim.cancel();
-        panel.setAlpha(1f); panel.setScaleX(1f); panel.setScaleY(1f);
+        panel.setAlpha(1f); panel.setTranslationY(0f);
         panel.setLayerType(View.LAYER_TYPE_NONE, null);
-        card.setAlpha(1f);
         if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
         onGone.run();
     }
@@ -182,33 +186,16 @@ final class ExpandedMedia extends FrameLayout {
         };
     }
 
-    /** 0 = the small card, 1 = the large player. The container grows (nothing is stretched), the cover scales evenly, controls follow. */
+    /** As in the reference: a vertical page change. The panel leaves upwards while the player rises from below. */
     private void frame(float v) {
         p = v;
-        if (box.getWidth() == 0) return;
-        int[] me = new int[2];
-        getLocationOnScreen(me);
-        float k = 1f - v;
-        box.setTranslationX((from.left - me[0] - box.getLeft()) * k);
-        box.setTranslationY((from.top - me[1] - box.getTop()) * k);
-        clip.set(0, 0, Math.round(from.width() * k + box.getWidth() * v), Math.round(from.height() * k + box.getHeight() * v));
-        box.invalidateOutline();
-        box.setAlpha(Math.max(0f, Math.min(1f, v * 8f)));
-        float scale = from.width() * k / Math.max(1, cover.getWidth()) + v;
-        cover.setPivotX(0); cover.setPivotY(0);
-        cover.setScaleX(scale); cover.setScaleY(scale);
-        cover.setTranslationX(-box.getPaddingLeft() * k);
-        cover.setTranslationY(-box.getPaddingTop() * k);
-        for (int i = 1; i < box.getChildCount(); i++) { // one after another
-            float in = Math.max(0f, Math.min(1f, (v - 0.35f - 0.07f * i) / 0.3f));
-            box.getChildAt(i).setAlpha(in);
-            box.getChildAt(i).setTranslationY((1f - in) * dp(18));
-        }
-        float c = Math.max(0f, Math.min(1f, v));
-        card.setAlpha(0f);
-        panel.setAlpha(1f - c);
-        panel.setScaleX(1f - 0.07f * c); panel.setScaleY(1f - 0.07f * c);
-        setBackgroundColor(Math.round(0x66 * c) << 24);
+        float c = Math.max(0f, Math.min(1f, v)), h = Math.max(1, getHeight()), rest = -0.06f * h;
+        box.setTranslationY(rest + (1f - v) * 0.55f * h);
+        box.setScaleX(0.88f + 0.12f * v); box.setScaleY(0.88f + 0.12f * v);
+        box.setAlpha(Math.max(0f, Math.min(1f, (c - 0.15f) / 0.55f)));
+        panel.setTranslationY(-0.45f * h * v);
+        panel.setAlpha(Math.max(0f, 1f - c * 1.6f));
+        setBackgroundColor(Math.round(0x33 * c) << 24);
     }
 
     private void refresh() {
@@ -256,9 +243,13 @@ final class ExpandedMedia extends FrameLayout {
     private SeekBar bar(int max) {
         SeekBar s = new SeekBar(getContext());
         s.setMax(max);
-        s.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
-        s.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x66FFFFFF));
-        s.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
+        android.graphics.drawable.LayerDrawable bars = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+            round(0x44FFFFFF, 3), new android.graphics.drawable.ClipDrawable(round(0xFFFFFFFF, 3), Gravity.LEFT, 1) });
+        bars.setId(0, android.R.id.background); bars.setId(1, android.R.id.progress);
+        for (int i = 0; i < 2; i++) { bars.setLayerHeight(i, dp(5)); bars.setLayerGravity(i, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL); }
+        s.setProgressDrawable(bars);
+        s.setThumb(null);
+        s.setPadding(dp(8), dp(8), dp(8), dp(8));
         return s;
     }
 
@@ -271,7 +262,16 @@ final class ExpandedMedia extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             float u = getHeight() / 5f;
             c.translate(getWidth() / 2f, getHeight() / 2f);
-            if (kind == 0 && playing) {
+            if (kind >= 2) { // speaker: 2 muted, 3 loud
+                float a = getWidth() / 6f;
+                c.drawRect(-2 * a, -a * 0.7f, -a, a * 0.7f, paint);
+                Path cone = new Path();
+                cone.moveTo(-a, -a * 0.7f); cone.lineTo(a * 0.4f, -a * 1.8f); cone.lineTo(a * 0.4f, a * 1.8f); cone.lineTo(-a, a * 0.7f); cone.close();
+                c.drawPath(cone, paint);
+                paint.setStrokeWidth(a * 0.45f);
+                if (kind == 2) { c.drawLine(a, -a * 0.8f, 2.4f * a, a * 0.8f, paint); c.drawLine(a, a * 0.8f, 2.4f * a, -a * 0.8f, paint); }
+                else { c.drawLine(1.2f * a, -a, 1.2f * a, a, paint); c.drawLine(2.2f * a, -1.6f * a, 2.2f * a, 1.6f * a, paint); }
+            } else if (kind == 0 && playing) {
                 c.drawRect(-u, -u, -u * 0.3f, u, paint);
                 c.drawRect(u * 0.3f, -u, u, u, paint);
             } else if (kind == 0) tri(c, -u * 0.7f, u * 1.7f, u * 1.1f);
