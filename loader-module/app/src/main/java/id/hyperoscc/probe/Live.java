@@ -1413,7 +1413,7 @@ final class Live {
             return true;
         }
 
-        private ExpandedConnect connect;
+        private FrameLayout connect; // the large connectivity or control panel
         private GroupCard card;
         private View cardHost;
         private ViewGroup cardParent; // whose overlay holds the card: the host itself, or its parent for a plain View
@@ -1615,6 +1615,33 @@ final class Live {
             return true;
         }
 
+        @Override public boolean expandControl(int kind) {
+            if (flag("nocontrol")) return false;
+            try {
+                closeConnect();
+                connect = new ExpandedControl(sysui, out, new ControlListener(), workHandler(), kind);
+                addView(connect, new FrameLayout.LayoutParams(-1, -1));
+                out.line("CONTROL opened " + kind);
+                return true;
+            } catch (Throwable t) { out.line("CONTROL FAILED: " + Stage4.chain(t)); return false; }
+        }
+
+        private final class ControlListener implements ExpandedControl.Listener {
+            @Override public float brightness() {
+                brightnessRange();
+                int cur = android.provider.Settings.System.getInt(sysui.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, brMin);
+                return linearToGamma(cur, brMin, brMax) / (float) GAMMA_MAX;
+            }
+            @Override public void setBrightness(float value) { applySlider(0, Math.round(value * GAMMA_MAX), GAMMA_MAX); }
+            @Override public void openSettings(String action) {
+                try {
+                    sysui.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    closeForActivity("focus settings");
+                } catch (Throwable t) { out.line("CONTROL settings FAILED: " + Stage4.chain(t)); }
+            }
+            @Override public void closed() { closeConnect(); }
+        }
+
         @Override public boolean expandConnect() {
             if (flag("noconnect")) return false;
             try {
@@ -1630,7 +1657,7 @@ final class Live {
 
         void closeConnect() {
             if (connect == null) return;
-            ExpandedConnect old = connect;
+            FrameLayout old = connect;
             connect = null;
             removeView(old);
             if (card != null) card.reload();

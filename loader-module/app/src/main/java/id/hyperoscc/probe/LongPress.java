@@ -19,6 +19,8 @@ final class LongPress implements Runnable {
         boolean editing();
         /** v0.39.79: show the large connectivity panel; false = not available, do the normal long press. */
         boolean expandConnect();
+        /** v0.39.86: large brightness / volume / focus panel; false = not available. */
+        boolean expandControl(int kind);
         /** Sends ACTION_CANCEL to the panel's children. */
         void cancelTouch(MotionEvent cancel);
         /** Close the panel without animation, something else is now in front. */
@@ -106,13 +108,15 @@ final class LongPress implements Runnable {
             v.performHapticFeedback(0 /* LONG_PRESS */);
             String name = v.getClass().getSimpleName();
             if (name.equals("ToggleSliderView")) {
-                openSlider(owner.sliderKind(v));
+                int kind = owner.sliderKind(v);
+                if (kind < 0 || !owner.expandControl(kind)) openSlider(kind);
                 return;
             }
             if (name.equals("MediaPlayerPanel")) { if (Media.instance != null) owner.expandMedia(v); return; }
             String spec = specOf(v);
             if (spec != null) {
                 if (GroupCard.HOST.equals(spec) && owner.expandConnect()) return;
+                if ("quietmode".equals(spec) && owner.expandControl(ExpandedControl.FOCUS)) return;
                 longClickTile(spec); return;
             }
             String before = topActivity();
