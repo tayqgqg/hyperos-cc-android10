@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
-    static final String VERSION = "0.39.69";
+    static final String VERSION = "0.39.70";
     static final int KEEP_REPORTS = 20;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
@@ -148,6 +148,9 @@ final class Probe {
             line("plugin loader: child-first (plugin's own bundled libraries win over SystemUI's)");
             PathClassLoader pcl2 = new ChildFirstLoader(path, bridge);
             pass(pcl2, names, 25);
+            // v0.39.70: card (wide) tiles fail to link; record the types involved so the right override can be written
+            dumpType("bridge", bridge, "com.android.systemui.plugins.miui.qs.MiuiQSTile");
+            dumpType("plugin", pcl2, "miui.systemui.controlcenter.xd.XdCaffeineTile");
             try {
                 Class<?> c = pcl2.loadClass(ENTRY);
                 line("ENTRY loaded: " + c.getName() + " super=" + c.getSuperclass().getName());
@@ -191,6 +194,26 @@ final class Probe {
             line("=== end ===");
             write(ctx);
         }
+    }
+
+    private void dumpType(String tag, ClassLoader cl, String name) {
+        try {
+            Class<?> c = Class.forName(name, false, cl);
+            for (int depth = 0; c != null && c != Object.class && depth < 6; depth++) {
+                line("TYPE " + tag + " " + c.getName() + " loader=" + loaderName(c));
+                for (Class<?> i : c.getInterfaces()) {
+                    line("TYPE   implements " + i.getName() + " loader=" + loaderName(i));
+                    for (Class<?> j : i.getInterfaces()) line("TYPE     extends " + j.getName() + " loader=" + loaderName(j));
+                }
+                if (c.isInterface()) for (java.lang.reflect.Method m : c.getDeclaredMethods()) line("TYPE   " + m.toGenericString());
+                c = c.getSuperclass();
+            }
+        } catch (Throwable t) { line("TYPE " + name + " FAILED: " + Stage4.chain(t)); }
+    }
+
+    private static String loaderName(Class<?> c) {
+        ClassLoader l = c.getClassLoader();
+        return l == null ? "boot" : l.getClass().getSimpleName() + "@" + Integer.toHexString(System.identityHashCode(l));
     }
 
     private void hostIfaces(String tag, ClassLoader cl) {

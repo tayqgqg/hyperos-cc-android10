@@ -947,7 +947,7 @@ final class Stage4 {
         while (t != null && depth < 5) {
             if (t instanceof InvocationTargetException && t.getCause() != null) { t = t.getCause(); continue; }
             String m = t.getMessage();
-            if (m != null) { int i = m.indexOf('\n'); if (i >= 0) m = m.substring(0, i); if (m.length() > 200) m = m.substring(0, 200); }
+            if (m != null) { int i = m.indexOf('\n'); if (i >= 0) m = m.substring(0, i); if (m.length() > 700) m = m.substring(0, 700); }
             sb.append(depth == 0 ? "" : "\n      caused by ").append(t.getClass().getName()).append(": ").append(m);
             StackTraceElement[] st = t.getStackTrace();
             for (int i = 0; i < st.length && i < (depth == 0 ? 18 : 6); i++) sb.append("\n        at ").append(st[i]);
