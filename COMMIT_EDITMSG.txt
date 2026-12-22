@@ -1,1 +1,1 @@
-Probe v0.50.0: iOS volume panel, fix hidden header still showing, rename to Header
+Probe v0.51.0: volume panel on the right, expandable with four sliders and quiet timers

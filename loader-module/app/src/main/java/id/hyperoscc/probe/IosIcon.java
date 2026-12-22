@@ -22,6 +22,8 @@ final class IosIcon extends Drawable {
         return Gallery.iosIcons() && Arrays.asList(KNOWN).contains(spec) ? new IosIcon(spec) : null;
     }
 
+    static Drawable any(String spec) { return new IosIcon(spec); }
+
     private static Path poly(float... p) {
         Path path = new Path();
         path.moveTo(p[0], p[1]);
