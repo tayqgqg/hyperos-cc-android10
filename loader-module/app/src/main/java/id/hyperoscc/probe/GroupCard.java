@@ -87,7 +87,7 @@ final class GroupCard extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        float w = getWidth(), h = getHeight(), r = Math.min(w, h) * 0.22f;
+        float w = getWidth(), h = getHeight(), r = Math.min(w, h) * (Math.min(w, h) > w * 0.7f && w > 300 ? 0.155f : 0.22f);
         paint.setColor(0xFF48484A);
         canvas.drawRoundRect(0, 0, w, h, r, r, paint);
         for (int i = 0; i < Math.min(4, specs.size()); i++) {

@@ -1391,7 +1391,8 @@ final class Live {
 
         private ExpandedConnect connect;
         private GroupCard card;
-        private ViewGroup cardHost;
+        private View cardHost;
+        private ViewGroup cardParent; // whose overlay holds the card: the host itself, or its parent for a plain View
         private float gx, gy;
         private boolean gArmed;
         private final Runnable cardSync = new CardSync();
@@ -1420,8 +1421,9 @@ final class Live {
         private void scanHost(View v, String label) {
             if (v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.05f) return;
             boolean match = GroupCard.HOST.equals(LongPress.specOf(v))
+                || (v.getClass().getSimpleName().equals("CCNewTileCardView") && label != null && label.equals(firstLabel(v, 0)))
                 || (v instanceof ViewGroup && v.getClass().getSimpleName().endsWith("ItemView") && hasText((ViewGroup) v, label));
-            if (match && v instanceof ViewGroup) {
+            if (match) {
                 android.graphics.Rect r = new android.graphics.Rect();
                 long area = v.getGlobalVisibleRect(r) ? (long) r.width() * r.height() : 0;
                 seen += " " + v.getClass().getSimpleName() + " " + v.getWidth() + "x" + v.getHeight() + (area > 0 ? "" : " (hidden)");
@@ -1449,11 +1451,12 @@ final class Live {
                 try {
                     View host = flag("nogroup") ? null : findHost(view);
                     if (host != cardHost) {
-                        if (cardHost != null) cardHost.getOverlay().remove(card);
-                        cardHost = host instanceof ViewGroup ? (ViewGroup) host : null;
+                        if (cardParent != null) cardParent.getOverlay().remove(card);
+                        cardHost = host;
+                        cardParent = host == null ? null : host instanceof ViewGroup ? (ViewGroup) host : (ViewGroup) host.getParent();
                         if (cardHost != null) {
                             if (card == null) card = new GroupCard(sysui, out);
-                            cardHost.getOverlay().add(card);
+                            cardParent.getOverlay().add(card);
                             out.line("GROUP card on " + cardHost.getClass().getSimpleName() + " " + cardHost.getWidth() + "x" + cardHost.getHeight());
                         }
                     }
@@ -1461,7 +1464,8 @@ final class Live {
                         int w = cardHost.getWidth(), h = cardHost.getHeight();
                         card.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
                         // in edit mode leave the corners free for the plugin's remove badge and resize handle
-                        card.layout(0, 0, w, h);
+                        int left = cardParent == cardHost ? 0 : Math.round(cardHost.getX()), top = cardParent == cardHost ? 0 : Math.round(cardHost.getY());
+                        card.layout(left, top, left + w, top + h);
                         card.setScaleX(editing() ? 0.82f : 1f);
                         card.setScaleY(editing() ? 0.82f : 1f);
                         card.invalidate();
