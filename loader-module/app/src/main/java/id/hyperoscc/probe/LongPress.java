@@ -16,6 +16,7 @@ import java.util.List;
  */
 final class LongPress implements Runnable {
     interface Owner {
+        boolean editing();
         /** Sends ACTION_CANCEL to the panel's children. */
         void cancelTouch(MotionEvent cancel);
         /** Close the panel without animation, something else is now in front. */
@@ -95,7 +96,7 @@ final class LongPress implements Runnable {
         }
         if (v == null || !v.isAttachedToWindow()) return;
         try {
-            if (inEditMode(v)) return; // long press drags the tile there
+            if (inEditMode(v) || owner.editing()) return; // long press drags the tile there
             consuming = true;
             MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
             owner.cancelTouch(c);
@@ -196,16 +197,34 @@ final class LongPress implements Runnable {
         }
     }
 
-    static boolean inEditMode(View v) {
-        for (Class<?> c = v.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
-            try {
-                java.lang.reflect.Field f = c.getDeclaredField("mode");
-                f.setAccessible(true);
-                return "EDIT".equals(String.valueOf(f.get(v)));
-            } catch (NoSuchFieldException ignored) {
-            } catch (Throwable t) { return false; }
+    /** v0.39.76: the first visible view in EDIT mode. Wide tiles and recycled views may not carry the mode themselves. */
+    static View findEditing(View v) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (inEditMode(v)) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { View r = findEditing(g.getChildAt(i)); if (r != null) return r; }
         }
-        return false;
+        return null;
+    }
+
+    /** "mode" field per view class (null = none). Cached: the edit check runs every frame. */
+    private static final java.util.HashMap<Class<?>, java.lang.reflect.Field> MODE = new java.util.HashMap<Class<?>, java.lang.reflect.Field>();
+
+    static boolean inEditMode(View v) {
+        Class<?> type = v.getClass();
+        if (!MODE.containsKey(type)) {
+            java.lang.reflect.Field found = null;
+            for (Class<?> c = type; c != null && c != View.class && found == null; c = c.getSuperclass()) {
+                try { found = c.getDeclaredField("mode"); found.setAccessible(true); }
+                catch (NoSuchFieldException ignored) { }
+                catch (Throwable t) { break; }
+            }
+            MODE.put(type, found);
+        }
+        java.lang.reflect.Field f = MODE.get(type);
+        try { return f != null && "EDIT".equals(String.valueOf(f.get(v))); }
+        catch (Throwable t) { return false; }
     }
 
     /** Deepest visible view under the finger that can be long pressed; the front-most child wins. */

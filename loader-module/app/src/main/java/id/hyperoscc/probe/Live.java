@@ -914,8 +914,7 @@ final class Live {
     }
 
     private boolean editing() {
-        View tile = firstByName(view, "QSTileItemView");
-        return tile != null && LongPress.inEditMode(tile);
+        return LongPress.findEditing(view) != null;
     }
 
     /** The footer's "Edit" text, in the languages this phone is likely to use. */
@@ -1172,8 +1171,11 @@ final class Live {
                 done.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { finishEdit(); } });
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(56 * d), Math.round(32 * d), Gravity.TOP | Gravity.END);
                 lp.topMargin = Math.round(16 * d); lp.rightMargin = Math.round(20 * d);
-                addView(done, lp);
+                done.setLayoutParams(lp);
             }
+            // v0.39.76: the window root is emptied on every show (removeAllViews), so add the button again each time
+            if (done.getParent() != this) addView(done);
+            removeCallbacks(doneSync);
             post(doneSync);
         }
 
@@ -1191,7 +1193,7 @@ final class Live {
         /** Puts the plugin's main panel back to NORMAL mode, which ends the edit. */
         private void finishEdit() {
             try {
-                View tile = firstByName(view, "QSTileItemView");
+                View tile = LongPress.findEditing(view);
                 Object mode = tile == null ? null : fieldValue(tile, "mode");
                 if (!(mode instanceof Enum)) { out.line("EDIT done: tile mode not found"); return; }
                 Class<?> type = ((Enum<?>) mode).getDeclaringClass();
@@ -1284,6 +1286,8 @@ final class Live {
             call("hidePanel", false, true);
             removeNow();
         }
+
+        @Override public boolean editing() { return Live.this.editing(); }
 
         @Override public void enterEdit() {
             try {

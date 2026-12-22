@@ -1,1 +1,1 @@
-Probe v0.39.75: check button in edit mode; clock/battery header off by default, smaller top space
+Probe v0.39.76: keep the edit check button across shows; long press does not open tiles in edit mode
