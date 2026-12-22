@@ -223,17 +223,17 @@ final class Live {
         TreeDump(int openNo) { this.openNo = openNo; }
         @Override public void run() {
             if (!shown || openNo != opens) return;
-            try { dumpTree(view, 0, new int[] { 60 }); } catch (Throwable t) { out.line("TREE FAILED: " + t); }
+            try { dumpShown(view, 0, new int[] { 60 }); } catch (Throwable t) { out.line("TREE FAILED: " + t); }
         }
     }
 
-    private void dumpTree(View v, int depth, int[] left) {
+    private void dumpShown(View v, int depth, int[] left) {
         if (left[0]-- <= 0) return;
         out.line("TREE " + depth + " " + v.getClass().getSimpleName() + " vis=" + v.getVisibility() + " a=" + v.getAlpha()
                 + " ta=" + v.getTransitionAlpha() + " " + v.getWidth() + "x" + v.getHeight() + " y=" + v.getTranslationY());
         if (depth < 4 && v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) dumpTree(g.getChildAt(i), depth + 1, left);
+            for (int i = 0; i < g.getChildCount(); i++) dumpShown(g.getChildAt(i), depth + 1, left);
         }
     }
 

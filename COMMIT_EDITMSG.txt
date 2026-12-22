@@ -1,1 +1,1 @@
-Probe v0.39.68: long press edit mode off by default (blank panel); log the view tree
+Probe v0.39.68: long press edit mode off by default (blank panel); log the view tree; fix duplicate dumpTree
