@@ -1,1 +1,1 @@
-Probe v0.39.92: large media player background follows the album cover colour
+Probe v0.39.93: blur around the large media player follows the album cover colours

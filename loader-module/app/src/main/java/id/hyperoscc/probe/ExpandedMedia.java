@@ -268,7 +268,8 @@ final class ExpandedMedia extends FrameLayout {
         panel.setAlpha(Math.max(0f, 1f - c * 1.6f));
         // v0.39.91: alpha alone did not keep it hidden, the shifted grid showed up over the player during the close swipe
         panel.setVisibility(c > 0.995f ? View.INVISIBLE : View.VISIBLE);
-        setBackgroundColor(Math.round(0x33 * c) << 24);
+        shade = c;
+        shadeBackground();
     }
 
     private void refresh() {
@@ -305,40 +306,27 @@ final class ExpandedMedia extends FrameLayout {
     }
     private static String clock(long ms) { long s = ms / 1000; return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60; }
     private int dp(int v) { return Math.round(v * d); }
-    /** v0.39.92: card background follows the cover: near black at the top, fading into the album's main colour. */
+    private android.graphics.drawable.BitmapDrawable ambient;
+    private float shade; // 0 panel .. 1 player
+
+    /** v0.39.93: the blur around the card takes the cover's colours: the cover shrunk to a few pixels and stretched smoothly. */
     private void ambient(Bitmap art) {
-        int color = 0;
+        ambient = null;
         try {
-            if (art != null) color = mainColor(art);
-        } catch (Throwable ignored) { } // keep the plain dark card
-        if (color == 0) { box.setBackground(round(0xD91C1C1E, 32)); return; }
-        float[] hsv = new float[3];
-        Color.colorToHSV(color, hsv);
-        hsv[2] = Math.max(0.28f, Math.min(0.55f, hsv[2])); // dark enough for the white text
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { 0xF2080808, Color.HSVToColor(0xF2, new float[] { hsv[0], hsv[1], hsv[2] * 0.55f }), Color.HSVToColor(0xF2, hsv) });
-        g.setCornerRadius(32 * d);
-        box.setBackground(g);
+            if (art != null) {
+                Bitmap soft = art.copy(Bitmap.Config.ARGB_8888, false); // some players hand out hardware bitmaps
+                Bitmap tiny = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(soft, 32, 32, true), 4, 6, true);
+                ambient = new android.graphics.drawable.BitmapDrawable(getResources(), Bitmap.createScaledBitmap(tiny, 32, 64, true));
+                ambient.setColorFilter(0x40000000, PorterDuff.Mode.SRC_ATOP); // a little darker, so the card still stands out
+            }
+        } catch (Throwable ignored) { } // keep the plain dim
+        shadeBackground();
     }
 
-    /** The most common hue of the cover, colourful pixels counting more. 0 when the bitmap cannot be read. */
-    private static int mainColor(Bitmap art) {
-        Bitmap soft = art.copy(Bitmap.Config.ARGB_8888, false); // some players hand out hardware bitmaps
-        if (soft == null) return 0;
-        Bitmap small = Bitmap.createScaledBitmap(soft, 32, 32, true);
-        float[] weight = new float[12], hsv = new float[3];
-        float[][] sum = new float[12][3];
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-            int c = small.getPixel(x, y);
-            Color.colorToHSV(c, hsv);
-            int bin = (int) (hsv[0] / 30f) % 12;
-            float w = 0.02f + hsv[1] * hsv[2];
-            weight[bin] += w;
-            sum[bin][0] += Color.red(c) * w; sum[bin][1] += Color.green(c) * w; sum[bin][2] += Color.blue(c) * w;
-        }
-        int best = 0;
-        for (int i = 1; i < 12; i++) if (weight[i] > weight[best]) best = i;
-        return Color.rgb(Math.round(sum[best][0] / weight[best]), Math.round(sum[best][1] / weight[best]), Math.round(sum[best][2] / weight[best]));
+    private void shadeBackground() {
+        if (ambient == null) { setBackgroundColor(Math.round(0x33 * shade) << 24); return; }
+        ambient.setAlpha(Math.round(0xE6 * shade));
+        if (getBackground() != ambient) setBackground(ambient);
     }
 
     private GradientDrawable round(int color, int r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(r * d); return g; }

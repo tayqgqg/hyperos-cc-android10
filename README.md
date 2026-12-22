@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.92, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.93, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -20,7 +20,7 @@ Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
 ## Changelog
 
-- **v0.39.92**: latar kartu pemutar besar bergradasi mengikuti warna sampul album (belum di-compile/dites).\n- **v0.39.91**: perbaikan tampilan saat menutup pemutar besar: grid tidak lagi menimpa pemutar, pemutar memudar tuntas (belum di-compile/dites).\n- **v0.39.90**: ikon panel kecerahan dan Fokus mengikuti video; mode tes timer v0.39.89 dihapus (belum di-compile/dites).
+- **v0.39.93**: latar blur di sekeliling pemutar besar mengikuti warna sampul album; kartunya tetap gelap (belum di-compile/dites).
 - **v0.39.84**: tampilan kartu konektivitas disamakan dengan kartu media (latar gelap transparan); view bawaan plugin disembunyikan di luar mode edit (belum dites di perangkat).
 - **v0.39.83**: tahan kartu 2x2 di mode edit untuk menggeser; modul memanggil `ItemTouchHelper.startDrag` dan menulis `GROUP drag` ke log (belum dites di perangkat).
 - **v0.39.82**: kartu konektivitas juga dipasang di tampilan 2x2 (`CCNewTileCardView`), dengan empat lingkaran seperti ukuran 1x1; sudut kartu disesuaikan (belum dites di perangkat).
