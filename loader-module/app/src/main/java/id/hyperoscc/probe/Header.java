@@ -171,7 +171,7 @@ final class Header {
      * - close: since v0.39.39 Live plays the open in reverse on the whole window root (header included) and freezes the header (setClosing).
      * The v0.39.36 log showed the container's own alpha was always 1.0 (nothing to fix there), so only our row is animated.
      */
-    static void frame(Contract.Sink out, View anchor) {
+    static void frame(Contract.Sink out, View anchor, float fade) {
         LinearLayout row = rowRef;
         FrameLayout box = boxRef;
         if (row == null || box == null || !row.isAttachedToWindow() || box.getHeight() <= 0 || closing) return;
@@ -179,14 +179,14 @@ final class Header {
         float t = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - createdAt) / 250f));
         float ease = t * (2f - t);
         float open = ease;
-        float close = 1f;
+        float close = fade;
         if (anchor != null && anchor.isAttachedToWindow()) {
             int[] a = new int[2], b = new int[2];
             anchor.getLocationOnScreen(a);
             box.getLocationOnScreen(b);
             int anchorTop = a[1] - b[1];
             if (anchorTop > settledTop) settledTop = anchorTop;
-            int want = Math.max(Math.round(26 * d), box.getHeight() - anchorTop + Math.round(8 * d));
+            int want = Math.max(Math.round(26 * d), box.getHeight() - anchorTop + Math.round(4 * d));
             if (anchorTop != lastAnchorTop && followLogged < 12) {
                 followLogged++;
                 out.line("HEADER follow anchorTop=" + anchorTop + " settled=" + settledTop + " paddingBottom " + row.getPaddingBottom() + " -> " + want);
@@ -196,7 +196,7 @@ final class Header {
         }
         row.setVisibility(Gallery.topMode() == 1 ? View.VISIBLE : View.INVISIBLE); // mode 0 uses statusRow()
         row.setAlpha(Math.min(open, close));
-        row.setTranslationY(-Math.max(1f - open, 1f - close) * 16f * d + (Gallery.topMode() == 0 ? 6f * d - row.getTop() : 0f));
+        row.setTranslationY(-(1f - open) * 16f * d + (Gallery.topMode() == 0 ? 6f * d - row.getTop() : 0f));
         long now = System.currentTimeMillis();
         if (now - statusAt > 2000) { statusAt = now; refreshStatus(); }
     }

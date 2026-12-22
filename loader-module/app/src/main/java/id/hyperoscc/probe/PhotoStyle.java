@@ -9,9 +9,8 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.widget.ImageView;
 
-/** v0.58.0: the "Fokus" pill over the plugin's DND card and a red icon for rotation lock, as in the reference photo. */
+/** v0.58.0: the "Fokus" pill over the plugin's DND card, as in the reference photo. */
 final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreDrawListener {
     private static PhotoStyle current;
 
@@ -61,15 +60,11 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         if (parent != null) parent.getOverlay().add(this);
     }
 
-    /** Returns the DND card; tints the rotation tile on the way. */
+    /** Returns the DND card. */
     private View find(View v) {
         if (v.getVisibility() != VISIBLE) return null;
         String kind = v.getClass().getSimpleName();
         if (kind.equals("QSCardItemView")) return v.getWidth() > v.getHeight() ? v : null;
-        if (kind.equals("QSTileItemView")) {
-            if ("rotation".equals(LongPress.specOf(v))) tint(v, Settings.System.getInt(getContext().getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1) == 0);
-            return null;
-        }
         View found = null;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -79,16 +74,6 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
             }
         }
         return found;
-    }
-
-    private void tint(View v, boolean locked) {
-        if (v instanceof ImageView) {
-            if (locked) ((ImageView) v).setColorFilter(0xFFFF3B30); else ((ImageView) v).clearColorFilter();
-        } else if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            // the first image is the circle behind the glyph; leave it alone
-            for (int i = g.getChildCount() > 1 ? 1 : 0; i < g.getChildCount(); i++) tint(g.getChildAt(i), locked);
-        }
     }
 
     /** Every frame, so the pill follows the card while it is animated. */

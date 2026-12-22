@@ -121,7 +121,8 @@ final class Live {
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             root.addRail();
             PhotoStyle.start(root, view, out);
-            if (Gallery.topMode() == 0) root.addView(Header.statusRow(sysui), statusParams());
+            statusView = Gallery.topMode() == 0 ? Header.statusRow(sysui) : null;
+            if (statusView != null) root.addView(statusView, statusParams());
             applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -332,6 +333,32 @@ final class Live {
             try { setRowsVisible(false); } catch (Throwable t) { out.line("PLUGINDRAG rows restore FAILED: " + Stage4.chain(t)); }
         }
         if (root != null) root.setBackground(null);
+    }
+
+    private View statusView;
+    private View topItem;
+    private float scrollFade = 1f;
+
+    /** v0.59.0: the header belongs to the top of the list: remember the highest item and fade the header once the list is scrolled. */
+    private void trackScroll() {
+        topItem = null;
+        scrollFade = 1f;
+        if (sliderBars.isEmpty()) return;
+        Object list = sliderBars.get(0).getParent();
+        while (list instanceof View) {
+            try {
+                list.getClass().getMethod("getAdapter");
+                int offset = (Integer) list.getClass().getMethod("computeVerticalScrollOffset").invoke(list);
+                float d = sysui.getResources().getDisplayMetrics().density;
+                scrollFade = Math.max(0f, 1f - offset / (24f * d));
+                ViewGroup items = (ViewGroup) list;
+                for (int i = 0; i < items.getChildCount(); i++) {
+                    View c = items.getChildAt(i);
+                    if (c.getVisibility() == View.VISIBLE && c.getHeight() > 0 && (topItem == null || c.getTop() < topItem.getTop())) topItem = c;
+                }
+                return;
+            } catch (Exception notTheList) { list = ((View) list).getParent(); }
+        }
     }
 
     private FrameLayout.LayoutParams statusParams() {
@@ -1023,9 +1050,10 @@ final class Live {
             } catch (Throwable ignored) { }
             try {
                 Header.visible(flag("header"));
+                trackScroll();
+                if (statusView != null) statusView.setAlpha(scrollFade);
                 if (flag("header")) {
-                    View anchor = sliderBars.size() > 0 && sliderBars.get(0).getParent() instanceof View ? (View) sliderBars.get(0).getParent() : null;
-                    Header.frame(out, anchor);
+                    Header.frame(out, topItem, scrollFade);
                 }
             } catch (Throwable ignored) { }
             h.postDelayed(this, 16);

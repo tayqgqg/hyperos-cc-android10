@@ -1,1 +1,7 @@
-Probe v0.52.0: slide-to-confirm power menu, volume panel slightly higher
+Probe v0.59.0: fix header over scrolled list, restore rotation tile colour
+
+Since v0.52.0:
+- power menu replaces MIUI's from the power key (system_server hook), with blur and animation
+- panel backdrop covers the notch area; iOS style status row
+- connectivity card with three large and four small buttons, Fokus pill, slider icon colours
+- crash guard recovers by itself

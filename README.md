@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.58.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.59.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -40,6 +40,7 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.0**: header hilang saat daftar digulir; warna tombol rotasi kembali normal.
 - **v0.58.0**: kartu koneksi 3 besar + 4 kecil, tombol Fokus, warna ikon; pengaman anti-crash pulih sendiri.
 - **v0.57.0**: strip status bar ikut gelap; baris status gaya iOS di panel.
 - **v0.56.0**: latar panel menutup area status bar di layar bernotch.
