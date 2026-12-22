@@ -1,5 +1,6 @@
-Probe v0.39.60: media card expands into a large player
+Probe v0.39.61: smoother large player animation
 
-- Tap (outside the buttons) or long press on the media card grows it into a large player: cover, title, position bar, previous/play/next, volume.
-- Tap outside or back shrinks it back. Tap the cover to open the player app; "..." opens the sound output panel.
-- New ExpandedMedia.java (plain Android views; the plugin's secondary media panel is not used).
+- Container transform instead of stretching the whole player: the card grows, the cover scales evenly, controls fade up one after another.
+- Spring curves (460 ms open, 360 ms close); the panel behind fades and shrinks slightly.
+- Hardware layer while animating; no media session reads during animation; cover is only set when the track changes.
+- Includes the v0.39.60 large player.
