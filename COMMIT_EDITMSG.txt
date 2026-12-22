@@ -1,1 +1,1 @@
-Probe v0.39.99: fix panel not loading (pill code dropped the keyguard listener shim)
+Probe v0.40.0: add missing SharedPreferences import
