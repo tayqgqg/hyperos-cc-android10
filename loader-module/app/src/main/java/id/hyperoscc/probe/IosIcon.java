@@ -22,6 +22,8 @@ final class IosIcon extends Drawable {
         return Gallery.iosIcons() && Arrays.asList(KNOWN).contains(spec) ? new IosIcon(spec) : null;
     }
 
+    static boolean has(String spec) { return Arrays.asList(KNOWN).contains(spec) || "hotspot".equals(spec) || "share".equals(spec); }
+
     static Drawable any(String spec) { return new IosIcon(spec); }
 
     private static Path poly(float... p) {
@@ -50,6 +52,15 @@ final class IosIcon extends Drawable {
         } else if (spec.equals("airplane")) {
             c.drawPath(poly(12, 2, 14, 4, 14, 9, 22, 14, 22, 16, 14, 13.5f, 14, 18, 17, 20.5f, 17, 22, 12, 20.5f,
                 7, 22, 7, 20.5f, 10, 18, 10, 13.5f, 2, 16, 2, 14, 10, 9, 10, 4), paint);
+        } else if (spec.equals("hotspot")) {
+            paint.setStyle(Paint.Style.STROKE);
+            c.rotate(-45, 12, 12);
+            c.drawRoundRect(1.5f, 8, 13.5f, 16, 4, 4, paint);
+            c.drawRoundRect(10.5f, 8, 22.5f, 16, 4, 4, paint);
+        } else if (spec.equals("share")) {
+            c.drawPath(poly(12, 12, 18, 21, 6, 21), paint);
+            paint.setStyle(Paint.Style.STROKE);
+            for (float r = 4.5f; r <= 11; r += 3.2f) c.drawArc(12 - r, 12 - r, 12 + r, 12 + r, 130, 280, false, paint);
         } else if (spec.equals("flashlight")) {
             c.drawRoundRect(7, 2, 17, 5, 1, 1, paint);
             c.drawPath(poly(7, 6, 17, 6, 14.5f, 10, 14.5f, 22, 9.5f, 22, 9.5f, 10), paint);

@@ -260,16 +260,17 @@ final class Stage4 {
             final boolean live = new File(filesDir, "hypercc_live").exists();
             if (live) {
                 File ls = new File(filesDir, "hypercc_live_inflight");
-                if (ls.exists()) {
-                    out.line("LIVE skipped: previous live start did not survive 20 s (sentinel age " + (System.currentTimeMillis() - ls.lastModified()) / 1000 + "s). Deleted it; the next SystemUI start tries again. Remove hypercc_live to stop.");
-                    ls.delete();
+                // v0.58.0: one interrupted start (reboot, restart) no longer blocks; three unfinished in a row do, for 10 minutes.
+                final int unfinished = strikes(ls);
+                if (unfinished >= 3) {
+                    out.line("LIVE skipped: " + unfinished + " starts in a row did not survive 20 s. Tries again 10 minutes after the last one.");
                     return;
                 }
-                try { FileWriter lw = new FileWriter(ls); lw.write("v" + Probe.VERSION + " " + System.currentTimeMillis()); lw.close(); } catch (Throwable t) { out.line("LIVE cannot write sentinel, skipping: " + t); return; }
+                try { FileWriter lw = new FileWriter(ls); lw.write("v" + Probe.VERSION + " " + System.currentTimeMillis() + " " + (unfinished + 1)); lw.close(); } catch (Throwable t) { out.line("LIVE cannot write sentinel, skipping: " + t); return; }
                 out.line("LIVE mode requested (hypercc_live present)");
             }
             File inflight = new File(filesDir, "hypercc_inflight");
-            if (inflight.exists()) {
+            if (!live && inflight.exists()) { // in live mode the strike counter above is the guard
                 String content = readSmall(inflight);
                 long age = (System.currentTimeMillis() - inflight.lastModified()) / 1000;
                 boolean sameVersion = content.startsWith("v" + Probe.VERSION + " ");
@@ -955,4 +956,14 @@ final class Stage4 {
         }
         return sb.toString();
     }
+    /** Unfinished live starts recorded in the sentinel; 0 when missing, from another version or older than 10 minutes. */
+    private static int strikes(File sentinel) {
+        if (!sentinel.exists() || System.currentTimeMillis() - sentinel.lastModified() > 600000L) return 0;
+        try {
+            String[] part = readSmall(sentinel).trim().split(" ");
+            if (!part[0].equals("v" + Probe.VERSION)) return 0;
+            return part.length > 2 ? Integer.parseInt(part[2]) : 1;
+        } catch (Throwable t) { return 1; }
+    }
+
 }

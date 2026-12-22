@@ -61,12 +61,24 @@ final class GroupCard extends View {
         catch (NoSuchFieldException e) { return null; }
     }
 
+    private static final String SHARE = "custom(com.miui.mishare.connectivity/.tile.MiShareTileService)";
+
     /** True when the card is wider than tall enough for one row only. */
     private boolean oneRow() { return getHeight() < getWidth() * 0.7f; }
 
+    /** What is drawn, in circle order: airplane, Wi-Fi and data large, then up to four small ones. */
+    private ArrayList<String> shownSpecs() {
+        if (oneRow()) return new ArrayList<String>(specs.subList(0, Math.min(4, specs.size())));
+        ArrayList<String> list = new ArrayList<String>();
+        for (String s : new String[] { "airplane", "wifi", "cell" }) if (specs.contains(s)) list.add(s);
+        for (String s : specs) if (!list.contains(s)) list.add(s);
+        for (String s : new String[] { "hotspot", SHARE }) if (!list.contains(s)) list.add(s);
+        return new ArrayList<String>(list.subList(0, Math.min(7, list.size())));
+    }
+
     /** Index of the circle under the point (card coordinates), or -1. */
     int hit(float x, float y) {
-        for (int i = 0; i < Math.min(4, specs.size()); i++) {
+        for (int i = 0; i < shownSpecs().size(); i++) {
             float[] c = circle(i);
             if (Math.hypot(x - c[0], y - c[1]) <= c[2] * 1.15f) return i;
         }
@@ -76,13 +88,26 @@ final class GroupCard extends View {
     private float[] circle(int i) {
         float w = getWidth(), h = getHeight();
         if (oneRow()) return new float[] { w * (0.125f + 0.25f * i), h * 0.5f, Math.min(w * 0.1f, h * 0.36f) };
-        return new float[] { w * (i % 2 == 0 ? 0.29f : 0.71f), h * (i < 2 ? 0.29f : 0.71f), Math.min(w, h) * 0.18f };
+        if (i < 3) return new float[] { w * (i % 2 == 0 ? 0.29f : 0.71f), h * (i < 2 ? 0.29f : 0.71f), Math.min(w, h) * 0.18f };
+        int k = i - 3;
+        return new float[] { w * (k % 2 == 0 ? 0.615f : 0.805f), h * (k < 2 ? 0.615f : 0.805f), Math.min(w, h) * 0.082f };
+    }
+
+    private Object tileOrCreate(String spec) throws Exception {
+        Object tile = tile(sysui, spec);
+        if (tile != null || Cards.REAL.containsKey(spec)) return tile;
+        try {
+            tile = Tiles.create(Tiles.realHost(sysui), spec);
+            if (tile != null) Tiles.method(tile.getClass(), "setListening", Object.class, boolean.class).invoke(tile, this, true);
+        } catch (Throwable t) { out.line("GROUP create " + spec + " FAILED: " + Stage4.chain(t)); }
+        Cards.REAL.put(spec, tile); // also remembers a failure
+        return tile;
     }
 
     void click(int i) {
-        String spec = specs.get(i);
+        String spec = shownSpecs().get(i);
         try {
-            Object tile = tile(sysui, spec);
+            Object tile = tileOrCreate(spec);
             if (tile == null) return;
             Tiles.method(tile.getClass(), "click").invoke(tile);
             out.line("GROUP click " + spec);
@@ -93,28 +118,43 @@ final class GroupCard extends View {
         float w = getWidth(), h = getHeight(), r = Math.min(w, h) * (w > 300 && h > 300 ? 0.155f : 0.3f);
         paint.setColor(solid ? 0xFF48484A : 0x59000000); // translucent dark, like the media card
         canvas.drawRoundRect(0, 0, w, h, r, r, paint);
-        for (int i = 0; i < Math.min(4, specs.size()); i++) {
+        ArrayList<String> shown = shownSpecs();
+        int places = oneRow() ? shown.size() : 7;
+        for (int i = 0; i < places; i++) {
             float[] c = circle(i);
-            String spec = specs.get(i);
+            String spec = i < shown.size() ? shown.get(i) : null;
+            boolean on = false, small = !oneRow() && i >= 3;
+            Drawable d = null;
             try {
-                Object tile = tile(sysui, spec);
-                if (tile == null) continue;
-                Object state = Tiles.method(tile.getClass(), "getState").invoke(tile);
-                boolean on = Integer.valueOf(2).equals(value(state, "state"));
-                paint.setColor(!on ? 0x26FFFFFF : "cell".equals(spec) ? 0xFF34C759 : 0xFF2B7BFF);
-                canvas.drawCircle(c[0], c[1], c[2], paint);
-                Object icon = value(state, "icon"), supplier = value(state, "iconSupplier");
-                if (supplier instanceof java.util.function.Supplier) icon = ((java.util.function.Supplier<?>) supplier).get();
-                if (icon == null) continue;
-                Drawable d = IosIcon.of(spec);
-                if (d == null) d = (Drawable) Tiles.method(icon.getClass(), "getDrawable", Context.class).invoke(icon, sysui);
-                if (d == null) continue;
-                if (d.getConstantState() != null) d = d.getConstantState().newDrawable().mutate();
-                int half = Math.round(c[2] * 0.55f);
-                d.setBounds(Math.round(c[0]) - half, Math.round(c[1]) - half, Math.round(c[0]) + half, Math.round(c[1]) + half);
-                d.setTint(0xFFFFFFFF);
-                d.draw(canvas);
+                Object tile = spec == null ? null : tileOrCreate(spec);
+                if (tile != null) {
+                    Object state = Tiles.method(tile.getClass(), "getState").invoke(tile);
+                    on = Integer.valueOf(2).equals(value(state, "state"));
+                    String glyph = SHARE.equals(spec) ? "share" : spec;
+                    if (IosIcon.has(glyph)) d = IosIcon.any(glyph);
+                    else {
+                        Object icon = value(state, "icon"), supplier = value(state, "iconSupplier");
+                        if (supplier instanceof java.util.function.Supplier) icon = ((java.util.function.Supplier<?>) supplier).get();
+                        if (icon != null) d = (Drawable) Tiles.method(icon.getClass(), "getDrawable", Context.class).invoke(icon, sysui);
+                        if (d != null && d.getConstantState() != null) d = d.getConstantState().newDrawable().mutate();
+                    }
+                }
             } catch (Throwable ignored) { }
+            paint.setColor(!on ? 0x26FFFFFF : "cell".equals(spec) ? 0xFF34C759 : 0xFF2B7BFF);
+            canvas.drawCircle(c[0], c[1], c[2], paint);
+            if (d == null) continue;
+            int half = Math.round(c[2] * 0.55f);
+            d.setBounds(Math.round(c[0]) - half, Math.round(c[1]) - half, Math.round(c[0]) + half, Math.round(c[1]) + half);
+            d.setTint(0xFFFFFFFF);
+            canvas.save();
+            if ("airplane".equals(spec)) canvas.rotate(90, c[0], c[1]);
+            d.draw(canvas);
+            canvas.restore();
+            if (small && !on && ("bt".equals(spec) || "hotspot".equals(spec))) {
+                paint.setColor(0xFFFFFFFF);
+                paint.setStrokeWidth(c[2] * 0.14f);
+                canvas.drawLine(c[0] - half, c[1] - half, c[0] + half, c[1] + half, paint);
+            }
         }
         if (!solid) return;
         float d = getResources().getDisplayMetrics().density, bx = w - 14.5f * d, by = 14.5f * d;

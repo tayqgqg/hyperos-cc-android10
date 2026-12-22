@@ -120,6 +120,7 @@ final class Live {
             setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             root.addRail();
+            PhotoStyle.start(root, view, out);
             if (Gallery.topMode() == 0) root.addView(Header.statusRow(sysui), statusParams());
             applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
@@ -1932,20 +1933,15 @@ final class Live {
     }
 
     /** Redraws the clip. An empty outline does not clip at all, so progress 0 needs empty clip bounds instead. */
-    private static void updateFill(android.widget.ProgressBar bar) {
+    private void updateFill(android.widget.ProgressBar bar) {
+        boolean sun = !sliderBars.isEmpty() && sliderBars.get(0) == bar;
         View fill = clipChild(bar, "progress");
         if (fill == null) return;
         fill.setClipBounds(bar.getProgress() <= 0 ? new android.graphics.Rect() : null);
         fill.invalidateOutline();
-        // v0.39.17: a white icon disappears on the white fill; darken it once the fill reaches the icon's centre.
+        // v0.58.0: coloured like the reference (orange sun, blue speaker); readable on both the track and the white fill.
         View icon = clipChild(bar, "icon");
-        View box = (View) bar.getParent();
-        if (icon instanceof android.widget.ImageView && box.getHeight() > 0 && bar.getMax() > 0) {
-            float centreFromBottom = box.getHeight() - (icon.getTop() + icon.getBottom()) / 2f;
-            android.widget.ImageView image = (android.widget.ImageView) icon;
-            if (bar.getProgress() / (float) bar.getMax() * box.getHeight() > centreFromBottom) image.setColorFilter(0xFF6B6B70);
-            else image.clearColorFilter();
-        }
+        if (icon instanceof android.widget.ImageView) ((android.widget.ImageView) icon).setColorFilter(sun ? 0xFFFF9F0A : 0xFF2B7BFF);
     }
 
     /** progress_bg is 40% black, made to sit on the blurred backdrop that Android 10 lacks: invisible over dark content. */
