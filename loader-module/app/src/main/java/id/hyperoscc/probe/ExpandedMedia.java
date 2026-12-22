@@ -17,7 +17,7 @@ import android.widget.*;
 final class ExpandedMedia extends FrameLayout {
     private final Media media;
     private final View panel;
-    private final Runnable onGone;
+    private final Runnable onGone, onDismiss;
     private final float d;
     private final LinearLayout box;
     private final ImageView cover;
@@ -37,12 +37,12 @@ final class ExpandedMedia extends FrameLayout {
         }
     };
 
-    ExpandedMedia(Context c, Media m, View panel, final boolean dragged, Runnable onGone) {
+    ExpandedMedia(Context c, Media m, View panel, final boolean dragged, Runnable onGone, Runnable onDismiss) {
         super(c);
-        this.media = m; this.panel = panel; this.onGone = onGone;
+        this.media = m; this.panel = panel; this.onGone = onGone; this.onDismiss = onDismiss;
         d = c.getResources().getDisplayMetrics().density;
         audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { close(); } });
+        setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { dismiss(); } });
 
         int sw = c.getResources().getDisplayMetrics().widthPixels, sh = c.getResources().getDisplayMetrics().heightPixels;
         int side = Math.min(Math.round(sw * 0.71f) - dp(32), sh - dp(370));
@@ -141,6 +141,15 @@ final class ExpandedMedia extends FrameLayout {
         });
     }
 
+    /** Tap on empty space or swipe up: the whole control center closes, without going back to the panel first. */
+    private void dismiss() {
+        if (closing) return;
+        closing = true;
+        if (anim != null) { anim.removeAllListeners(); anim.cancel(); }
+        animate().alpha(0f).translationY(-0.12f * getHeight()).setDuration(240);
+        onDismiss.run();
+    }
+
     void close() {
         if (closing) return;
         closing = true;
@@ -199,6 +208,13 @@ final class ExpandedMedia extends FrameLayout {
             paging = true;
             MotionEvent cancel = MotionEvent.obtain(e); cancel.setAction(MotionEvent.ACTION_CANCEL);
             super.dispatchTouchEvent(cancel); cancel.recycle();
+        }
+        if (!paging && act == MotionEvent.ACTION_UP && !seeking && !sliding
+                && -dy > 60 * d && -dy > Math.abs(x - startX) * 1.2f) {
+            MotionEvent cancel = MotionEvent.obtain(e); cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel); cancel.recycle();
+            dismiss();
+            return true;
         }
         if (!paging) { super.dispatchTouchEvent(e); return true; }
         if (act == MotionEvent.ACTION_MOVE) drag(startP - dy / travel());

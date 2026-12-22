@@ -892,7 +892,6 @@ final class Live {
         if (flag("noclosedrag") || flag("nodrag")) return false;
         String no = null;
         if (viewAt(view, x, y, "ToggleSliderView")) no = "slider";
-        if (no == null && Media.instance != null && viewAt(view, x, y, "MediaPlayerPanel")) no = "media card (page drag)";
         View edit = firstByName(view, "CustomizePanel");
         if (no == null && edit != null && edit.getVisibility() == View.VISIBLE && edit.getWidth() > 0 && edit.getAlpha() > 0.1f) no = "edit mode";
         View rv = firstByName(view, "MainPanelRecyclerView");
@@ -1182,6 +1181,8 @@ final class Live {
             try {
                 expanded = new ExpandedMedia(getContext(), Media.instance, view, dragged, new Runnable() {
                     @Override public void run() { expanded = null; }
+                }, new Runnable() {
+                    @Override public void run() { hide("closed from the player page"); }
                 });
                 addView(expanded, new FrameLayout.LayoutParams(-1, -1));
                 if (rail != null) rail.bringToFront();
@@ -1227,12 +1228,13 @@ final class Live {
             }
         }
 
-        /** Upward drag on the media card: the player page follows the finger. True = the touch belongs to us. */
+        /** Upward drag on the panel: the player page follows the finger. True = the touch belongs to us. */
         private boolean pageDrag(MotionEvent e) {
             int act = e.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) {
                 px = e.getRawX(); py = e.getRawY(); pTaking = false;
-                pArmed = expanded == null && Media.instance != null && viewAt(view, (int) px, (int) py, "MediaPlayerPanel");
+                // anywhere on the panel except sliders, edit mode, a scrolling list; the bottom strip stays the close gesture
+                pArmed = expanded == null && Media.instance != null && py < getHeight() * 0.86f && canCloseFrom((int) px, (int) py);
                 if (pvt != null) pvt.recycle();
                 pvt = android.view.VelocityTracker.obtain();
             }

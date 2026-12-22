@@ -1,6 +1,6 @@
-Probe v0.39.63: side icons and page drag between panel and player
+Probe v0.39.64: page swipe from anywhere, tap outside closes from the player
 
-- Heart / note icons on the right edge; note opens the player, heart returns to the panel.
-- Drag up on the media card: the player page follows the finger. Drag down on the player: back to the panel. A flick wins over the position.
-- The close drag no longer starts on the media card.
-- Includes the v0.39.60-62 large player.
+- Swipe up anywhere on the panel (not sliders, edit mode or a scrolling list) goes to the player page.
+- Swipe up from the bottom 14% still closes the panel.
+- On the player page: tap on empty space or swipe up closes the panel; swipe down, heart or back returns to the panel.
+- Includes v0.39.60-63.
