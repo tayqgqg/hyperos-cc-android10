@@ -281,7 +281,7 @@ final class ExpandedMedia extends FrameLayout {
         Bitmap art = m == null ? null : m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (art == null && m != null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         String key = title.getText() + "|" + (art != null);
-        if (!key.equals(coverKey)) { coverKey = key; cover.setImageBitmap(art); }
+        if (!key.equals(coverKey)) { coverKey = key; cover.setImageBitmap(art); ambient(art); }
         play.playing = media.isPlaying();
         play.invalidate();
         long len = m == null ? 0 : m.getLong(MediaMetadata.METADATA_KEY_DURATION), pos = 0;
@@ -305,6 +305,42 @@ final class ExpandedMedia extends FrameLayout {
     }
     private static String clock(long ms) { long s = ms / 1000; return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60; }
     private int dp(int v) { return Math.round(v * d); }
+    /** v0.39.92: card background follows the cover: near black at the top, fading into the album's main colour. */
+    private void ambient(Bitmap art) {
+        int color = 0;
+        try {
+            if (art != null) color = mainColor(art);
+        } catch (Throwable ignored) { } // keep the plain dark card
+        if (color == 0) { box.setBackground(round(0xD91C1C1E, 32)); return; }
+        float[] hsv = new float[3];
+        Color.colorToHSV(color, hsv);
+        hsv[2] = Math.max(0.28f, Math.min(0.55f, hsv[2])); // dark enough for the white text
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { 0xF2080808, Color.HSVToColor(0xF2, new float[] { hsv[0], hsv[1], hsv[2] * 0.55f }), Color.HSVToColor(0xF2, hsv) });
+        g.setCornerRadius(32 * d);
+        box.setBackground(g);
+    }
+
+    /** The most common hue of the cover, colourful pixels counting more. 0 when the bitmap cannot be read. */
+    private static int mainColor(Bitmap art) {
+        Bitmap soft = art.copy(Bitmap.Config.ARGB_8888, false); // some players hand out hardware bitmaps
+        if (soft == null) return 0;
+        Bitmap small = Bitmap.createScaledBitmap(soft, 32, 32, true);
+        float[] weight = new float[12], hsv = new float[3];
+        float[][] sum = new float[12][3];
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+            int c = small.getPixel(x, y);
+            Color.colorToHSV(c, hsv);
+            int bin = (int) (hsv[0] / 30f) % 12;
+            float w = 0.02f + hsv[1] * hsv[2];
+            weight[bin] += w;
+            sum[bin][0] += Color.red(c) * w; sum[bin][1] += Color.green(c) * w; sum[bin][2] += Color.blue(c) * w;
+        }
+        int best = 0;
+        for (int i = 1; i < 12; i++) if (weight[i] > weight[best]) best = i;
+        return Color.rgb(Math.round(sum[best][0] / weight[best]), Math.round(sum[best][1] / weight[best]), Math.round(sum[best][2] / weight[best]));
+    }
+
     private GradientDrawable round(int color, int r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(r * d); return g; }
     private LinearLayout row() { LinearLayout l = new LinearLayout(getContext()); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
     private LinearLayout.LayoutParams space(int top) { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(top); return l; }

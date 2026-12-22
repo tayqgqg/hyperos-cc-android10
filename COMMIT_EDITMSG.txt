@@ -1,1 +1,1 @@
-Probe v0.39.91: fix glitches when swiping the large media player closed
+Probe v0.39.92: large media player background follows the album cover colour
