@@ -3,7 +3,20 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.59.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+
+## Versi APK (modul tertanam)
+
+Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak perlu Vector/LSPosed maupun modul payload. Detailnya ada di [docs/APK_EMBED.md](docs/APK_EMBED.md).
+
+| Versi APK | Perubahan | Dites di perangkat |
+|---|---|---|
+| v5 | Modul dan plugin tertanam. Panel lama masih terbuka dari kanan status bar | Ya (bug) |
+| v6 | Panel lama tidak bisa dibuka lagi | Belum |
+| v7 | Tulisan "Modified by @aarsyah" di bawah tombol Edit, membuka Telegram | Ya (membuka chat / Saved Messages) |
+| v8 | Link diganti supaya membuka profil Telegram | Belum |
+
+APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
 ## Yang sudah jalan
 
@@ -81,7 +94,9 @@ Belum dibuat: UI membulat, bagian Modul.
 - Tile VoWiFi (`vowifi1`, `vowifi2`) tidak bisa dibuat oleh SystemUI di perangkat uji, jadi tidak muncul.
 - Sebagian fitur plugin memakai API di atas Android 10. Error-nya ditahan supaya SystemUI tidak mati, tetapi fiturnya tidak jalan (contoh: efek tahan lama).
 
-## Kebutuhan
+## Kebutuhan (cara modul terpisah)
+
+Bagian ini dan **Pasang** di bawah berlaku untuk build dari source di repo. Untuk versi APK, lihat [docs/APK_EMBED.md](docs/APK_EMBED.md).
 
 - Root (Magisk atau yang kompatibel) dan Vector/LSPosed.
 - `MIUISystemUIPlugin.apk` asli. APK ini **tidak disertakan** di repo.

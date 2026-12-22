@@ -1,7 +1,7 @@
-Probe v0.59.0: fix header over scrolled list, restore rotation tile colour
+Docs: describe the APK-embedded build (v5-v8)
 
-Since v0.52.0:
-- power menu replaces MIUI's from the power key (system_server hook), with blur and animation
-- panel backdrop covers the notch area; iOS style status row
-- connectivity card with three large and four small buttons, Fokus pill, slider icon colours
-- crash guard recovers by itself
+README and docs/APK_EMBED.md only. No APK or JAR is added, and the
+embedded loader and APK patches are not part of this source tree.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01K2JkZPWqg1JJisuBcJbeAF
