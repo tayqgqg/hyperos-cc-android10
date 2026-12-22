@@ -1446,28 +1446,63 @@ final class Live {
             return false;
         }
 
+        private final android.view.ViewTreeObserver.OnPreDrawListener cardFrame = new CardFrame();
+        private android.view.ViewTreeObserver watched;
+
+        /** Every frame, so the card follows the plugin view while it is dragged or animated. */
+        private final class CardFrame implements android.view.ViewTreeObserver.OnPreDrawListener {
+            @Override public boolean onPreDraw() {
+                try { placeCard(); } catch (Throwable t) { out.line("GROUP place FAILED: " + Stage4.chain(t)); unwatchCard(); }
+                return true;
+            }
+        }
+
+        private void watchCard() {
+            if (watched != null && watched.isAlive()) return;
+            watched = getViewTreeObserver();
+            watched.addOnPreDrawListener(cardFrame);
+        }
+
+        private void unwatchCard() {
+            if (watched != null && watched.isAlive()) watched.removeOnPreDrawListener(cardFrame);
+            watched = null;
+        }
+
+        private void placeCard() {
+            if (cardHost == null || cardParent == null || card == null) return;
+            boolean edit = editing();
+            int w = cardHost.getWidth(), h = cardHost.getHeight(), left = cardHost.getLeft(), top = cardHost.getTop();
+            if (card.getWidth() != w || card.getHeight() != h) card.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            card.layout(left, top, left + w, top + h);
+            card.setTranslationX(cardHost.getTranslationX());
+            card.setTranslationY(cardHost.getTranslationY());
+            // in edit mode the plugin view stays visible (remove badge, resize handle), the card is smaller and solid
+            card.setSolid(edit);
+            card.setScaleX(cardHost.getScaleX() * (edit ? 0.82f : 1f));
+            card.setScaleY(cardHost.getScaleY() * (edit ? 0.82f : 1f));
+            card.setAlpha(cardHost.getAlpha());
+            card.setVisibility(cardHost.isShown() ? View.VISIBLE : View.INVISIBLE);
+            cardHost.setTransitionAlpha(edit ? 1f : 0f);
+        }
+
         private final class CardSync implements Runnable {
             @Override public void run() {
                 try {
                     View host = flag("nogroup") ? null : findHost(view);
                     if (host != cardHost) {
                         if (cardParent != null) cardParent.getOverlay().remove(card);
+                        if (cardHost != null) cardHost.setTransitionAlpha(1f);
                         cardHost = host;
-                        cardParent = host == null ? null : host instanceof ViewGroup ? (ViewGroup) host : (ViewGroup) host.getParent();
-                        if (cardHost != null) {
+                        cardParent = host != null && host.getParent() instanceof ViewGroup ? (ViewGroup) host.getParent() : null;
+                        if (cardParent != null) {
                             if (card == null) card = new GroupCard(sysui, out);
                             cardParent.getOverlay().add(card);
                             out.line("GROUP card on " + cardHost.getClass().getSimpleName() + " " + cardHost.getWidth() + "x" + cardHost.getHeight());
                         }
                     }
-                    if (cardHost != null) {
-                        int w = cardHost.getWidth(), h = cardHost.getHeight();
-                        card.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
-                        // in edit mode leave the corners free for the plugin's remove badge and resize handle
-                        int left = cardParent == cardHost ? 0 : Math.round(cardHost.getX()), top = cardParent == cardHost ? 0 : Math.round(cardHost.getY());
-                        card.layout(left, top, left + w, top + h);
-                        card.setScaleX(editing() ? 0.82f : 1f);
-                        card.setScaleY(editing() ? 0.82f : 1f);
+                    if (cardParent != null) {
+                        watchCard();
+                        placeCard();
                         card.invalidate();
                     }
                 } catch (Throwable t) { out.line("GROUP FAILED: " + Stage4.chain(t)); return; }
@@ -1592,6 +1627,8 @@ final class Live {
             longPress.stop();
             removeCallbacks(doneSync);
             removeCallbacks(cardSync);
+            unwatchCard();
+            if (cardHost != null) { cardHost.setTransitionAlpha(1f); if (cardParent != null) cardParent.getOverlay().remove(card); cardHost = null; cardParent = null; }
             super.onDetachedFromWindow();
         }
 

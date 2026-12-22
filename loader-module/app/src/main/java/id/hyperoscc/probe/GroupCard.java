@@ -29,6 +29,9 @@ final class GroupCard extends View {
         reload();
     }
 
+    private boolean solid;
+    void setSolid(boolean value) { if (solid != value) { solid = value; invalidate(); } }
+
     void reload() { specs.clear(); specs.addAll(load(sysui)); invalidate(); }
 
     static ArrayList<String> load(Context sysui) {
@@ -87,8 +90,8 @@ final class GroupCard extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        float w = getWidth(), h = getHeight(), r = Math.min(w, h) * (Math.min(w, h) > w * 0.7f && w > 300 ? 0.155f : 0.22f);
-        paint.setColor(0xFF48484A);
+        float w = getWidth(), h = getHeight(), r = Math.min(w, h) * (w > 300 && h > 300 ? 0.155f : 0.3f);
+        paint.setColor(solid ? 0xFF48484A : 0x59000000); // translucent dark, like the media card
         canvas.drawRoundRect(0, 0, w, h, r, r, paint);
         for (int i = 0; i < Math.min(4, specs.size()); i++) {
             float[] c = circle(i);
@@ -98,7 +101,7 @@ final class GroupCard extends View {
                 if (tile == null) continue;
                 Object state = Tiles.method(tile.getClass(), "getState").invoke(tile);
                 boolean on = Integer.valueOf(2).equals(value(state, "state"));
-                paint.setColor(!on ? 0x44FFFFFF : "cell".equals(spec) ? 0xFF34C759 : 0xFF2B7BFF);
+                paint.setColor(!on ? 0x26FFFFFF : "cell".equals(spec) ? 0xFF34C759 : 0xFF2B7BFF);
                 canvas.drawCircle(c[0], c[1], c[2], paint);
                 Object icon = value(state, "icon"), supplier = value(state, "iconSupplier");
                 if (supplier instanceof java.util.function.Supplier) icon = ((java.util.function.Supplier<?>) supplier).get();

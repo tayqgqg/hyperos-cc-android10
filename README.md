@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.83, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.84, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -20,6 +20,7 @@ Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
 ## Changelog
 
+- **v0.39.84**: tampilan kartu konektivitas disamakan dengan kartu media (latar gelap transparan); view bawaan plugin disembunyikan di luar mode edit (belum dites di perangkat).
 - **v0.39.83**: tahan kartu 2x2 di mode edit untuk menggeser; modul memanggil `ItemTouchHelper.startDrag` dan menulis `GROUP drag` ke log (belum dites di perangkat).
 - **v0.39.82**: kartu konektivitas juga dipasang di tampilan 2x2 (`CCNewTileCardView`), dengan empat lingkaran seperti ukuran 1x1; sudut kartu disesuaikan (belum dites di perangkat).
 - **v0.39.81**: kartu menempel pada tampilan Mode Pesawat terbesar yang terlihat, dan log menulis `GROUP candidates:`. Ukuran 2x2 masih tampil sebagai tile bawaan.
