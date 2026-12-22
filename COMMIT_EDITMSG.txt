@@ -1,1 +1,1 @@
-Probe v0.41.0: all pill settings in the panel sheet, notification pill on by default
+Probe v0.42.0: Cari Kontrol sheet in edit mode (search, control sections, Pulau musik row)

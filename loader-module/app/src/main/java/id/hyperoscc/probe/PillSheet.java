@@ -34,25 +34,30 @@ final class PillSheet {
 
     /** live = the panel while it is in edit mode, otherwise null. */
     static void chip(final Live live) {
-        if (live == null || sheet != null || !IslandController.ready()) {
+        if (live == null || sheet != null || Gallery.open()) {
             if (chip != null) { remove(chip); chip = null; }
             return;
         }
         if (chip != null) return;
         final Context c = live.context();
-        TextView t = button(c, "\u266a  Pulau musik", false);
+        TextView t = button(c, "+  Tambah Kontrol", false);
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 live.closeForPill();
                 remove(chip);
                 chip = null;
-                before = new HashMap<String, Object>(IslandController.store().getAll());
-                IslandController.preview(true);
-                open(c);
+                Gallery.show(live);
             }
         });
         add(c, t, -2, -2, dp(c, 24));
         chip = t;
+    }
+
+    static void start(Live live) {
+        if (sheet != null || !IslandController.ready()) return;
+        before = new HashMap<String, Object>(IslandController.store().getAll());
+        IslandController.preview(true);
+        open(live.context());
     }
 
     private static SharedPreferences sp() { return IslandController.store(); }
