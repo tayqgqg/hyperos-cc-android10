@@ -49,6 +49,14 @@ final class Cards {
             Collection<?> all = (Collection<?>) call(bridge, "getTiles");
             // v0.39.71: wide tiles keep their saved size (MiuiQSTile override). files/hypercc_small forces 1x1 again if the list is empty.
             if (new java.io.File(sysui.getFilesDir(), "hypercc_small").exists()) for (Object t : all.toArray()) makeSmall(spec(t));
+            // v0.39.80: the connectivity card sits on the airplane tile, saved as 2x2 once (later resizing is the user's)
+            java.io.File grouped = new java.io.File(sysui.getFilesDir(), "hypercc_group_init");
+            if (!grouped.exists() && !new java.io.File(sysui.getFilesDir(), "hypercc_nogroup").exists()) try {
+                Class<?> free = plugin.loadClass("miui.systemui.controlcenter.ModsCenter.FreeLayout");
+                Tiles.method(free, "putTileSize", String.class, int[].class).invoke(null, GroupCard.HOST, new int[] { 2, 2 });
+                out.line("GROUP host size = " + java.util.Arrays.toString((int[]) Tiles.method(free, "tileSizeOf", String.class).invoke(null, GroupCard.HOST)));
+                grouped.createNewFile();
+            } catch (Throwable t) { out.line("GROUP host size FAILED: " + Stage4.chain(t)); }
             for (String s : EXTRA) for (Object t : all.toArray()) if (s.equals(spec(t)) && makeSmall(s)) result.add(t);
         } finally {
             for (String s : added) { Object tile = map.remove(s); REAL.put(s, tile); }

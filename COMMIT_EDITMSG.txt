@@ -1,1 +1,1 @@
-Probe v0.39.79: large connectivity panel on long press; README changelog
+Probe v0.39.80: editable 2x2 connectivity card in the grid

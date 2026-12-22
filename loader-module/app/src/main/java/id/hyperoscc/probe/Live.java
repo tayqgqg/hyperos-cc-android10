@@ -1177,6 +1177,8 @@ final class Live {
             if (done.getParent() != this) addView(done);
             removeCallbacks(doneSync);
             post(doneSync);
+            removeCallbacks(cardSync);
+            post(cardSync);
         }
 
         private final Runnable doneSync = new DoneSync();
@@ -1388,12 +1390,81 @@ final class Live {
         }
 
         private ExpandedConnect connect;
+        private GroupCard card;
+        private ViewGroup cardHost;
+        private float gx, gy;
+        private boolean gArmed;
+        private final Runnable cardSync = new CardSync();
+
+        private View findHost(View v) {
+            if (v.getVisibility() != View.VISIBLE) return null;
+            if (GroupCard.HOST.equals(LongPress.specOf(v))) return v;
+            if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) { View r = findHost(g.getChildAt(i)); if (r != null) return r; }
+            }
+            return null;
+        }
+
+        private final class CardSync implements Runnable {
+            @Override public void run() {
+                try {
+                    View host = cardHost != null && cardHost.isShown() && GroupCard.HOST.equals(LongPress.specOf(cardHost)) ? cardHost
+                        : flag("nogroup") ? null : findHost(view);
+                    if (host != cardHost) {
+                        if (cardHost != null) cardHost.getOverlay().remove(card);
+                        cardHost = host instanceof ViewGroup ? (ViewGroup) host : null;
+                        if (cardHost != null) {
+                            if (card == null) card = new GroupCard(sysui, out);
+                            cardHost.getOverlay().add(card);
+                            out.line("GROUP card on " + cardHost.getClass().getSimpleName() + " " + cardHost.getWidth() + "x" + cardHost.getHeight());
+                        }
+                    }
+                    if (cardHost != null) {
+                        int w = cardHost.getWidth(), h = cardHost.getHeight();
+                        card.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+                        // in edit mode leave the corners free for the plugin's remove badge and resize handle
+                        card.layout(0, 0, w, h);
+                        card.setScaleX(editing() ? 0.82f : 1f);
+                        card.setScaleY(editing() ? 0.82f : 1f);
+                        card.invalidate();
+                    }
+                } catch (Throwable t) { out.line("GROUP FAILED: " + Stage4.chain(t)); return; }
+                postDelayed(this, 120);
+            }
+        }
+
+        /** A tap on the card: a circle toggles its tile, the rest opens the large panel (in edit mode: the chooser). */
+        private boolean cardTap(MotionEvent e) {
+            int act = e.getActionMasked();
+            if (cardHost == null || !cardHost.isShown()) return false;
+            int[] at = new int[2];
+            cardHost.getLocationOnScreen(at);
+            float x = e.getRawX() - at[0], y = e.getRawY() - at[1];
+            if (act == MotionEvent.ACTION_DOWN) {
+                gx = e.getRawX(); gy = e.getRawY();
+                float m = editing() ? 0.2f : 0f;
+                gArmed = x >= cardHost.getWidth() * m && x < cardHost.getWidth() * (1 - m) && y >= cardHost.getHeight() * m && y < cardHost.getHeight() * (1 - m);
+                return false;
+            }
+            if (act == MotionEvent.ACTION_MOVE && Math.hypot(e.getRawX() - gx, e.getRawY() - gy) > slop) gArmed = false;
+            if (act != MotionEvent.ACTION_UP || !gArmed || e.getEventTime() - e.getDownTime() > 350) return false;
+            gArmed = false;
+            longPress.stop();
+            MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+            cancelTouch(c);
+            c.recycle();
+            fingerDown = false;
+            int i = editing() ? -1 : card.hit(x, y);
+            if (i >= 0) card.click(i); else expandConnect();
+            return true;
+        }
 
         @Override public boolean expandConnect() {
             if (flag("noconnect")) return false;
             try {
                 closeConnect();
-                ExpandedConnect panel = new ExpandedConnect(sysui, out, new ConnectListener());
+                ExpandedConnect panel = new ExpandedConnect(sysui, out, new ConnectListener(), editing());
                 if (panel.empty()) return false;
                 connect = panel;
                 addView(panel, new FrameLayout.LayoutParams(-1, -1));
@@ -1407,6 +1478,7 @@ final class Live {
             ExpandedConnect old = connect;
             connect = null;
             removeView(old);
+            if (card != null) card.reload();
         }
 
         private final class ConnectListener implements ExpandedConnect.Listener {
@@ -1423,6 +1495,7 @@ final class Live {
         @Override protected void onDetachedFromWindow() {
             longPress.stop();
             removeCallbacks(doneSync);
+            removeCallbacks(cardSync);
             super.onDetachedFromWindow();
         }
 
@@ -1434,6 +1507,7 @@ final class Live {
                 try { super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("CONNECT touch FAILED: " + Stage4.chain(t)); }
                 return true;
             }
+            try { if (cardTap(e)) return true; } catch (Throwable t) { out.line("GROUP touch FAILED: " + Stage4.chain(t)); }
             try { if (pageDrag(e)) return true; } catch (Throwable t) { pTaking = false; out.line("PAGE drag FAILED: " + Stage4.chain(t)); }
             if (expanded != null) { // the large player owns every touch: no close drag, long press or plugin fallback
                 fingerDown = act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL;

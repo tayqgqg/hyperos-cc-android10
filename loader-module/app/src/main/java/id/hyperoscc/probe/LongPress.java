@@ -112,7 +112,7 @@ final class LongPress implements Runnable {
             if (name.equals("MediaPlayerPanel")) { if (Media.instance != null) owner.expandMedia(v); return; }
             String spec = specOf(v);
             if (spec != null) {
-                if (ExpandedConnect.handles(spec) && owner.expandConnect()) return;
+                if (GroupCard.HOST.equals(spec) && owner.expandConnect()) return;
                 longClickTile(spec); return;
             }
             String before = topActivity();
@@ -123,7 +123,7 @@ final class LongPress implements Runnable {
     }
 
     /** Tile and card views keep the last QSTile.State in a field "state"; its spec names the tile. */
-    private static String specOf(View v) {
+    static String specOf(View v) {
         for (Class<?> c = v.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
             try {
                 java.lang.reflect.Field f = c.getDeclaredField("state");

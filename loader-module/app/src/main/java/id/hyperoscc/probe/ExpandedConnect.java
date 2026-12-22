@@ -28,25 +28,32 @@ final class ExpandedConnect extends FrameLayout implements View.OnClickListener,
     private final ArrayList<Item> items = new ArrayList<Item>();
     private final LinearLayout column;
 
-    static boolean handles(String spec) {
-        return "airplane".equals(spec) || "wifi".equals(spec) || "cell".equals(spec) || "bt".equals(spec) || "hotspot".equals(spec);
-    }
+    private static final String[] CHOICES = { "airplane", "wifi", "cell", "bt", "hotspot", "cast", "gps", "nfc", "vpn" };
+    private boolean choosing;
 
-    ExpandedConnect(Context sysui, Contract.Sink out, Listener listener) {
+    ExpandedConnect(Context sysui, Contract.Sink out, Listener listener, boolean choosing) {
         super(sysui);
-        this.sysui = sysui; this.out = out; this.listener = listener;
+        this.sysui = sysui; this.out = out; this.listener = listener; this.choosing = choosing;
         d = sysui.getResources().getDisplayMetrics().density;
-        setBackgroundColor(0x99000000);
+        setBackgroundColor(0xEE101012); // opaque enough that the grid does not show through
         setOnClickListener(this); // tap outside closes
         column = new LinearLayout(sysui);
         column.setOrientation(LinearLayout.VERTICAL);
         LayoutParams lp = new LayoutParams(Math.round(sysui.getResources().getDisplayMetrics().widthPixels * 0.82f), -2, Gravity.CENTER);
         addView(column, lp);
-        row("airplane", "wifi");
-        row("cell", "bt");
-        wide("hotspot");
-        String share = shareSpec();
-        if (share != null) wide(share);
+        ArrayList<String> chosen = GroupCard.load(sysui);
+        if (!choosing) {
+            for (int n = 0; n < chosen.size(); n++) {
+                if (n >= 4) wide(chosen.get(n));
+                else if (n % 2 == 0) row(chosen.get(n), n + 1 < chosen.size() ? chosen.get(n + 1) : null);
+            }
+        } else {
+            ArrayList<String> all = new ArrayList<String>(chosen);
+            for (String spec : CHOICES) if (!all.contains(spec)) all.add(spec);
+            String share = shareSpec();
+            if (share != null && !all.contains(share)) all.add(share);
+            for (String spec : all) wide(spec);
+        }
         setAlpha(0f); column.setScaleX(0.85f); column.setScaleY(0.85f);
         animate().alpha(1f).setDuration(200).start();
         column.animate().scaleX(1f).scaleY(1f).setDuration(220).start();
@@ -95,7 +102,7 @@ final class ExpandedConnect extends FrameLayout implements View.OnClickListener,
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0x33FFFFFF); bg.setCornerRadius(28 * d);
         card.setBackground(bg);
-        int p = Math.round(14 * d);
+        int p = Math.round((choosing ? 6 : 14) * d);
         card.setPadding(p, p, p, p);
         card.setOnClickListener(this);
         card.setOnLongClickListener(this);
@@ -107,6 +114,7 @@ final class ExpandedConnect extends FrameLayout implements View.OnClickListener,
     private void row(String left, String right) {
         LinearLayout row = new LinearLayout(sysui);
         for (String spec : new String[] { left, right }) {
+            if (spec == null) continue;
             Item i = item(spec);
             if (i == null) continue;
             LinearLayout card = new LinearLayout(sysui);
@@ -124,7 +132,7 @@ final class ExpandedConnect extends FrameLayout implements View.OnClickListener,
         if (i == null) return;
         LinearLayout card = new LinearLayout(sysui);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.round(68 * d));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.round((choosing ? 52 : 68) * d));
         lp.setMargins(Math.round(5 * d), Math.round(5 * d), Math.round(5 * d), Math.round(5 * d));
         column.addView(card, lp);
         fill(i, card, false);
@@ -137,6 +145,7 @@ final class ExpandedConnect extends FrameLayout implements View.OnClickListener,
             Object label = value(state, "label"), second = value(state, "secondaryLabel");
             i.title.setText(label == null ? i.spec : String.valueOf(label));
             i.sub.setText(second != null && String.valueOf(second).length() > 0 ? String.valueOf(second) : on ? "Aktif" : "Nonaktif");
+            if (choosing) i.sub.setText(GroupCard.load(sysui).contains(i.spec) ? "\u2713 Di kartu" : "Ketuk untuk menambah");
             i.circle.setColor(!on ? 0x44FFFFFF : "cell".equals(i.spec) ? 0xFF34C759 : 0xFF2B7BFF);
             Object icon = value(state, "icon");
             Object supplier = value(state, "iconSupplier");
@@ -176,13 +185,23 @@ final class ExpandedConnect extends FrameLayout implements View.OnClickListener,
         if (v == this) { listener.closed(); return; }
         for (Item i : items) {
             if (i.root != v) continue;
+            if (choosing) { toggle(i.spec); update(i); continue; }
             try { Tiles.method(i.tile.getClass(), "click").invoke(i.tile); out.line("CONNECT click " + i.spec); }
             catch (Throwable t) { out.line("CONNECT click " + i.spec + " FAILED: " + Stage4.chain(t)); }
         }
     }
 
+    /** The first four chosen tiles are on the card, in the order they were added. */
+    private void toggle(String spec) {
+        try {
+            ArrayList<String> list = GroupCard.load(sysui);
+            if (!list.remove(spec)) list.add(spec);
+            GroupCard.save(sysui, list);
+        } catch (java.io.IOException e) { out.line("GROUP save FAILED: " + e); }
+    }
+
     @Override public boolean onLongClick(View v) {
-        for (Item i : items) if (i.root == v) { listener.openSettings(i.spec); return true; }
+        if (!choosing) for (Item i : items) if (i.root == v) { listener.openSettings(i.spec); return true; }
         return false;
     }
 }

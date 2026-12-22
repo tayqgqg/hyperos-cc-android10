@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: v0.39.79, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: v0.39.80, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Yang sudah jalan
 
@@ -20,7 +20,8 @@ Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
 ## Changelog
 
-- **v0.39.79**: tahan tile Mode Pesawat, WiFi, data seluler, Bluetooth, atau hotspot membuka panel konektivitas besar (belum dites di perangkat). Ketuk untuk menyalakan/mematikan, tahan untuk membuka setelan.
+- **v0.39.80**: kartu konektivitas 2x2 di grid (belum dites di perangkat). Ketuk lingkaran untuk menyalakan/mematikan, ketuk bagian lain untuk membesarkan, ketuk di mode edit untuk memilih isinya. Menggantikan pemicu tahan lama di v0.39.79.
+- **v0.39.79**: panel konektivitas besar.
 - **v0.39.78**: tombol ✓ keluar dari mode edit lewat `MainPanelModeController.changeMode`.
 - **v0.39.77**: controller mode edit diambil dari pembungkus Lazy. ✓ belum bisa menutup mode edit.
 - **v0.39.76**: tombol ✓ tidak lagi hilang setelah panel dibuka ulang; tahan lama di mode edit tidak membuka detail tile.
@@ -81,7 +82,9 @@ Semua berupa file di `/data/user_de/0/com.android.systemui/files/`.
 | `hypercc_noclosedrag` | Mematikan gestur tutup buatan modul (kebalikan drag buka); gestur tutup bawaan plugin dipakai lagi. |
 | `hypercc_battery16` | Memakai ikon baterai ala iOS 16 lagi. |
 | `hypercc_header` | Menyalakan lagi header jam, tanggal, sinyal, dan baterai (berlaku setelah restart SystemUI). |
-| `hypercc_noconnect` | Mematikan panel konektivitas besar (tahan lama membuka setelan seperti sebelumnya). |
+| `hypercc_noconnect` | Mematikan panel konektivitas besar. |
+| `hypercc_nogroup` | Mematikan kartu konektivitas (ukuran tile Mode Pesawat bisa dikecilkan lagi di mode edit). |
+| `hypercc_group` | Isi kartu konektivitas, satu tile per baris; empat pertama tampil di kartu. |
 | `hypercc_tiles` | Daftar tile hasil edit. Hapus untuk kembali ke daftar bawaan. |
 | `hypercc_small` | Memaksa tile WiFi, data seluler, dan Bluetooth kembali 1x1. |
 | `hypercc_editpress` | Tahan lama di area kosong masuk mode edit (eksperimen, pernah membuat panel kosong). |
