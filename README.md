@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.19, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.20, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,6 +69,10 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.20**: perbaiki glitch saat kartu media dibuka dan ditutup (belum dites di perangkat)
+  - Tile besar "Airplane mode" (dan kartu "DND" bawaan plugin) tidak lagi muncul sekilas saat popup ditutup: kartu konektivitas dan pil Fokus tidak dilepas selama popup terbuka.
+  - Garis/bingkai di atas kartu media hilang: panel di belakang popup tidak lagi dikecilkan, hanya memudar.
+  - Kartu media tidak lagi hilang sesaat dan meninggalkan tempat kosong di awal buka dan akhir tutup.
 - **v0.59.19**: gerakan popup kartu media disamakan dengan **Animasi buka** panel (belum dites di perangkat)
   - Sebelumnya semua pilihan terlihat sama: kartu hanya membesar, yang beda cuma kecepatan dan pantulan.
   - iOS tumbuh dari kanan atas, OxygenOS meluncur dari atas, One UI naik dari bawah, HyperOS merenggang dari atas, Pixel pudar dengan letupan kecil, Tanpa animasi langsung muncul.

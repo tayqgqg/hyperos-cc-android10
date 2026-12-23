@@ -54,7 +54,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
             // edit mode shows the plugin's own card (badge and resize handle stay usable), only its "DND" title is renamed
             if (label == null) label = dndLabel();
             candidates = 0;
-            if (host == null || !host.isAttachedToWindow() || !live.moving()) attach(live.editingNow() ? null : find(plugin));
+            if (host == null || !host.isAttachedToWindow() || !live.moving() && !live.covered()) attach(live.editingNow() ? null : find(plugin));
             editCard = live.editingNow() ? find(plugin) : null;
             if (editCard != null) rename(editCard);
             if (observer == null || !observer.isAlive()) {

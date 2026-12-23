@@ -50,6 +50,9 @@ final class Live {
     }
 
     /** True while the open or close animation is running; background rescans wait for it. */
+    /** v0.59.20: the media popup hides the panel; overlays must stay on their tiles meanwhile. */
+    boolean covered() { return root != null && root.expanded != null; }
+
     boolean moving() { return cascade && (shownP != progress || shownV != 0f) || closeAnimating; }
 
     /** v0.59.2: no clock header in landscape, the screen is only about 1080 px tall and the grid was cut off. */
@@ -1741,7 +1744,7 @@ final class Live {
 
         private final class CardSync implements Runnable {
             @Override public void run() {
-                try { if (cardHost == null || !cardHost.isAttachedToWindow() || !moving()) syncCard(); }
+                try { if (cardHost == null || !cardHost.isAttachedToWindow() || !moving() && !covered()) syncCard(); }
                 catch (Throwable t) { out.line("GROUP FAILED: " + Stage4.chain(t)); return; }
                 postDelayed(this, 120);
             }

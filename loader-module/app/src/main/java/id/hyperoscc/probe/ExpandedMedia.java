@@ -275,8 +275,9 @@ final class ExpandedMedia extends FrameLayout {
                 }
             }
         }
-        if (from != null) from.setAlpha(c > 0.02f ? 0f : 1f);
-        panel.setScaleX(1f - 0.08f * c); panel.setScaleY(1f - 0.08f * c);
+        // v0.59.20: hide the card only when the popup grows out of it, and cross-fade so there is never an empty hole
+        if (from != null) from.setAlpha(style == OpenAnim.PLUGIN ? Math.max(0f, 1f - c / 0.15f) : 1f);
+        // v0.59.20: no scaling here, a shrunk panel showed the edges of its dim as a frame above the card
         panel.setAlpha(Math.max(0f, 1f - c * 1.4f));
     }
 
