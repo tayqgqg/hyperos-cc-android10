@@ -239,6 +239,9 @@ final class ExpandedMedia extends FrameLayout {
             clip.set(0, 0, Math.round(mix(src[2], w, v)), Math.round(mix(src[3], h, v)));
             radius = mix(24 * d, 32 * d, c);
             box.invalidateOutline();
+            float over = 1f + Math.max(0f, v - 1f) * 0.6f; // the clip cannot exceed the box, so the bounce is a scale
+            box.setPivotX(w / 2f); box.setPivotY(h / 2f);
+            box.setScaleX(over); box.setScaleY(over);
             box.setAlpha(Math.min(1f, c / 0.15f));
             float pad = box.getPaddingLeft(), side = Math.max(1, cover.getWidth());
             float small = mix(src[2] * 0.30f / side, 1f, v), k = mix(src[2] / Math.max(1f, w), 1f, v);
@@ -305,9 +308,19 @@ final class ExpandedMedia extends FrameLayout {
     private void animateTo(float to, final long ms, final Runnable end) {
         if (gone) return;
         if (anim != null) { anim.removeAllListeners(); anim.cancel(); } // cancel() would otherwise run the close end action
+        boolean opening = to > 0.5f;
+        long time = ms;
+        TimeInterpolator curve = spring(ms / 1000f, opening);
+        // v0.59.18: the popup follows the "Animasi buka" setting; "Bawaan" keeps the curve above
+        int style = popup() ? Gallery.openStyle() : OpenAnim.PLUGIN;
+        if (style == OpenAnim.NONE) time = 0;
+        else if (style != OpenAnim.PLUGIN) {
+            time = new int[] { 0, 480, 340, 460, 560, 280 }[style];
+            curve = styled(time / 1000f, OpenAnim.SPEED[style], opening ? OpenAnim.DAMP[style] : 1f);
+        }
         anim = ValueAnimator.ofFloat(p, to);
-        anim.setDuration(ms);
-        anim.setInterpolator(spring(ms / 1000f, to > 0.5f));
+        anim.setDuration(time);
+        anim.setInterpolator(curve);
         panel.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator a) { frame((Float) a.getAnimatedValue()); }
@@ -316,6 +329,19 @@ final class ExpandedMedia extends FrameLayout {
             @Override public void onAnimationEnd(Animator a) { end.run(); }
         });
         anim.start();
+    }
+
+    /** Damped spring with the speed and bounce of a panel opening style. */
+    private static TimeInterpolator styled(final float seconds, final float w, final float z) {
+        return new TimeInterpolator() {
+            @Override public float getInterpolation(float f) {
+                if (f >= 1f) return 1f;
+                double t = f * seconds;
+                if (z >= 1f) return (float) (1 - (1 + w * t) * Math.exp(-w * t));
+                double wd = w * Math.sqrt(1 - z * z);
+                return (float) (1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)));
+            }
+        };
     }
 
     /** Spring curve: opening has a very small overshoot, closing has none. */
