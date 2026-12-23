@@ -14,14 +14,16 @@ import android.view.ViewTreeObserver;
 final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreDrawListener {
     private static PhotoStyle current;
 
-    private final View root, plugin;
-    private final Contract.Sink out;
+    private final View root;
+    private View plugin;
+    private Contract.Sink out;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Live live;
     private String label;
     private View host;
     private ViewGroup parent;
     private ViewTreeObserver observer;
+    private int attachLogged, candidates;
 
     private PhotoStyle(View root, View plugin, Contract.Sink out) {
         super(root.getContext());
@@ -29,8 +31,11 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     }
 
     static void start(Live live, View root, View plugin, Contract.Sink out) {
+        // v0.59.11: one capsule view for the whole process, so a leftover from an earlier open cannot stay on screen as a second tile
         if (current != null) current.stop();
-        current = new PhotoStyle(root, plugin, out);
+        if (current == null || current.root != root) current = new PhotoStyle(root, plugin, out);
+        current.plugin = plugin;
+        current.out = out;
         current.live = live;
         root.postDelayed(current, 100);
     }
@@ -39,6 +44,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         root.removeCallbacks(this);
         if (observer != null && observer.isAlive()) observer.removeOnPreDrawListener(this);
         attach(null);
+        observer = null;
     }
 
     @Override public void run() {
@@ -46,6 +52,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         try {
             // edit mode shows the plugin's own card, so the remove badge and resize handle stay usable
             if (label == null) label = dndLabel();
+            candidates = 0;
             attach(live.editingNow() ? null : find(plugin));
             if (observer == null || !observer.isAlive()) {
                 observer = root.getViewTreeObserver();
@@ -64,6 +71,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         PhotoStyle p = current;
         if (p == null || p.host != null || p.live.editingNow()) return false;
         if (p.label == null) p.label = p.dndLabel();
+        p.candidates = 0;
         p.attach(p.find(p.plugin));
         if (p.host == null) return false;
         if (p.observer == null || !p.observer.isAlive()) {
@@ -80,7 +88,11 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         if (host != null) host.setTransitionAlpha(1f);
         host = found;
         parent = found != null && found.getParent() instanceof ViewGroup ? (ViewGroup) found.getParent() : null;
-        if (parent != null) parent.getOverlay().add(this);
+        if (parent != null) {
+            parent.getOverlay().add(this);
+            if (attachLogged++ < 20) out.line("STYLE capsule@" + Integer.toHexString(System.identityHashCode(this)) + " on " + Integer.toHexString(System.identityHashCode(host))
+                    + " left=" + host.getLeft() + " top=" + host.getTop() + " " + host.getWidth() + "x" + host.getHeight() + " candidates=" + candidates);
+        }
     }
 
     private String dndLabel() {
@@ -115,7 +127,11 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     private View find(View v) {
         if (v.getVisibility() != VISIBLE) return null;
         String kind = v.getClass().getSimpleName();
-        if (kind.equals("QSCardItemView")) return v.getWidth() > v.getHeight() && isDnd(v) ? v : null;
+        if (kind.equals("QSCardItemView")) {
+            if (v.getWidth() <= v.getHeight() || !isDnd(v)) return null;
+            candidates++;
+            return v;
+        }
         View found = null;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -146,6 +162,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     }
 
     @Override protected void onDraw(Canvas canvas) {
+        if (this != current || host == null) return; // nothing to stand in for: draw nothing
         float w = getWidth(), h = getHeight();
         boolean on = Settings.Global.getInt(getContext().getContentResolver(), "zen_mode", 0) != 0;
         paint.setStyle(Paint.Style.FILL);
