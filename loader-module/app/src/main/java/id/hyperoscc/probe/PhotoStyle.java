@@ -56,6 +56,24 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         root.postDelayed(this, 150);
     }
 
+    /** The capsule, when it stands in for this list item. */
+    static View over(View item) { return current != null && current.host == item ? current : null; }
+
+    /** Attach before the first frame shows the plugin's own DND card. True = attached just now. */
+    static boolean early() {
+        PhotoStyle p = current;
+        if (p == null || p.host != null || p.live.editingNow()) return false;
+        if (p.label == null) p.label = p.dndLabel();
+        p.attach(p.find(p.plugin));
+        if (p.host == null) return false;
+        if (p.observer == null || !p.observer.isAlive()) {
+            p.observer = p.root.getViewTreeObserver();
+            p.observer.addOnPreDrawListener(p);
+        }
+        p.onPreDraw();
+        return true;
+    }
+
     private void attach(View found) {
         if (found == host) return;
         if (parent != null) parent.getOverlay().remove(this);

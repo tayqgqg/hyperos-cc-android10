@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.7, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.8, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -19,7 +19,8 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v10 | Animasi buka/tutup dan panel diperhalus (v0.59.4) | Ya (tile berantakan) |
 | v11 | Tile dirapikan, animasi gaya HyperOS (v0.59.5) | Belum |
 | v12 | Pilihan animasi buka (v0.59.6) | Ya (semua animasi sama) |
-| v13 | Animasi plugin dimatikan (v0.59.7) | Belum |
+| v13 | Animasi plugin dimatikan (v0.59.7) | Ya (ikon pesawat berkedip) |
+| v14 | Bawaan = animasi plugin, perbaikan kedipan (v0.59.8) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -43,7 +44,7 @@ Di mode edit, ketuk **+ Tambah Kontrol**. Lembar ini berisi kolom cari, daftar k
 | Setelan | Fungsi |
 |---|---|
 | Header | Baris bilah status / Di atas kontrol / Disembunyikan (bawaan) |
-| Animasi buka | Bawaan (zoom) / iOS / OxygenOS / One UI / HyperOS / Pixel / Tanpa animasi; dipakai saat buka dan tutup |
+| Animasi buka | Bawaan (animasi plugin) / iOS / OxygenOS / One UI / HyperOS / Pixel / Tanpa animasi; dipakai saat buka dan tutup |
 | Animasi goyang | Mati / Sedang / Penuh, hanya kontrol kecil |
 | Ikon iOS | Ikon gaya iOS di Cari Kontrol dan kartu konektivitas (12 kontrol, bawaan mati) |
 | Animasi tahan tile | Bawaan / iOS / OxygenOS / One UI / HyperOS / Pixel / Tanpa animasi, untuk panel besar tahan-lama (pemutar musik belum) |
@@ -58,6 +59,10 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.8 (APK v14)**: (belum dites di perangkat)
+  - "Animasi buka: Bawaan" memakai lagi animasi asli plugin. Pilihan lain tidak berubah.
+  - Diperbaiki: ikon Mode Pesawat dan kartu DND asli sempat terlihat saat panel digeser cepat.
+  - Diperbaiki: kapsul Fokus tertinggal sendirian di layar saat panel ditutup.
 - **v0.59.7 (APK v13)**: diperbaiki: semua pilihan "Animasi buka" terlihat sama karena animasi bawaan plugin masih berjalan. Animasi plugin dimatikan saat buka dan saat tutup lewat ketukan (belum dites di perangkat).
 - **v0.59.6 (APK v12)**: saklar "Animasi buka gaya HyperOS" diganti pilihan **Animasi buka**: Bawaan, iOS, OxygenOS, One UI, HyperOS, Pixel, Tanpa animasi (belum dites di perangkat).
 - **v0.59.5 (APK v11)**: (belum dites di perangkat)

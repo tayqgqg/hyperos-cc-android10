@@ -169,7 +169,7 @@ final class Live {
         for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
         for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
-        h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 150); // without its animation the plugin must be EXPANDED early
+        if (openStyle != OpenAnim.PLUGIN) h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 150); // without its animation the plugin must be EXPANDED early
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
         h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
@@ -279,7 +279,7 @@ final class Live {
             } else if (what == SHOW_PANEL) {
                 // v0.39.47: a finger-driven open needs the panel EXPANDED at once, then the drag lowers it through the plugin
                 // v0.59.7: never let the plugin animate. Its own spread (about 1 s) covered every style in "Animasi buka", so they all looked alike.
-                call("showPanel", flag("pluginanim"), true);
+                call("showPanel", openStyle == OpenAnim.PLUGIN || flag("pluginanim"), true); // only "Bawaan" lets the plugin animate
             } else if (openNo != opens) {
                 return;
             } else if (what == LISTS) {
@@ -663,10 +663,11 @@ final class Live {
         cascadeMatrix.postTranslate(pose[3], pose[4]);
         float alpha = pose[5];
         // the connectivity card is drawn over its host tile from the list overlay: move the card, keep the host hidden
-        if (root != null && c == root.cardHost && root.card != null) {
-            root.card.setAnimationMatrix(cascadeMatrix);
-            root.card.setTransitionAlpha(alpha);
-            moved.put(root.card, Boolean.TRUE);
+        View over = root != null && c == root.cardHost ? root.card : PhotoStyle.over(c); // the Fokus capsule works the same way
+        if (over != null) {
+            over.setAnimationMatrix(cascadeMatrix);
+            over.setTransitionAlpha(alpha);
+            moved.put(over, Boolean.TRUE);
             return;
         }
         c.setAnimationMatrix(cascadeMatrix);
@@ -1096,7 +1097,7 @@ final class Live {
                     if (closeAnimating && closeViaPlugin) { cancelProgressAnim(); closeAnimating = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
                 } else if (ap == 0 && seenAppearance && !closeAnimating && progress >= 0.99f && !openDragging && !closeDragging && !fingerDown && closeAnimEnabled()) { // v0.39.44: not while the finger is down (a slow swipe made the plugin collapse first)
                     // v0.59.7: a tap on empty space makes the plugin collapse with its own animation. Put it straight back and close in our style.
-                    if (cascade && !flag("pluginanim")) { call("showPanel", false, true); closeAnimated("collapse, own style"); }
+                    if (cascade && openStyle != OpenAnim.PLUGIN && !flag("pluginanim")) { call("showPanel", false, true); closeAnimated("collapse, own style"); }
                     else closeAnimated("plugin Appearance=false");
                 }
             } catch (Throwable ignored) { }
@@ -1281,6 +1282,8 @@ final class Live {
             post(doneSync);
             removeCallbacks(cardSync);
             post(cardSync);
+            overlayUntil = android.os.SystemClock.uptimeMillis() + 2000;
+            getViewTreeObserver().addOnPreDrawListener(earlyOverlays);
         }
 
         private final Runnable doneSync = new DoneSync();
@@ -1640,9 +1643,35 @@ final class Live {
             cardHost.setTransitionAlpha(0f);
         }
 
+        /**
+         * v0.59.8: both overlays were attached by timers (up to 120 ms late), so a fast swipe showed the plugin's plain
+         * "Airplane mode" and DND tiles for a moment. Attach them before the frame that would show those is drawn.
+         */
+        private long overlayUntil;
+        private final android.view.ViewTreeObserver.OnPreDrawListener earlyOverlays = new EarlyOverlays();
+
+        private final class EarlyOverlays implements android.view.ViewTreeObserver.OnPreDrawListener {
+            @Override public boolean onPreDraw() {
+                if (android.os.SystemClock.uptimeMillis() > overlayUntil) return true;
+                try {
+                    boolean added = false;
+                    if (cardHost == null) { syncCard(); added = cardHost != null; }
+                    added |= PhotoStyle.early();
+                    if (added && cascade && shownP < 0.999f) applyCascade(shownP); // the new overlay starts in step with the rest
+                } catch (Throwable t) { out.line("GROUP early FAILED: " + Stage4.chain(t)); overlayUntil = 0; }
+                return true;
+            }
+        }
+
         private final class CardSync implements Runnable {
             @Override public void run() {
-                try {
+                try { syncCard(); }
+                catch (Throwable t) { out.line("GROUP FAILED: " + Stage4.chain(t)); return; }
+                postDelayed(this, 120);
+            }
+        }
+
+        private void syncCard() throws Exception {
                     View host = flag("nogroup") ? null : findHost(view);
                     if (host != cardHost) {
                         if (cardParent != null) cardParent.getOverlay().remove(card);
@@ -1660,9 +1689,6 @@ final class Live {
                         placeCard();
                         card.invalidate();
                     }
-                } catch (Throwable t) { out.line("GROUP FAILED: " + Stage4.chain(t)); return; }
-                postDelayed(this, 120);
-            }
         }
 
         private final Runnable cardDrag = new CardDrag();
@@ -1818,6 +1844,7 @@ final class Live {
             longPress.stop();
             removeCallbacks(doneSync);
             removeCallbacks(cardSync);
+            getViewTreeObserver().removeOnPreDrawListener(earlyOverlays);
             unwatchCard();
             if (cardHost != null) { cardHost.setTransitionAlpha(1f); if (cardParent != null) cardParent.getOverlay().remove(card); cardHost = null; cardParent = null; }
             super.onDetachedFromWindow();

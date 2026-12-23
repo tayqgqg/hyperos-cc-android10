@@ -340,7 +340,7 @@ final class Gallery {
     static int openStyle() {
         if (openStyle < 0) {
             try { openStyle = Math.max(0, Integer.parseInt(read(DIR + "hypercc_openstyle").trim()) % OpenAnim.NAMES.length); }
-            catch (Exception e) { openStyle = new File(DIR + "hypercc_nocascade").exists() ? OpenAnim.HYPEROS : OpenAnim.ZOOM; }
+            catch (Exception e) { openStyle = new File(DIR + "hypercc_nocascade").exists() ? OpenAnim.HYPEROS : OpenAnim.PLUGIN; }
         }
         return openStyle;
     }

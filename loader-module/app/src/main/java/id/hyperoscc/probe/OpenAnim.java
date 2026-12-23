@@ -4,7 +4,7 @@ package id.hyperoscc.probe;
 final class OpenAnim {
     private OpenAnim() { }
 
-    static final int ZOOM = 0, IOS = 1, OXYGEN = 2, ONEUI = 3, HYPEROS = 4, PIXEL = 5, NONE = 6;
+    static final int PLUGIN = 0, IOS = 1, OXYGEN = 2, ONEUI = 3, HYPEROS = 4, PIXEL = 5, NONE = 6;
     static final String[] NAMES = { "Bawaan", "iOS", "OxygenOS", "One UI", "HyperOS", "Pixel", "Tanpa animasi" };
 
     /** Spring speed while opening by itself: bigger = shorter. */
@@ -46,12 +46,8 @@ final class OpenAnim {
             alpha = unit(q * 1.3f);
         } else if (style == NONE) {
             alpha = unit(p);
-        } else { // ZOOM: everything grows together like one sheet
-            float q = unit((p - 0.2f) / 0.8f); // the backdrop is mostly there before the items show
-            scale = 0.76f + 0.24f * q;
-            px = sw / 2f - x;
-            py = sh * 0.22f - y;
-            alpha = unit(q * 1.5f);
+        } else { // PLUGIN ("Bawaan"): the plugin animates the items itself, we only fade them in with the finger
+            alpha = unit((p - 0.2f) / 0.8f * 1.5f);
         }
         out[0] = scale; out[1] = px; out[2] = py; out[3] = mx; out[4] = my; out[5] = alpha;
     }
