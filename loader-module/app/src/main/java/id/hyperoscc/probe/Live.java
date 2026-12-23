@@ -182,7 +182,9 @@ final class Live {
         }
         // The plugin hides its own root while attaching (v0.37 log: vis=8); show again and ask it to animate in.
         // Named inner class instead of anonymous Runnables: javac 17 (CI) crashes with an internal NPE (TransTypes.visitMethodDef) on the anonymous classes that used to be here.
-        if (opens <= 2) h.postDelayed(new TreeDump(opens), 1500); // v0.59.10: diagnostics only for the first opens
+        // v0.59.13: these dumps run on the main thread and their times match slow frames in gfxinfo; only with files/hypercc_diag
+        boolean diag = flag("diag");
+        if (diag && opens <= 2) h.postDelayed(new TreeDump(opens), 1500);
         long[] delays = { 0, 60, 200, 500, 1200 };
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
         h.postDelayed(new Task(Task.SHOW_PANEL, opens), drag ? 0 : 80);
@@ -190,11 +192,11 @@ final class Live {
         for (int delay : new int[] { 150, 700, 1800 }) h.postDelayed(new Task(Task.ROUND, opens), delay);
         if (opens <= 2) for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
-        for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
+        if (diag) for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
         if (openStyle != OpenAnim.PLUGIN) h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 150); // without its animation the plugin must be EXPANDED early
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
-        if (opens <= 2) h.postDelayed(new Task(Task.DUMP, opens), 3500);
-        h.postDelayed(new Task(Task.REPORT, opens), 3000);
+        if (diag && opens <= 2) h.postDelayed(new Task(Task.DUMP, opens), 3500);
+        if (diag) h.postDelayed(new Task(Task.REPORT, opens), 3000);
         h.postDelayed(new Task(Task.SYNC, opens), 250);
         fingerDown = drag; // the finger is still on the trigger window: the watchdog must not close the panel
         userTouched = false;
@@ -301,7 +303,9 @@ final class Live {
             } else if (what == SHOW_PANEL) {
                 // v0.39.47: a finger-driven open needs the panel EXPANDED at once, then the drag lowers it through the plugin
                 // v0.59.7: never let the plugin animate. Its own spread (about 1 s) covered every style in "Animasi buka", so they all looked alike.
+                long t0 = android.os.SystemClock.uptimeMillis();
                 call("showPanel", openStyle == OpenAnim.PLUGIN || flag("pluginanim"), true); // only "Bawaan" lets the plugin animate
+                slow("showPanel", t0);
             } else if (openNo != opens) {
                 return;
             } else if (what == LISTS) {
@@ -1219,6 +1223,12 @@ final class Live {
         catch (Throwable t) { return "ERR " + t; }
     }
 
+    /** v0.59.13: name the main-thread steps that take longer than one 60 Hz frame, to find the stall while the panel opens. */
+    private void slow(String what, long since) {
+        long ms = android.os.SystemClock.uptimeMillis() - since;
+        if (ms >= 16) out.line("SLOW " + what + " " + ms + " ms, open " + opens);
+    }
+
     private void logState(String tag) {
         StringBuilder b = new StringBuilder("LIVE state ").append(tag).append(": ").append(state());
         try {
@@ -1336,6 +1346,18 @@ final class Live {
             post(cardSync);
             overlayUntil = android.os.SystemClock.uptimeMillis() + 2000;
             getViewTreeObserver().addOnPreDrawListener(earlyOverlays);
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            long t0 = android.os.SystemClock.uptimeMillis();
+            super.onMeasure(w, h);
+            slow("measure", t0);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            long t0 = android.os.SystemClock.uptimeMillis();
+            super.onLayout(changed, l, t, r, b);
+            slow("layout", t0);
         }
 
         private final Runnable doneSync = new DoneSync();
@@ -1705,12 +1727,14 @@ final class Live {
         private final class EarlyOverlays implements android.view.ViewTreeObserver.OnPreDrawListener {
             @Override public boolean onPreDraw() {
                 if (android.os.SystemClock.uptimeMillis() > overlayUntil) return true;
+                long t0 = android.os.SystemClock.uptimeMillis();
                 try {
                     boolean added = false;
                     if (cardHost == null) { syncCard(); added = cardHost != null; }
                     added |= PhotoStyle.early();
                     if (added && cascade && shownP < 0.999f) applyCascade(shownP); // the new overlay starts in step with the rest
                 } catch (Throwable t) { out.line("GROUP early FAILED: " + Stage4.chain(t)); overlayUntil = 0; }
+                slow("overlays", t0);
                 return true;
             }
         }
