@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.15, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.17, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -28,6 +28,8 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v19 | Diagnostik di main thread dimatikan, pengukur buka panel (v0.59.13) | Belum |
 | v20 | Menu daya di landscape (v0.59.14) | Belum |
 | v21 | Kilasan pil musik setelah pil notifikasi (v0.59.15) | Belum |
+| v22 | Tile Fokus: nama di mode edit dan ketuk membuka panel (v0.59.16) | Belum |
+| v23 | Kartu media membesar menjadi popup (v0.59.17) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -66,6 +68,13 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.17 (APK v23)**: popup kartu media (belum dites di perangkat)
+  - Ketuk atau tahan kartu media: kartu membesar di tempat menjadi popup; sampul, judul, dan tombol bergerak dari posisinya di kartu, tile lain memudar.
+  - Ketuk di luar popup atau tombol kembali mengecilkannya lagi ke kartu (sebelumnya ketuk di luar menutup seluruh panel).
+  - Geser ke atas dan ikon ♫ tetap membuka halaman pemutar seperti sebelumnya.
+- **v0.59.16 (APK v22)**: tile Fokus (belum dites di perangkat)
+  - Di mode edit judulnya tetap "Fokus", tidak berubah menjadi "DND".
+  - Sekali ketuk membuka panel Fokus (Jangan Ganggu, Tidur, Senyap, Pengaturan Fokus), sama seperti tahan lama.
 - **v0.59.15 (APK v21)**: pil notifikasi tidak lagi menampilkan sekilas pil musik "Pratinjau pil" saat menutup atau muncul tanpa musik (belum dites di perangkat)
 - **v0.59.14 (APK v20)**: menu daya diperluas di mode landscape (belum dites di perangkat)
   - Baris tidak lagi bertumpuk: ukuran tombol mengikuti tinggi layar dan menu diletakkan di tengah.

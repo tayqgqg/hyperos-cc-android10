@@ -44,6 +44,7 @@ final class LongPress implements Runnable {
     private boolean consuming;
     private boolean emptyDown; // nothing long-pressable under the finger
     private boolean mediaDown; // v0.39.30: the touch started on the media card
+    private boolean focusDown; // v0.59.16: the touch started on the Fokus capsule and is still a tap
 
     LongPress(Context sysui, Handler h, Contract.Sink out, Owner owner, View root) {
         this.sysui = sysui; this.h = h; this.out = out; this.owner = owner; this.root = root;
@@ -59,6 +60,8 @@ final class LongPress implements Runnable {
             downX = e.getRawX(); downY = e.getRawY();
             target = find(root, (int) downX, (int) downY);
             mediaDown = target != null && target.getClass().getSimpleName().equals("MediaPlayerPanel");
+            focusDown = false;
+            for (View v = target; v != null && !focusDown; v = v.getParent() instanceof View ? (View) v.getParent() : null) focusDown = PhotoStyle.over(v) != null;
             emptyDown = target == null || target.getClass().getSimpleName().contains("RecyclerView");
             if (target != null || emptyDown) h.postDelayed(this, Math.max(200, ViewConfiguration.getLongPressTimeout() - 60));
             return false;
@@ -67,6 +70,17 @@ final class LongPress implements Runnable {
         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN
                 || (act == MotionEvent.ACTION_MOVE && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > slop)) {
             h.removeCallbacks(this);
+            if (act != MotionEvent.ACTION_UP) focusDown = false;
+        }
+        // v0.59.16: a tap on the Fokus capsule opens the same panel as a long press
+        if (act == MotionEvent.ACTION_UP && focusDown) {
+            focusDown = false;
+            if (!owner.editing() && owner.expandControl(ExpandedControl.FOCUS)) {
+                MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                owner.cancelTouch(c);
+                c.recycle();
+                return true;
+            }
         }
         if (act == MotionEvent.ACTION_MOVE && mediaDown && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > slop) mediaDown = false;
         if (act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN) mediaDown = false;

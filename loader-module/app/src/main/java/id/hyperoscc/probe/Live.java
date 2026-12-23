@@ -1502,12 +1502,12 @@ final class Live {
 
         private ExpandedMedia expanded;
 
-        @Override public void expandMedia(View card) { openPlayer(false); }
+        @Override public void expandMedia(View card) { openPlayer(false, card); }
 
-        private void openPlayer(boolean dragged) {
+        private void openPlayer(boolean dragged, View card) {
             if (expanded != null || Media.instance == null) return;
             try {
-                expanded = new ExpandedMedia(getContext(), Media.instance, view, dragged, new Runnable() {
+                expanded = new ExpandedMedia(getContext(), Media.instance, view, dragged, card, new Runnable() {
                     @Override public void run() { expanded = null; }
                 }, new Runnable() {
                     @Override public void run() { hide("closed from the player page"); }
@@ -1563,7 +1563,7 @@ final class Live {
                 t.setText(music ? "\u266B" : "\u2665");
                 t.setTextSize(18); t.setTextColor(0xFFFFFFFF); t.setGravity(Gravity.CENTER);
                 t.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) {
-                    if (music) openPlayer(false); else if (expanded != null) expanded.close();
+                    if (music) openPlayer(false, null); else if (expanded != null) expanded.close();
                 } });
                 rail.addView(t, new LinearLayout.LayoutParams(Math.round(36 * d), Math.round(40 * d)));
             }
@@ -1579,7 +1579,7 @@ final class Live {
                 float page = expanded == null ? 0f : expanded.position();
                 float in = cascade ? unit((shownP - 0.6f) / 0.4f) : unit(progress); // appear with the items, not before them
                 mine.setAlpha(in);
-                mine.setVisibility(Media.instance == null || in <= 0f || editing() ? View.INVISIBLE : View.VISIBLE);
+                mine.setVisibility(Media.instance == null || (expanded != null && expanded.popup()) || in <= 0f || editing() ? View.INVISIBLE : View.VISIBLE);
                 mine.getChildAt(0).setAlpha(1f - 0.65f * Math.min(1f, page));
                 mine.getChildAt(1).setAlpha(0.35f + 0.65f * Math.min(1f, page));
                 mine.postOnAnimation(this);
@@ -1605,7 +1605,7 @@ final class Live {
                 MotionEvent c = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
                 cancelTouch(c);
                 c.recycle();
-                openPlayer(true);
+                openPlayer(true, null);
                 pTaking = expanded != null;
                 pArmed = false;
             }

@@ -29,6 +29,13 @@ final class ExpandedMedia extends FrameLayout {
     private boolean seeking, sliding, closing, gone;
     private float p;
     private String coverKey;
+    // v0.59.17: tap or hold = popup that grows out of the card; null = the swipe-up page
+    private final View from;
+    private final boolean land;
+    private LinearLayout headRow, keyRow;
+    private final float[] src = new float[4]; // card rect relative to the box: x, y, width, height
+    private final Rect clip = new Rect();
+    private float radius;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -37,17 +44,18 @@ final class ExpandedMedia extends FrameLayout {
         }
     };
 
-    ExpandedMedia(Context c, Media m, View panel, final boolean dragged, Runnable onGone, Runnable onDismiss) {
+    ExpandedMedia(Context c, Media m, View panel, final boolean dragged, View from, Runnable onGone, Runnable onDismiss) {
         super(c);
+        this.from = from;
         this.media = m; this.panel = panel; this.onGone = onGone; this.onDismiss = onDismiss;
         d = c.getResources().getDisplayMetrics().density;
         audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { dismiss(); } });
+        setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { if (popup()) close(); else dismiss(); } });
 
         int sw = c.getResources().getDisplayMetrics().widthPixels, sh = c.getResources().getDisplayMetrics().heightPixels;
-        boolean land = sw > sh; // landscape: cover on the left, controls on the right
+        land = sw > sh; // landscape: cover on the left, controls on the right
         int side = land ? Math.min(Math.round(sw * 0.30f), sh - dp(96))
-                : Math.min(Math.round(sw * 0.71f) - dp(32), sh - dp(370));
+                : Math.min(Math.round(sw * (from == null ? 0.71f : 0.80f)) - dp(32), sh - dp(370));
         int colW = land ? Math.min(dp(320), sw - side - dp(96)) : 0;
         box = new LinearLayout(c);
         box.setOrientation(land ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -72,6 +80,7 @@ final class ExpandedMedia extends FrameLayout {
         }
 
         LinearLayout head = row();
+        headRow = head;
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
         title = text(16, 0xFFFFFFFF);
@@ -105,6 +114,7 @@ final class ExpandedMedia extends FrameLayout {
         col.addView(times, space(0));
 
         LinearLayout keys = row();
+        keyRow = keys;
         play = new Glyph(c, 0);
         for (final Glyph g : new Glyph[] { new Glyph(c, -1), play, new Glyph(c, 1) }) {
             g.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) {
@@ -145,6 +155,7 @@ final class ExpandedMedia extends FrameLayout {
         box.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 box.getViewTreeObserver().removeOnPreDrawListener(this);
+                measureSource();
                 frame(0f);
                 if (!dragged) postOnAnimation(new Runnable() { @Override public void run() { animateTo(1f, 480, null); } });
                 else frame(p);
@@ -177,6 +188,8 @@ final class ExpandedMedia extends FrameLayout {
         if (anim != null) { anim.removeAllListeners(); anim.cancel(); } // cancel() would otherwise run the close end action
         panel.setAlpha(1f); panel.setTranslationY(0f); panel.setVisibility(View.VISIBLE);
         panel.setLayerType(View.LAYER_TYPE_NONE, null);
+        panel.setScaleX(1f); panel.setScaleY(1f);
+        if (from != null) from.setAlpha(1f);
         if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
         onGone.run();
     }
@@ -200,6 +213,55 @@ final class ExpandedMedia extends FrameLayout {
     float travel() { return Math.max(1, panel.getHeight()) * 0.55f; }
 
     float position() { return p; }
+    boolean popup() { return from != null; }
+
+    private void measureSource() {
+        if (from == null || !from.isAttachedToWindow()) return;
+        int[] a = new int[2], b = new int[2];
+        from.getLocationOnScreen(a); box.getLocationOnScreen(b);
+        src[0] = a[0] - b[0]; src[1] = a[1] - b[1]; src[2] = from.getWidth(); src[3] = from.getHeight();
+        box.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(clip, radius); }
+        });
+        box.setClipToOutline(true);
+    }
+
+    private static float mix(float a, float b, float v) { return a + (b - a) * v; }
+
+    /** The card's rectangle grows into the popup; cover, title and buttons travel from their places on the card. */
+    private void morph(float v, float c) {
+        float w = box.getWidth(), h = box.getHeight();
+        if (src[2] <= 0 || land) { // landscape, or the card is unknown: grow from the middle
+            box.setScaleX(0.85f + 0.15f * v); box.setScaleY(0.85f + 0.15f * v);
+            box.setAlpha(Math.min(1f, c * 2f));
+        } else {
+            box.setTranslationX(src[0] * (1f - v)); box.setTranslationY(src[1] * (1f - v));
+            clip.set(0, 0, Math.round(mix(src[2], w, v)), Math.round(mix(src[3], h, v)));
+            radius = mix(24 * d, 32 * d, c);
+            box.invalidateOutline();
+            box.setAlpha(Math.min(1f, c / 0.15f));
+            float pad = box.getPaddingLeft(), side = Math.max(1, cover.getWidth());
+            float small = mix(src[2] * 0.30f / side, 1f, v), k = mix(src[2] / Math.max(1f, w), 1f, v);
+            cover.setPivotX(0); cover.setPivotY(0);
+            cover.setScaleX(small); cover.setScaleY(small);
+            cover.setTranslationX((src[2] * 0.09f - pad) * (1f - v)); cover.setTranslationY((src[2] * 0.09f - pad) * (1f - v));
+            for (int i = 1; i < box.getChildCount(); i++) {
+                View child = box.getChildAt(i);
+                if (child == headRow || child == keyRow) {
+                    float y = src[3] * (child == headRow ? 0.48f : 0.68f);
+                    child.setPivotX(0); child.setPivotY(0);
+                    child.setScaleX(k); child.setScaleY(k);
+                    child.setTranslationX((pad * k - pad) * (1f - c)); child.setTranslationY((y - child.getTop()) * (1f - v));
+                } else {
+                    child.setTranslationY(-0.12f * h * (1f - v));
+                    child.setAlpha(Math.max(0f, (c - 0.45f) / 0.55f));
+                }
+            }
+        }
+        if (from != null) from.setAlpha(c > 0.02f ? 0f : 1f);
+        panel.setScaleX(1f - 0.08f * c); panel.setScaleY(1f - 0.08f * c);
+        panel.setAlpha(Math.max(0f, 1f - c * 1.4f));
+    }
 
     private float startX, startY, startP;
     private boolean paging;
@@ -273,11 +335,14 @@ final class ExpandedMedia extends FrameLayout {
     private void frame(float v) {
         p = v;
         float c = Math.max(0f, Math.min(1f, v)), h = Math.max(1, panel.getHeight()), rest = -0.06f * h;
+        if (popup()) morph(v, c);
+        else {
         box.setTranslationY(rest + (1f - v) * 0.55f * h);
         box.setScaleX(0.88f + 0.12f * v); box.setScaleY(0.88f + 0.12f * v);
         box.setAlpha(Math.max(0f, Math.min(1f, (c - 0.15f) / 0.55f)));
         panel.setTranslationY(-0.45f * h * v);
         panel.setAlpha(Math.max(0f, 1f - c * 1.6f));
+        }
         // v0.39.91: alpha alone did not keep it hidden, the shifted grid showed up over the player during the close swipe
         panel.setVisibility(c > 0.995f ? View.INVISIBLE : View.VISIBLE);
         shade = c;

@@ -21,6 +21,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     private Live live;
     private String label;
     private View host;
+    private View editCard; // the plugin's card while edit mode shows it
     private ViewGroup parent;
     private ViewTreeObserver observer;
     private int attachLogged, candidates;
@@ -50,10 +51,12 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     @Override public void run() {
         if (!root.isAttachedToWindow()) return;
         try {
-            // edit mode shows the plugin's own card, so the remove badge and resize handle stay usable
+            // edit mode shows the plugin's own card (badge and resize handle stay usable), only its "DND" title is renamed
             if (label == null) label = dndLabel();
             candidates = 0;
             if (host == null || !host.isAttachedToWindow() || !live.moving()) attach(live.editingNow() ? null : find(plugin));
+            editCard = live.editingNow() ? find(plugin) : null;
+            if (editCard != null) rename(editCard);
             if (observer == null || !observer.isAlive()) {
                 observer = root.getViewTreeObserver();
                 observer.addOnPreDrawListener(this);
@@ -114,13 +117,23 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     private boolean hasText(View v) {
         if (v instanceof android.widget.TextView) {
             String s = String.valueOf(((android.widget.TextView) v).getText()).trim();
-            return s.equals("DND") || (label != null && s.equals(label));
+            return s.equals("DND") || s.equals("Fokus") || (label != null && s.equals(label));
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i))) return true;
         }
         return false;
+    }
+
+    private void rename(View v) {
+        if (v instanceof android.widget.TextView) {
+            String s = String.valueOf(((android.widget.TextView) v).getText()).trim();
+            if (s.equals("DND") || (label != null && s.equals(label))) ((android.widget.TextView) v).setText("Fokus");
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) rename(g.getChildAt(i));
+        }
     }
 
     /** Returns the DND card. */
@@ -145,9 +158,12 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
 
     /** Every frame, so the pill follows the card while it is animated. */
     @Override public boolean onPreDraw() {
+        // the plugin may rebind its title while editing
+        if (editCard != null && live.editingNow() && isDnd(editCard)) rename(editCard);
         if (host == null || parent == null) return true;
         // recycled for another tile, or edit mode just started: give the view back before this frame is drawn
-        if (live.editingNow() || !isDnd(host)) { attach(null); return true; }
+        if (live.editingNow()) { editCard = host; rename(editCard); attach(null); return true; }
+        if (!isDnd(host)) { attach(null); return true; }
         int w = host.getWidth(), h = host.getHeight();
         if (getWidth() != w || getHeight() != h) measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
         layout(host.getLeft(), host.getTop(), host.getLeft() + w, host.getTop() + h);
