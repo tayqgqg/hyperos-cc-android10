@@ -82,13 +82,19 @@ final class PowerMenu extends View {
     /** A tiny screenshot, box-blurred; stretched back to full size it looks like a heavy blur. */
     private static Bitmap snapshot(Display display) {
         try {
-            if (display.getRotation() != 0) return null;
+            int rotation = display.getRotation();
+            boolean side = rotation == android.view.Surface.ROTATION_90 || rotation == android.view.Surface.ROTATION_270;
             android.graphics.Point size = new android.graphics.Point();
             display.getRealSize(size);
             Bitmap shot = (Bitmap) Class.forName("android.view.SurfaceControl")
                 .getMethod("screenshot", Rect.class, int.class, int.class, int.class)
-                .invoke(null, new Rect(), size.x / 14, size.y / 14, 0);
+                .invoke(null, new Rect(), (side ? size.y : size.x) / 14, (side ? size.x : size.y) / 14, 0);
             Bitmap soft = shot.copy(Bitmap.Config.ARGB_8888, true);
+            if (rotation != android.view.Surface.ROTATION_0) {
+                android.graphics.Matrix turn = new android.graphics.Matrix();
+                turn.postRotate(rotation == android.view.Surface.ROTATION_90 ? 270 : rotation == android.view.Surface.ROTATION_180 ? 180 : 90);
+                soft = Bitmap.createBitmap(soft, 0, 0, soft.getWidth(), soft.getHeight(), turn, true);
+            }
             int w = soft.getWidth(), h = soft.getHeight();
             int[] a = new int[w * h], b = new int[w * h];
             soft.getPixels(a, 0, w, 0, 0, w, h);
@@ -153,18 +159,24 @@ final class PowerMenu extends View {
 
     private static float mix(float a, float b, float f) { return a + (b - a) * f; }
 
+    private boolean wide() { return getWidth() > getHeight(); }
+
+    /** Every size is a share of this. v0.59.14: in landscape it follows the height; the screen width made the rows overlap. */
+    private float unit() { return wide() ? 0.85f * getHeight() : getWidth(); }
+
     private RectF pill(int i, float t) {
-        float w = getWidth(), h = 0.176f * w, y = ROW[i] * getHeight();
+        float w = getWidth(), u = unit(), x0 = (w - u) / 2, h = 0.176f * u;
+        float y = (wide() ? 0.13f + 0.175f * i : ROW[i]) * getHeight();
         float slide = ease(part(t, 60, 220)), stretch = ease(part(t, 350, 450));
-        float circle = mix(w + h / 2, 0.855f * w, slide);
-        return new RectF(mix(circle - h / 2, 0.15f * w, stretch), y - h / 2,
-            mix(circle + h / 2, 0.854f * w, stretch), y + h / 2);
+        float circle = mix(w + h / 2, x0 + 0.855f * u, slide);
+        return new RectF(mix(circle - h / 2, x0 + 0.15f * u, stretch), y - h / 2,
+            mix(circle + h / 2, x0 + 0.854f * u, stretch), y + h / 2);
     }
 
-    private float range() { return (0.854f - 0.15f - 0.176f) * getWidth(); }
+    private float range() { return (0.854f - 0.15f - 0.176f) * unit(); }
 
     @Override protected void onDraw(Canvas canvas) {
-        float t = time(), w = getWidth(), fade = part(t, 0, 260);
+        float t = time(), w = getWidth(), u = unit(), fade = part(t, 0, 260);
         if (blurred != null) {
             back.setAlpha((int) (255 * fade));
             canvas.drawBitmap(blurred, null, new Rect(0, 0, getWidth(), getHeight()), back);
@@ -180,26 +192,26 @@ final class PowerMenu extends View {
             paint.setColor((int) (0x66 * Math.min(1, stretch * 4)) << 24 | 0xFFFFFF);
             canvas.drawRoundRect(r, h / 2, h / 2, paint);
 
-            float left = r.left + h, right = r.right - 0.03f * w;
+            float left = r.left + h, right = r.right - 0.03f * u;
             float alpha = words * (i == active ? Math.max(0, 1 - 2 * drag / range()) : 1);
             if (alpha > 0) {
                 paint.setColor((int) (255 * alpha) << 24 | 0xFFFFFF);
-                paint.setTextSize(0.042f * w);
+                paint.setTextSize(0.042f * u);
                 float wide = paint.measureText(TEXT[i]);
-                if (wide > right - left) paint.setTextSize(0.042f * w * (right - left) / wide);
+                if (wide > right - left) paint.setTextSize(0.042f * u * (right - left) / wide);
                 canvas.drawText(TEXT[i], (left + right) / 2, y + paint.getTextSize() * 0.35f, paint);
             }
 
             float x = r.left + h / 2 + moved;
             paint.setColor(0xFFFFFFFF);
-            canvas.drawCircle(x, y, 0.077f * w, paint);
-            glyph(canvas, i, x, y, w * 0.0033f);
+            canvas.drawCircle(x, y, 0.077f * u, paint);
+            glyph(canvas, i, x, y, u * 0.0033f);
         }
         if (words > 0) {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor((int) (0xCC * words) << 24 | 0xFFFFFF);
-            paint.setTextSize(0.031f * w);
-            canvas.drawText(alarm != null ? alarm : "Ketuk di luar tombol untuk batal", w / 2, 0.949f * getHeight(), paint);
+            paint.setTextSize(0.031f * u);
+            canvas.drawText(alarm != null ? alarm : "Ketuk di luar tombol untuk batal", w / 2, (wide() ? 0.965f : 0.949f) * getHeight(), paint);
         }
         if (closing != 0 && t <= 0) post(new Runnable() { @Override public void run() { close(); } });
         else if (closing != 0 || t < END) postInvalidateOnAnimation();
