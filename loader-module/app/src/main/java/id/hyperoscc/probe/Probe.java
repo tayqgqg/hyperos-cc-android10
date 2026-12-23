@@ -27,10 +27,11 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
-    static final String VERSION = "0.59.1";
+    static final String VERSION = "0.59.3";
     static final int KEEP_REPORTS = 20;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
+        "/data/user_de/0/com.android.systemui/files/hcc/plugin.apk",
         "/system/etc/hyperos_cc/MIUISystemUIPlugin.apk",
         "/sdcard/Download/MIUISystemUIPlugin.apk",
         "/data/local/tmp/MIUISystemUIPlugin.apk"
@@ -136,7 +137,8 @@ final class Probe {
             ClassLoader bridge;
             OverrideLoader over;
             try {
-                String moduleApk = ctx.getPackageManager().getApplicationInfo(MODULE_PKG, 0).sourceDir;
+                // APK build: the module is extracted by hcc.Loader, it is not an installed package
+                String moduleApk = "/data/user_de/0/com.android.systemui/files/hcc/module.apk";
                 line("module apk: " + moduleApk);
                 PathClassLoader moduleLoader = new PathClassLoader(moduleApk, host);
                 over = new OverrideLoader(moduleApk, host, moduleLoader);

@@ -38,6 +38,18 @@ final class Live {
     private boolean shown;
     boolean panelShown() { return shown; }
     boolean editingNow() { return shown && editing(); }
+
+    /** v0.59.2: no clock header in landscape, the screen is only about 1080 px tall and the grid was cut off. */
+    private boolean headerOn() {
+        return flag("header") && sysui.getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    /** The plugin keeps its view between openings, so hand it the header height for the current orientation each time. */
+    private void headerHeight() {
+        try {
+            plugin.loadClass("com.android.systemui.plugins.PluginDependency").getMethod("applyHeader", int.class).invoke(null, 150);
+        } catch (Throwable t) { out.line("HEADER height FAILED: " + Stage4.chain(t)); }
+    }
     View editList() { return firstByName(view, "MainPanelRecyclerView"); }
     android.content.Context context() { return sysui; }
     void closeForPill() { hide("pill settings"); }
@@ -121,8 +133,9 @@ final class Live {
             setProgress(drag ? 0f : 1f);
             root.addView(view, new FrameLayout.LayoutParams(-1, -1));
             root.addRail();
-            PhotoStyle.start(root, view, out);
-            statusView = Gallery.topMode() == 0 ? Header.statusRow(sysui) : null;
+            PhotoStyle.start(Live.this, root, view, out);
+            statusView = Gallery.topMode() == 0 && headerOn() ? Header.statusRow(sysui) : null;
+            headerHeight();
             if (statusView != null) root.addView(statusView, statusParams());
             applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
@@ -1056,10 +1069,10 @@ final class Live {
                 }
             } catch (Throwable ignored) { }
             try {
-                Header.visible(flag("header"));
+                Header.visible(headerOn());
                 trackScroll();
                 if (statusView != null) statusView.setAlpha(scrollFade);
-                if (flag("header")) {
+                if (headerOn()) {
                     Header.frame(out, topItem, scrollFade);
                 }
             } catch (Throwable ignored) { }
@@ -1074,7 +1087,7 @@ final class Live {
         private int tries;
         FixHeader(int openNo) { this.openNo = openNo; }
         @Override public void run() {
-            if (!shown || openNo != opens || !flag("header")) return; // v0.39.75: off unless files/hypercc_header
+            if (!shown || openNo != opens || !headerOn()) return; // v0.39.75: off unless files/hypercc_header
             boolean ok = false;
             try { ok = Header.fix(sysui, out, view); } catch (Throwable t) { out.line("HEADER FAILED: " + Stage4.chain(t)); }
             if (!ok && ++tries < 6) h.postDelayed(this, 500);
@@ -1194,7 +1207,7 @@ final class Live {
     }
 
     /** Window root: logs how the plugin view reacts to touches and, if it ignores them, hands them to handleExternalTouchEvent. */
-    private final class LiveRoot extends FrameLayout implements LongPress.Owner {
+    final class LiveRoot extends FrameLayout implements LongPress.Owner {
         private final LongPress longPress;
         private final int slop;
         private float cdx, cdy;
@@ -1390,7 +1403,12 @@ final class Live {
                 }, new Runnable() {
                     @Override public void run() { hide("closed from the player page"); }
                 });
-                addView(expanded, new FrameLayout.LayoutParams(-1, -1));
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
+                int top = getPaddingTop();
+                lp.topMargin = -top;
+                expanded.setPadding(0, top, 0, 0);
+                setClipToPadding(false);
+                addView(expanded, lp);
                 if (rail != null) rail.bringToFront();
                 out.line("MEDIA expanded");
             } catch (Throwable t) { expanded = null; out.line("MEDIA expand FAILED: " + Stage4.chain(t)); }
@@ -1404,6 +1422,9 @@ final class Live {
 
         private final android.graphics.Paint scrim = new android.graphics.Paint();
         private int scrimAlpha;
+        private View slid;
+
+        void strip(View v) { slid = v; invalidate(); }
 
         /** v0.57.0: the plugin's 40 % dim starts below the padding, so paint the same dim over the notch strip. */
         void shade(float ratio) {
@@ -1412,8 +1433,14 @@ final class Live {
         }
 
         @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
-            scrim.setColor(scrimAlpha << 24);
-            canvas.drawRect(0, 0, getWidth(), getPaddingTop(), scrim);
+            int a = scrimAlpha;
+            float bottom = getPaddingTop();
+            if (slid != null) {
+                bottom = Math.max(0f, bottom + Math.min(0f, slid.getTranslationY()));
+                a = slid.getVisibility() != View.VISIBLE ? 0 : (int) (a * slid.getAlpha());
+            }
+            scrim.setColor(a << 24);
+            canvas.drawRect(0, 0, getWidth(), bottom, scrim);
             super.dispatchDraw(canvas);
         }
 
@@ -1770,6 +1797,7 @@ final class Live {
                 try { super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("MEDIA expanded touch FAILED: " + Stage4.chain(t)); }
                 return true;
             }
+            try { noteSliderTouch(e); } catch (Throwable ignored) { }
             if (act == MotionEvent.ACTION_DOWN) { fingerDown = true; userTouched = true; }
             else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) fingerDown = false;
             try { if (closeDrag(e)) return true; } catch (Throwable t) { cTaking = false; out.line("DRAG close FAILED: " + Stage4.chain(t)); }
@@ -1993,6 +2021,14 @@ final class Live {
     // change and a 3 s main-thread stall (MAINWATCH in the v0.39.13 log). The plugin's listener is no longer touched at all: we only compare
     // getProgress() with the last value we saw; a difference that we did not cause ourselves is a user change.
     private final int[] seen = { -1, -1 };
+    /** v0.59.3: last time a finger that went down on a slider was moving or lifted. */
+    private boolean sliderFinger;
+    private long sliderTouchMs;
+
+    private void noteSliderTouch(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) sliderFinger = viewAt(view, (int) e.getRawX(), (int) e.getRawY(), "ToggleSliderView");
+        if (sliderFinger) sliderTouchMs = android.os.SystemClock.uptimeMillis();
+    }
     private final int[] rawLogged = new int[2]; // v0.39.59: log the first 40 raw changes per bar to see whether the jumps come from the bar or from our writes
     private int syncTick;
 
@@ -2006,7 +2042,10 @@ final class Live {
                     + " t=" + (System.currentTimeMillis() % 100000));
                 seen[i] = p;
                 updateFill(pb);
-                applySlider(i, p, pb.getMax());
+                // v0.39.x applied every change, but the plugin also resets its bars by itself when the panel opens (log: 2000 -> 1000
+                // pressed=false, then media volume -> 1). Only a change made by a finger goes to the system; otherwise restore the bar.
+                if (pb.isPressed() || android.os.SystemClock.uptimeMillis() - sliderTouchMs < 800) applySlider(i, p, pb.getMax());
+                else { lastUserMs = 0; syncSliders(); }
             }
         }
     }

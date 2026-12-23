@@ -36,7 +36,7 @@ public class HookEntry implements IXposedHookLoadPackage {
                         catch (Throwable t) { XposedBridge.log("HyperCC: power listener failed: " + t); }
                         Thread t = new Thread(new Runnable() {
                             @Override public void run() {
-                                try { Thread.sleep(10000); } catch (InterruptedException ignored) {}
+                                try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
                                 Probe.run(ctx, host);
                             }
                         }, "hypercc-probe");

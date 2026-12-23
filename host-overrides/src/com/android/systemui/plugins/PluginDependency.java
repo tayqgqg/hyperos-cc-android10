@@ -446,7 +446,8 @@ public class PluginDependency {
     /** Feeds the captured header consumer a FrameLayout.LayoutParams(MATCH_PARENT, heightPx). Returns a status string for the log. */
     @SuppressWarnings("unchecked")
     public static String applyHeader(int heightPx) {
-        if (new java.io.File("/data/user_de/0/com.android.systemui/files/hypercc_header").exists()) heightPx = 302;
+        if (android.content.res.Resources.getSystem().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                && new java.io.File("/data/user_de/0/com.android.systemui/files/hypercc_header").exists()) heightPx = 302;
         Object c = headerConsumer;
         if (c == null) return "no header consumer captured";
         try {

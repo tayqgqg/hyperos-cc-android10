@@ -282,9 +282,11 @@ final class ExpandedMedia extends FrameLayout {
         panel.setVisibility(c > 0.995f ? View.INVISIBLE : View.VISIBLE);
         shade = c;
         shadeBackground();
+        if (getParent() instanceof Live.LiveRoot) ((Live.LiveRoot) getParent()).strip(panel);
     }
 
     private void refresh() {
+        if (p > 0.995f) panel.setVisibility(View.INVISIBLE);
         MediaController mc = media.session();
         MediaMetadata m = mc == null ? null : mc.getMetadata();
         CharSequence t = m == null ? null : m.getText(MediaMetadata.METADATA_KEY_TITLE);

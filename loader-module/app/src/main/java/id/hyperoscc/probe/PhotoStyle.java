@@ -17,6 +17,8 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     private final View root, plugin;
     private final Contract.Sink out;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Live live;
+    private String label;
     private View host;
     private ViewGroup parent;
     private ViewTreeObserver observer;
@@ -26,9 +28,10 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         this.root = root; this.plugin = plugin; this.out = out;
     }
 
-    static void start(View root, View plugin, Contract.Sink out) {
+    static void start(Live live, View root, View plugin, Contract.Sink out) {
         if (current != null) current.stop();
         current = new PhotoStyle(root, plugin, out);
+        current.live = live;
         root.postDelayed(current, 100);
     }
 
@@ -41,7 +44,9 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     @Override public void run() {
         if (!root.isAttachedToWindow()) return;
         try {
-            attach(find(plugin));
+            // edit mode shows the plugin's own card, so the remove badge and resize handle stay usable
+            if (label == null) label = dndLabel();
+            attach(live.editingNow() ? null : find(plugin));
             if (observer == null || !observer.isAlive()) {
                 observer = root.getViewTreeObserver();
                 observer.addOnPreDrawListener(this);
@@ -60,11 +65,39 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
         if (parent != null) parent.getOverlay().add(this);
     }
 
+    private String dndLabel() {
+        for (String spec : new String[] { "quietmode", "dnd" }) try {
+            Object tile = GroupCard.tile(getContext(), spec);
+            Object l = tile == null ? null : GroupCard.value(Tiles.method(tile.getClass(), "getState").invoke(tile), "label");
+            if (l != null) return l.toString();
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    /** The plugin turns every tile wider than 1x1 into a QSCardItemView and recycles them, so check which tile it holds. */
+    private boolean isDnd(View v) {
+        String spec = LongPress.specOf(v);
+        if (spec != null) return spec.equals("quietmode") || spec.equals("dnd");
+        return hasText(v);
+    }
+
+    private boolean hasText(View v) {
+        if (v instanceof android.widget.TextView) {
+            String s = String.valueOf(((android.widget.TextView) v).getText()).trim();
+            return s.equals("DND") || (label != null && s.equals(label));
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i))) return true;
+        }
+        return false;
+    }
+
     /** Returns the DND card. */
     private View find(View v) {
         if (v.getVisibility() != VISIBLE) return null;
         String kind = v.getClass().getSimpleName();
-        if (kind.equals("QSCardItemView")) return v.getWidth() > v.getHeight() ? v : null;
+        if (kind.equals("QSCardItemView")) return v.getWidth() > v.getHeight() && isDnd(v) ? v : null;
         View found = null;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -79,6 +112,8 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
     /** Every frame, so the pill follows the card while it is animated. */
     @Override public boolean onPreDraw() {
         if (host == null || parent == null) return true;
+        // recycled for another tile, or edit mode just started: give the view back before this frame is drawn
+        if (live.editingNow() || !isDnd(host)) { attach(null); return true; }
         int w = host.getWidth(), h = host.getHeight();
         if (getWidth() != w || getHeight() != h) measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
         layout(host.getLeft(), host.getTop(), host.getLeft() + w, host.getTop() + h);

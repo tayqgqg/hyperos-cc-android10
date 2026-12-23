@@ -238,7 +238,6 @@ final class Gallery {
     }
 
     private static final String DIR = "/data/user_de/0/com.android.systemui/files/";
-    private static final String BACKUP = "/sdcard/Download/hypercc_layout.txt";
     private static int blur = -1;
     private static int topMode = -1;
     private static int jiggle = -1;
@@ -436,41 +435,16 @@ final class Gallery {
         }));
 
         final TextView exported = value(c, "\u203a");
-        group.addView(row(c, "Ekspor tata letak", exported, 0xFFFFFFFF, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    StringBuilder sb = new StringBuilder();
-                    for (String s : active(c)) sb.append(s).append('\n');
-                    write(BACKUP, sb.toString());
-                    exported.setText("Tersimpan di Download");
-                } catch (Exception e) { exported.setText("Gagal"); XposedBridge.log("HyperCC: export failed: " + e); }
-            }
+        group.addView(row(c, "Ekspor semua setelan", exported, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) { Backup.exportPick(c); }
         }));
-
         final TextView imported = value(c, "\u203a");
-        group.addView(row(c, "Impor tata letak", imported, 0xFFFFFFFF, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    List<String> list = new ArrayList<String>();
-                    for (String s : read(BACKUP).split("\n")) if (s.trim().length() > 0) list.add(s.trim());
-                    imported.setText(!list.isEmpty() && apply(c, active(c), list) ? "Diterapkan" : "Gagal");
-                } catch (Exception e) { imported.setText("File tidak ada"); }
-            }
+        group.addView(row(c, "Impor semua setelan", imported, 0xFFFFFFFF, new View.OnClickListener() {
+            @Override public void onClick(View v) { Backup.importPick(c); }
         }));
-
         final TextView reset = value(c, "\u203a");
-        group.addView(row(c, "Atur ulang tata letak", reset, 0xFFFF453A, new View.OnClickListener() {
-            private boolean armed;
-            @Override public void onClick(View v) {
-                if (!armed) { armed = true; reset.setText("Ketuk lagi"); return; }
-                armed = false;
-                List<String> list = new ArrayList<String>();
-                for (String res : new String[] { "miui_quick_settings_tiles", "quick_settings_tiles" }) {
-                    int id = c.getResources().getIdentifier(res, "string", "com.android.systemui");
-                    if (id != 0 && list.isEmpty()) for (String s : c.getString(id).split(",")) if (s.length() > 0) list.add(s);
-                }
-                reset.setText(!list.isEmpty() && apply(c, active(c), list) ? "Selesai" : "Gagal");
-            }
+        group.addView(row(c, "Atur ulang semua setelan", reset, 0xFFFF453A, new View.OnClickListener() {
+            @Override public void onClick(View v) { Backup.reset(c, reset); }
         }));
         return group;
     }
