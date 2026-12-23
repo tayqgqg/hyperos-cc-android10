@@ -1819,16 +1819,24 @@ public class IslandController {
             float nw = notifW + (cardW - notifW) * e;
             float nh = notifH + (notifExpH - notifH) * e;
             float nr = notifH / 2f + (panelRadius - notifH / 2f) * ec;
-            w = Math.min(w + (nw - w) * n, cardW + 2 * margin);
-            h = Math.min(h + (nh - h) * n, islandH + margin);
-            r = r + (nr - r) * nc;
+            if (musicShown) {
+                w = Math.min(w + (nw - w) * n, cardW + 2 * margin);
+                h = Math.min(h + (nh - h) * n, islandH + margin);
+                r = r + (nr - r) * nc;
+            } else {
+                // tanpa musik: pil notifikasi mengecil sendiri, tidak berubah dulu jadi pil musik
+                float k = 0.8f + 0.2f * n;
+                w = Math.min(nw * k, cardW + 2 * margin);
+                h = Math.min(nh * k, islandH + margin);
+                r = Math.min(nr, h / 2f);
+            }
         }
         visW = w;
         visH = h;
         visR = r;
         island.invalidateOutline();
         // saat tidak ada musik, pil notifikasi memudar masuk (bukan pil kosong yang muncul tiba-tiba)
-        island.setAlpha(musicShown ? 1f : smooth(nc / 0.25f));
+        island.setAlpha(musicShown ? 1f : smooth(nc / 0.6f));
 
         float hideBase = 1f - smooth(nc / 0.4f);
         float nIn = smooth((nc - 0.3f) / 0.6f);
@@ -1839,8 +1847,10 @@ public class IslandController {
         notifCard.setAlpha(cardA);
         notifCard.setVisibility(cardA <= 0.01f ? View.INVISIBLE : View.VISIBLE);
 
-        float cOut = (1f - smooth(pc / 0.35f)) * hideBase;
-        float cIn = smooth((pc - 0.3f) / 0.55f) * hideBase;
+        // isi pil musik (termasuk teks contoh "Pratinjau pil") hanya boleh tampil kalau pil musik memang ada
+        float own = musicShown ? hideBase : 0f;
+        float cOut = (1f - smooth(pc / 0.35f)) * own;
+        float cIn = smooth((pc - 0.3f) / 0.55f) * own;
         collapsedRow.setAlpha(cOut);
         collapsedRow.setVisibility(cOut <= 0.01f ? View.INVISIBLE : View.VISIBLE);
         float s1 = 1f - 0.1f * pc;

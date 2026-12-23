@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.14, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.15, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -27,6 +27,7 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v18 | Kerja per frame dikurangi (v0.59.12) | Belum |
 | v19 | Diagnostik di main thread dimatikan, pengukur buka panel (v0.59.13) | Belum |
 | v20 | Menu daya di landscape (v0.59.14) | Belum |
+| v21 | Kilasan pil musik setelah pil notifikasi (v0.59.15) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -65,6 +66,7 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.15 (APK v21)**: pil notifikasi tidak lagi menampilkan sekilas pil musik "Pratinjau pil" saat menutup atau muncul tanpa musik (belum dites di perangkat)
 - **v0.59.14 (APK v20)**: menu daya diperluas di mode landscape (belum dites di perangkat)
   - Baris tidak lagi bertumpuk: ukuran tombol mengikuti tinggi layar dan menu diletakkan di tengah.
   - Latar blur sekarang juga dibuat di landscape.
