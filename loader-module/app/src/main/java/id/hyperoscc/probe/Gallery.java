@@ -334,6 +334,16 @@ final class Gallery {
 
     private static Boolean ios;
     private static int press = -1;
+    private static int openStyle = -1;
+
+    /** Without a choice yet, the old on/off setting (hypercc_nocascade, v0.59.5 "HyperOS") decides. */
+    static int openStyle() {
+        if (openStyle < 0) {
+            try { openStyle = Math.max(0, Integer.parseInt(read(DIR + "hypercc_openstyle").trim()) % OpenAnim.NAMES.length); }
+            catch (Exception e) { openStyle = new File(DIR + "hypercc_nocascade").exists() ? OpenAnim.HYPEROS : OpenAnim.ZOOM; }
+        }
+        return openStyle;
+    }
 
     static boolean iosIcons() {
         if (ios == null) ios = new File(DIR + "hypercc_iosicons").exists();
@@ -386,8 +396,8 @@ final class Gallery {
             }
         });
 
-        toggleRow(c, group, "Animasi buka gaya HyperOS", new File(DIR + "hypercc_nocascade").exists(), new Pick() {
-            @Override public void pick(int on) throws Exception { marker("hypercc_nocascade", on == 1); }
+        choice(c, group, "Animasi buka", OpenAnim.NAMES, openStyle(), new Pick() {
+            @Override public void pick(int i) throws Exception { openStyle = i; write(DIR + "hypercc_openstyle", String.valueOf(i)); }
         });
 
         choice(c, group, "Animasi goyang", new String[] { "Mati", "Sedang", "Penuh" }, jiggle(), new Pick() {

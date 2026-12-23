@@ -126,7 +126,8 @@ final class Live {
             closeAnimating = false;
             cancelProgressAnim();
             cascade = !flag("noanimopen");
-            spread = flag("nocascade");
+            openStyle = Gallery.openStyle();
+            out.line("OPEN animation " + OpenAnim.NAMES[openStyle]);
             clearMoved();
             shownP = 0f; shownV = 0f;
             root.setAlpha(1f); root.setTranslationY(0f); root.setLayerType(View.LAYER_TYPE_NONE, null);
@@ -591,7 +592,8 @@ final class Live {
     // Disable with files/hypercc_nocascade.
     private boolean cascade, cascadeRunning;
     private float shownP, shownV;
-    private boolean spread; // the "HyperOS" opening style (files/hypercc_nocascade)
+    private int openStyle; // OpenAnim style, read at each open
+    private final float[] pose = new float[6];
     /** Every view we have moved. The list recycles tiles, so clearing only the current children left some shrunk and shifted. */
     private final java.util.WeakHashMap<View, Boolean> moved = new java.util.WeakHashMap<View, Boolean>();
 
@@ -608,12 +610,13 @@ final class Live {
             long now = android.os.SystemClock.uptimeMillis();
             float dt = Math.max(1f, Math.min(34f, now - cascadeAt)) / 1000f;
             cascadeAt = now;
-            float w = fingerDown ? 32f : progress < shownP ? 24f : 15f; // tight under the finger, quick close, soft open
+            float w = fingerDown ? 32f : progress < shownP ? 24f : OpenAnim.SPEED[openStyle]; // tight under the finger, quick close
             for (float left = dt; left > 0f; left -= 0.004f) {
                 float step = Math.min(left, 0.004f);
                 shownV += (w * w * (progress - shownP) - 2f * w * shownV) * step;
                 shownP += shownV * step;
             }
+            if (openStyle == OpenAnim.NONE) { shownP = progress; shownV = 0f; }
             if (Math.abs(progress - shownP) < 0.003f && Math.abs(shownV) < 0.05f) { shownP = progress; shownV = 0f; }
             shownP = unit(shownP);
             applyCascade(shownP);
@@ -652,21 +655,11 @@ final class Live {
 
     private void cascadeItem(View c, float x, float y, float p) {
         android.util.DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
-        float px = dm.widthPixels / 2f, py = dm.heightPixels * 0.22f; // one shared pivot for all items
+        OpenAnim.item(openStyle, p, x, y, c.getWidth(), c.getHeight(), dm.widthPixels, dm.heightPixels, dm.density, pose);
         cascadeMatrix.reset();
-        float alpha;
-        if (spread) { // HyperOS style: the rows start squeezed towards the top and spread out to their places
-            float q = unit((p - 0.1f) / 0.9f), rest = 1f - q;
-            float scale = 0.92f + 0.08f * q;
-            cascadeMatrix.postScale(scale, scale, c.getWidth() / 2f, c.getHeight() / 2f);
-            cascadeMatrix.postTranslate(-(x + c.getWidth() / 2f - px) * 0.10f * rest, -(y + c.getHeight() / 2f - py) * 0.32f * rest);
-            alpha = unit(q * 1.6f);
-        } else { // zoom: everything grows together like one sheet
-            float q = unit((p - 0.2f) / 0.8f); // the backdrop is mostly there before the items show
-            float scale = 0.76f + 0.24f * q;
-            cascadeMatrix.postScale(scale, scale, px - x, py - y);
-            alpha = unit(q * 1.5f);
-        }
+        cascadeMatrix.postScale(pose[0], pose[0], pose[1], pose[2]);
+        cascadeMatrix.postTranslate(pose[3], pose[4]);
+        float alpha = pose[5];
         // the connectivity card is drawn over its host tile from the list overlay: move the card, keep the host hidden
         if (root != null && c == root.cardHost && root.card != null) {
             root.card.setAnimationMatrix(cascadeMatrix);
@@ -690,6 +683,7 @@ final class Live {
 
     private void animateProgress(float to, long ms, android.animation.TimeInterpolator ip, final Runnable end) {
         cancelProgressAnim();
+        if (cascade && openStyle == OpenAnim.NONE) ms = 0;
         final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(progress, to);
         a.setDuration(ms);
         a.setInterpolator(ip);
@@ -944,7 +938,7 @@ final class Live {
         closeViaPlugin = why != null && why.startsWith("plugin Appearance");
         closeMode = true;
         Header.setClosing(true);
-        if (cascade) ms = Math.max(ms, 260L); // let the items finish leaving before the window is removed
+        if (cascade && openStyle != OpenAnim.NONE) ms = Math.max(ms, 260L); // let the items finish leaving before the window is removed
         final int no = opens;
         out.line("CLOSE reverse-open started (" + why + "), progress " + progress + " -> 0 in " + ms + " ms");
         final Runnable finish = new Runnable() {
@@ -1110,7 +1104,7 @@ final class Live {
                     Header.frame(out, topItem, scrollFade);
                 }
             } catch (Throwable ignored) { }
-            root.postOnAnimation(this); // one update per display frame
+            if (added && root != null) root.postOnAnimation(this); // one update per display frame; a close may have removed the window just above
         }
     }
 

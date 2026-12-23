@@ -39,7 +39,7 @@ import org.json.JSONObject;
 
 public class Backup {
     static final String DIR = "/data/user_de/0/com.android.systemui/files/";
-    static final String[] FILES = {"blur", "header", "header_status", "header_host", "iosicons", "iosvolume", "jiggle", "nocascade", "nopill", "powermenu", "press", "tiles", "group", "group_init", "nogroup", "small", "battery16", "quiet", "editpress", "notilefix"};
+    static final String[] FILES = {"blur", "header", "header_status", "header_host", "iosicons", "iosvolume", "jiggle", "nocascade", "openstyle", "nopill", "powermenu", "press", "tiles", "group", "group_init", "nogroup", "small", "battery16", "quiet", "editpress", "notilefix"};
     static long armed;
     static View sheet;
 
