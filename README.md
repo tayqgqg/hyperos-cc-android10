@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.8, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.9, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -21,6 +21,7 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v12 | Pilihan animasi buka (v0.59.6) | Ya (semua animasi sama) |
 | v13 | Animasi plugin dimatikan (v0.59.7) | Ya (ikon pesawat berkedip) |
 | v14 | Bawaan = animasi plugin, perbaikan kedipan (v0.59.8) | Belum |
+| v15 | Animasi pegas fisika, mengikuti kecepatan jari (v0.59.9) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -59,6 +60,13 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.9 (APK v15)**: (belum dites di perangkat)
+  - Lepas jari: buka, tutup, dan batal memakai pegas yang meneruskan kecepatan jari, bukan durasi/kurva tetap.
+  - Selama ditahan, kontrol mengikuti jari lebih rapat.
+  - iOS, OxygenOS, One UI, HyperOS, Pixel memakai pegas fisika sendiri (kecepatan dan pantulan berbeda), terinspirasi karakter gerak tiap OS, bukan mesin aslinya.
+  - Panel tahan-lama memakai pegas yang sama per gaya.
+  - Langkah animasi mengikuti waktu vsync supaya lebih rata.
+  - "Bawaan": animasi tile plugin tidak diubah; hanya gerak saat jari dilepas yang ikut diperbarui.
 - **v0.59.8 (APK v14)**: (belum dites di perangkat)
   - "Animasi buka: Bawaan" memakai lagi animasi asli plugin. Pilihan lain tidak berubah.
   - Diperbaiki: ikon Mode Pesawat dan kartu DND asli sempat terlihat saat panel digeser cepat.

@@ -7,43 +7,45 @@ final class OpenAnim {
     static final int PLUGIN = 0, IOS = 1, OXYGEN = 2, ONEUI = 3, HYPEROS = 4, PIXEL = 5, NONE = 6;
     static final String[] NAMES = { "Bawaan", "iOS", "OxygenOS", "One UI", "HyperOS", "Pixel", "Tanpa animasi" };
 
-    /** Spring speed while opening by itself: bigger = shorter. */
-    static final float[] SPEED = { 15f, 13f, 20f, 13f, 15f, 21f, 0f };
+    /** v0.59.9: one damped spring per style. SPEED = angular frequency (bigger = shorter), DAMP = damping ratio (below 1 = soft bounce). */
+    static final float[] SPEED = { 15f, 17f, 22f, 15f, 16f, 24f, 0f };
+    static final float[] DAMP = { 1f, 0.80f, 0.92f, 0.86f, 0.74f, 1f, 1f };
 
     /**
-     * How one item looks at progress p (0 closed .. 1 open).
+     * How one item looks at spring position p (0 closed .. 1 open, a little above 1 while bouncing).
      * x, y, w, h = its place inside the panel; sw, sh = screen; d = density.
      * out = scale, pivotX, pivotY (item coordinates), moveX, moveY, alpha.
+     * Position and size are linear in the spring, so the bounce comes from the physics and not from a second easing curve.
      */
     static void item(int style, float p, float x, float y, float w, float h, float sw, float sh, float d, float[] out) {
         float cx = x + w / 2f, cy = y + h / 2f;
         float scale = 1f, px = w / 2f, py = h / 2f, mx = 0f, my = 0f, alpha;
-        if (style == IOS) { // grows out of the top right corner, where the finger pulls from, and settles with a small bounce
-            float q = unit((p - 0.15f) / 0.85f), e = back(q, 1.2f);
-            scale = 0.60f + 0.40f * e;
+        if (style == IOS) { // grows out of the top right corner, where the finger pulls from
+            float q = after(p, 0.08f);
+            scale = 0.60f + 0.40f * q;
             px = sw * 0.88f - x;
             py = sh * 0.04f - y;
-            alpha = unit(q * 1.7f);
-        } else if (style == OXYGEN) { // one quick slide down
-            float q = unit((p - 0.1f) / 0.9f), rest = cube(1f - q);
-            my = -90f * d * rest;
-            alpha = unit(q * 2f);
+            alpha = fade(q * 1.7f);
+        } else if (style == OXYGEN) { // one quick slide down, rows slightly in parallel
+            float q = after(p, 0.04f + 0.10f * unit(cy / sh));
+            my = -90f * d * (1f - q);
+            alpha = fade(q * 2f);
         } else if (style == ONEUI) { // rows rise from below one after another
-            float q = stagger(p, cy / sh), e = back(q, 1.0f);
-            my = 110f * d * (1f - e);
-            scale = 0.94f + 0.06f * e;
-            alpha = unit(q * 1.6f);
+            float q = after(p, 0.05f + 0.35f * unit(cy / sh));
+            my = 110f * d * (1f - q);
+            scale = 0.94f + 0.06f * q;
+            alpha = fade(q * 1.6f);
         } else if (style == HYPEROS) { // rows start squeezed towards the top and spread out to their places
-            float q = unit((p - 0.1f) / 0.9f), e = back(q, 0.9f), rest = 1f - e;
-            scale = 0.90f + 0.10f * e;
+            float q = after(p, 0.03f + 0.14f * unit(cy / sh)), rest = 1f - q;
+            scale = 1f - 0.10f * rest;
             mx = -(cx - sw / 2f) * 0.12f * rest;
             my = -(cy - sh * 0.22f) * 0.34f * rest;
-            alpha = unit(q * 1.6f);
+            alpha = fade(q * 1.6f);
         } else if (style == PIXEL) { // short fade with a slight pop, top rows first
-            float q = stagger(p, cy / sh), rest = cube(1f - q);
+            float q = after(p, 0.04f + 0.25f * unit(cy / sh)), rest = 1f - q;
             scale = 1f - 0.12f * rest;
             my = -18f * d * rest;
-            alpha = unit(q * 1.3f);
+            alpha = fade(q * 1.3f);
         } else if (style == NONE) {
             alpha = unit(p);
         } else { // PLUGIN ("Bawaan"): the plugin animates the items itself, we only fade them in with the finger
@@ -52,19 +54,23 @@ final class OpenAnim {
         out[0] = scale; out[1] = px; out[2] = py; out[3] = mx; out[4] = my; out[5] = alpha;
     }
 
+    /**
+     * Release curve: critically damped spring that starts with the finger's speed.
+     * f = 0..1 of the duration, seconds = duration, v0 = start speed in "remaining distances per second".
+     */
+    static float settle(float f, float seconds, float w, float v0) {
+        if (f >= 1f) return 1f;
+        v0 = Math.max(0f, Math.min(w, v0)); // up to w the curve never passes the target
+        return raw(f * seconds, w, v0) / raw(seconds, w, v0);
+    }
+
+    private static float raw(float t, float w, float v0) { return (float) (1 - (1 + (w - v0) * t) * Math.exp(-w * t)); }
+
     private static float unit(float v) { return Math.max(0f, Math.min(1f, v)); }
 
-    private static float cube(float v) { return v * v * v; }
+    /** Smoothstep: alpha without a visible start or stop. */
+    private static float fade(float v) { float u = unit(v); return u * u * (3f - 2f * u); }
 
-    /** Ease out that passes the target a little and comes back; 0 -> 0 and 1 -> 1. */
-    private static float back(float q, float amount) {
-        float t = q - 1f;
-        return 1f + t * t * ((amount + 1f) * t + amount);
-    }
-
-    /** Later start for items lower on the screen; all of them reach 1 when p does. */
-    private static float stagger(float p, float height) {
-        float start = 0.1f + 0.4f * unit(height);
-        return unit((p - start) / (1f - start));
-    }
+    /** 0 until the spring reaches start, then 0..1 (and above 1 while it bounces). */
+    private static float after(float p, float start) { return Math.max(0f, (p - start) / (1f - start)); }
 }

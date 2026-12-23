@@ -609,24 +609,27 @@ final class Live {
         @Override public void run() {
             cascadeRunning = false;
             if (root == null || !cascade) return;
-            long now = android.os.SystemClock.uptimeMillis();
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis(); // vsync time: even steps
             float dt = Math.max(1f, Math.min(34f, now - cascadeAt)) / 1000f;
             cascadeAt = now;
-            float w = progress < shownP ? 24f : OpenAnim.SPEED[openStyle]; // opening keeps the style's pace, so a fast flick still shows it
+            // under the finger: follow closely; released: the style's own spring; closing: no bounce
+            boolean held = fingerDown && (openDragging || closeDragging), closing = progress < shownP && (closeAnimating || closeDragging);
+            float w = held ? 32f : closing ? 26f : OpenAnim.SPEED[openStyle];
+            float z = held || closing ? 1f : OpenAnim.DAMP[openStyle];
             for (float left = dt; left > 0f; left -= 0.004f) {
                 float step = Math.min(left, 0.004f);
-                shownV += (w * w * (progress - shownP) - 2f * w * shownV) * step;
+                shownV += (w * w * (progress - shownP) - 2f * z * w * shownV) * step;
                 shownP += shownV * step;
             }
             if (openStyle == OpenAnim.NONE) { shownP = progress; shownV = 0f; }
             if (Math.abs(progress - shownP) < 0.003f && Math.abs(shownV) < 0.05f) { shownP = progress; shownV = 0f; }
-            shownP = unit(shownP);
+            shownP = Math.max(0f, shownP); // above 1 is the bounce
             applyCascade(shownP);
-            if (shownP != progress || (shownP < 1f && added)) startCascadeFrame();
+            if (shownP != progress || shownV != 0f || (shownP < 1f && added)) startCascadeFrame();
         }
     };
 
-    private void startCascade() { if (!cascadeRunning) { cascadeAt = android.os.SystemClock.uptimeMillis(); startCascadeFrame(); } }
+    private void startCascade() { if (!cascadeRunning) { cascadeAt = android.view.animation.AnimationUtils.currentAnimationTimeMillis(); startCascadeFrame(); } }
 
     private void startCascadeFrame() { cascadeRunning = true; root.postOnAnimation(cascadeFrame); }
 
@@ -638,7 +641,7 @@ final class Live {
         view.setTransitionAlpha(backdropStage(p));
         android.graphics.drawable.Drawable bg = root.getBackground();
         if (bg != null && p < 1f) bg.setAlpha(Math.round(backdropStage(p) * 255f));
-        if (p >= 0.999f) clearMoved();
+        if (p == 1f && shownV == 0f) clearMoved();
         else cascadeItems(view, 0f, 0f, p);
     }
 
@@ -673,6 +676,15 @@ final class Live {
         c.setAnimationMatrix(cascadeMatrix);
         c.setTransitionAlpha(alpha);
         moved.put(c, Boolean.TRUE);
+    }
+
+    /** v0.59.9: spring from the current progress to "to", starting with the finger's speed (vy in px/s, down = positive). */
+    private android.animation.TimeInterpolator release(float to, float vy, final float seconds, final float w) {
+        float distance = to - progress;
+        final float v0 = Math.abs(distance) < 0.01f ? 0f : vy / Math.max(1f, dragH()) / distance;
+        return new android.animation.TimeInterpolator() {
+            @Override public float getInterpolation(float f) { return OpenAnim.settle(f, seconds, w, v0); }
+        };
     }
 
     private void cancelProgressAnim() {
@@ -711,13 +723,13 @@ final class Live {
         // v0.39.53: a flick releases before the rows had a chance to stretch, so push them past full once and let the plugin spring back
         final float kick = open ? Math.min(260f, Math.max(0f, vy) * 0.05f) : 0f;
         if (open) {
-            animateProgress(1f, 260, new android.view.animation.DecelerateInterpolator(2.5f), null);
+            animateProgress(1f, 420, release(1f, vy, 0.42f, 18f), null);
             if (kick > 20f && (pdActive || pluginOpenEnabled())) h.postDelayed(new Bounce(opens, kick, vy), pdActive ? 0 : 60);
             else if (pluginDragEnd(false, vy)) h.postDelayed(new Recover(opens), 800);
             return;
         }
         pluginDragEnd(true, vy);
-        animateProgress(0f, 160, new Runnable() { @Override public void run() { if (shown) hide("drag cancelled"); } });
+        animateProgress(0f, 240, release(0f, vy, 0.24f, 26f), new Runnable() { @Override public void run() { if (shown) hide("drag cancelled"); } });
     }
 
     // v0.39.47: opening is plugin-driven too. showPanel(false,true) expands at once; as soon as the plugin reports EXPANDED at full height
@@ -917,9 +929,9 @@ final class Live {
         boolean close = !cancelled && (progress <= 0.6f || vy < -1000f) && vy < 800f;
         out.line("DRAG close released progress=" + progress + " vy=" + (int) vy + " -> " + (close ? "close" : "stay"));
         boolean viaPlugin = pluginDragEnd(close, vy);
-        if (close) closeTo(Math.round(90 + 130 * progress), new android.view.animation.DecelerateInterpolator(1.5f), "drag released");
+        if (close) closeTo(320, release(0f, vy, 0.32f, 22f), "drag released");
         else {
-            Header.setClosing(false); animateProgress(1f, 160, null);
+            Header.setClosing(false); animateProgress(1f, 360, release(1f, vy, 0.36f, 20f), null);
             if (viaPlugin) h.postDelayed(new Recover(opens), 800);
         }
     }
@@ -932,7 +944,7 @@ final class Live {
     private void closeAnimated(String why) {
         if (closeAnimating) return;
         // longer than the open's 160 ms release, because the open also has the plugin's tile animation on top; ~280 ms from fully open
-        closeTo(Math.round(120 + 160 * progress), new android.view.animation.AccelerateDecelerateInterpolator(), why);
+        closeTo(340, release(0f, 0f, 0.34f, 20f), why);
     }
 
     private void closeTo(long ms, android.animation.TimeInterpolator ip, String why) {
