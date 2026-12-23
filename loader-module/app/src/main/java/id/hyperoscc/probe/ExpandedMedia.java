@@ -228,10 +228,24 @@ final class ExpandedMedia extends FrameLayout {
 
     private static float mix(float a, float b, float v) { return a + (b - a) * v; }
 
+    private final float[] pose = new float[6];
+
     /** The card's rectangle grows into the popup; cover, title and buttons travel from their places on the card. */
     private void morph(float v, float c) {
         float w = box.getWidth(), h = box.getHeight();
-        if (src[2] <= 0 || land) { // landscape, or the card is unknown: grow from the middle
+        // v0.59.19: every style moves the popup with the same maths as the panel; only "Bawaan" grows out of the card
+        int style = Gallery.openStyle();
+        if (style != OpenAnim.PLUGIN) {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            OpenAnim.item(style, v, box.getLeft(), box.getTop(), w, h, dm.widthPixels, dm.heightPixels, d, pose);
+            box.setPivotX(pose[1]); box.setPivotY(pose[2]);
+            box.setScaleX(pose[0]); box.setScaleY(pose[0]);
+            box.setTranslationX(pose[3]); box.setTranslationY(pose[4]);
+            box.setAlpha(pose[5]);
+            clip.set(0, 0, Math.round(w), Math.round(h));
+            radius = 32 * d;
+            box.invalidateOutline();
+        } else if (src[2] <= 0 || land) { // landscape, or the card is unknown: grow from the middle
             box.setScaleX(0.85f + 0.15f * v); box.setScaleY(0.85f + 0.15f * v);
             box.setAlpha(Math.min(1f, c * 2f));
         } else {
@@ -316,7 +330,8 @@ final class ExpandedMedia extends FrameLayout {
         if (style == OpenAnim.NONE) time = 0;
         else if (style != OpenAnim.PLUGIN) {
             time = new int[] { 0, 480, 340, 460, 560, 280 }[style];
-            curve = styled(time / 1000f, OpenAnim.SPEED[style], opening ? OpenAnim.DAMP[style] : 1f);
+            if (!opening) time = 300; // the panel closes with one quick spring, without bounce, in every style
+            curve = styled(time / 1000f, opening ? OpenAnim.SPEED[style] : 26f, opening ? OpenAnim.DAMP[style] : 1f);
         }
         anim = ValueAnimator.ofFloat(p, to);
         anim.setDuration(time);

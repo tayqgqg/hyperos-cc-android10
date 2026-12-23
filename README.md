@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.18, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.19, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -30,7 +30,7 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v21 | Kilasan pil musik setelah pil notifikasi (v0.59.15) | Belum |
 | v22 | Tile Fokus: nama di mode edit dan ketuk membuka panel (v0.59.16) | Belum |
 | v23 | Kartu media membesar menjadi popup (v0.59.17) | Ya (sesuai) |
-| v24 | Popup kartu media mengikuti "Animasi buka" (v0.59.18) | Belum |
+| v24 | Popup kartu media mengikuti "Animasi buka" (v0.59.18) | Ya (semua pilihan terlihat sama) |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -69,6 +69,10 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.19**: gerakan popup kartu media disamakan dengan **Animasi buka** panel (belum dites di perangkat)
+  - Sebelumnya semua pilihan terlihat sama: kartu hanya membesar, yang beda cuma kecepatan dan pantulan.
+  - iOS tumbuh dari kanan atas, OxygenOS meluncur dari atas, One UI naik dari bawah, HyperOS merenggang dari atas, Pixel pudar dengan letupan kecil, Tanpa animasi langsung muncul.
+  - Bawaan tetap membesar dari kartu.
 - **v0.59.18 (APK v24)**: popup kartu media mengikuti setelan **Animasi buka** (belum dites di perangkat)
   - iOS, OxygenOS, One UI, HyperOS, dan Pixel memakai kecepatan dan pantulan masing-masing; Tanpa animasi langsung muncul; Bawaan tidak berubah.
 - **v0.59.17 (APK v23)**: popup kartu media
