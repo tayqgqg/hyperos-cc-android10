@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.4, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.5, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -16,7 +16,8 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v7 | Tulisan "Modified by @aarsyah" di bawah tombol Edit, membuka Telegram | Ya (membuka chat / Saved Messages) |
 | v8 | Link diganti supaya membuka profil Telegram | Belum |
 | v9 | Perbaikan volume, tile lebar, landscape, ekspor/impor (v0.59.3) | Ya (aman) |
-| v10 | Animasi buka/tutup dan panel diperhalus (v0.59.4) | Belum |
+| v10 | Animasi buka/tutup dan panel diperhalus (v0.59.4) | Ya (tile berantakan) |
+| v11 | Tile dirapikan, animasi gaya HyperOS (v0.59.5) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -40,7 +41,7 @@ Di mode edit, ketuk **+ Tambah Kontrol**. Lembar ini berisi kolom cari, daftar k
 | Setelan | Fungsi |
 |---|---|
 | Header | Baris bilah status / Di atas kontrol / Disembunyikan (bawaan) |
-| Animasi pembukaan bawaan | Aktif = animasi bertingkat buatan modul dimatikan |
+| Animasi buka gaya HyperOS | Aktif = baris menyebar dari atas; mati = zoom |
 | Animasi goyang | Mati / Sedang / Penuh, hanya kontrol kecil |
 | Ikon iOS | Ikon gaya iOS di Cari Kontrol dan kartu konektivitas (12 kontrol, bawaan mati) |
 | Animasi tahan tile | Bawaan / iOS / OxygenOS / One UI / HyperOS / Pixel / Tanpa animasi, untuk panel besar tahan-lama (pemutar musik belum) |
@@ -55,6 +56,10 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.5 (APK v11)**: (belum dites di perangkat)
+  - Diperbaiki: tile di panel dan bagian System toggles mengecil, bergeser, atau tumpang tindih karena sisa animasi buka/tutup.
+  - Setelan "Animasi pembukaan bawaan" diganti "Animasi buka gaya HyperOS": baris kontrol menyebar dari atas. Mati = zoom seperti v0.59.4.
+  - Kartu konektivitas ikut bergerak bersama animasi.
 - **v0.59.4 (APK v10)**: animasi dibuat lebih halus, mengikuti video acuan (belum dites di perangkat).
   - Buka/tutup: latar blur dulu, lalu seluruh kontrol membesar/mengecil bersama dari satu titik (dulu jatuh per baris).
   - Gerakan memakai pegas tanpa pantulan, jadi tidak tersentak saat jari dilepas. Jendela baru dibuang setelah animasi tutup selesai.

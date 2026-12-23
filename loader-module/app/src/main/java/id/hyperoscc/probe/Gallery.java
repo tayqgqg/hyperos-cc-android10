@@ -386,7 +386,7 @@ final class Gallery {
             }
         });
 
-        toggleRow(c, group, "Animasi pembukaan bawaan", new File(DIR + "hypercc_nocascade").exists(), new Pick() {
+        toggleRow(c, group, "Animasi buka gaya HyperOS", new File(DIR + "hypercc_nocascade").exists(), new Pick() {
             @Override public void pick(int on) throws Exception { marker("hypercc_nocascade", on == 1); }
         });
 

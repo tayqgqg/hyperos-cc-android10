@@ -125,7 +125,9 @@ final class Live {
             closeMode = false;
             closeAnimating = false;
             cancelProgressAnim();
-            cascade = !flag("nocascade");
+            cascade = !flag("noanimopen");
+            spread = flag("nocascade");
+            clearMoved();
             shownP = 0f; shownV = 0f;
             root.setAlpha(1f); root.setTranslationY(0f); root.setLayerType(View.LAYER_TYPE_NONE, null);
             if (!cascade) view.setTransitionAlpha(1f);
@@ -340,6 +342,7 @@ final class Live {
     private void removeNow() {
         if (root != null) root.dropExpanded();
         if (!added && !rootAttached()) return; // v0.39.55: `added` can disagree with the window manager; trust the view
+        clearMoved(); // the plugin view is reused at the next open
         try { wm.removeViewImmediate(root != null ? root : view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
         added = false;
         if (rowsKept) { // back to the plugin's own state, so the next open animates the rows again
@@ -588,6 +591,14 @@ final class Live {
     // Disable with files/hypercc_nocascade.
     private boolean cascade, cascadeRunning;
     private float shownP, shownV;
+    private boolean spread; // the "HyperOS" opening style (files/hypercc_nocascade)
+    /** Every view we have moved. The list recycles tiles, so clearing only the current children left some shrunk and shifted. */
+    private final java.util.WeakHashMap<View, Boolean> moved = new java.util.WeakHashMap<View, Boolean>();
+
+    private void clearMoved() {
+        for (View v : new java.util.ArrayList<View>(moved.keySet())) { v.setAnimationMatrix(null); v.setTransitionAlpha(1f); }
+        moved.clear();
+    }
     private long cascadeAt;
     private final android.graphics.Matrix cascadeMatrix = new android.graphics.Matrix();
     private final Runnable cascadeFrame = new Runnable() {
@@ -622,7 +633,8 @@ final class Live {
         view.setTransitionAlpha(backdropStage(p));
         android.graphics.drawable.Drawable bg = root.getBackground();
         if (bg != null && p < 1f) bg.setAlpha(Math.round(backdropStage(p) * 255f));
-        cascadeItems(view, 0f, 0f, p);
+        if (p >= 0.999f) clearMoved();
+        else cascadeItems(view, 0f, 0f, p);
     }
 
     /** x, y: where v sits inside the plugin view, from layout positions only. */
@@ -639,15 +651,32 @@ final class Live {
     }
 
     private void cascadeItem(View c, float x, float y, float p) {
-        if (p >= 0.999f) { c.setAnimationMatrix(null); c.setTransitionAlpha(1f); return; }
         android.util.DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
-        float q = unit((p - 0.2f) / 0.8f); // the backdrop is mostly there before the items show
-        float scale = 0.76f + 0.24f * q;
+        float px = dm.widthPixels / 2f, py = dm.heightPixels * 0.22f; // one shared pivot for all items
         cascadeMatrix.reset();
-        // one shared pivot for all items: they move together, like one sheet
-        cascadeMatrix.postScale(scale, scale, dm.widthPixels / 2f - x, dm.heightPixels * 0.22f - y);
+        float alpha;
+        if (spread) { // HyperOS style: the rows start squeezed towards the top and spread out to their places
+            float q = unit((p - 0.1f) / 0.9f), rest = 1f - q;
+            float scale = 0.92f + 0.08f * q;
+            cascadeMatrix.postScale(scale, scale, c.getWidth() / 2f, c.getHeight() / 2f);
+            cascadeMatrix.postTranslate(-(x + c.getWidth() / 2f - px) * 0.10f * rest, -(y + c.getHeight() / 2f - py) * 0.32f * rest);
+            alpha = unit(q * 1.6f);
+        } else { // zoom: everything grows together like one sheet
+            float q = unit((p - 0.2f) / 0.8f); // the backdrop is mostly there before the items show
+            float scale = 0.76f + 0.24f * q;
+            cascadeMatrix.postScale(scale, scale, px - x, py - y);
+            alpha = unit(q * 1.5f);
+        }
+        // the connectivity card is drawn over its host tile from the list overlay: move the card, keep the host hidden
+        if (root != null && c == root.cardHost && root.card != null) {
+            root.card.setAnimationMatrix(cascadeMatrix);
+            root.card.setTransitionAlpha(alpha);
+            moved.put(root.card, Boolean.TRUE);
+            return;
+        }
         c.setAnimationMatrix(cascadeMatrix);
-        c.setTransitionAlpha(unit(q * 1.5f));
+        c.setTransitionAlpha(alpha);
+        moved.put(c, Boolean.TRUE);
     }
 
     private void cancelProgressAnim() {
