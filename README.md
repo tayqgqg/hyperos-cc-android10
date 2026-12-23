@@ -46,13 +46,16 @@ Di mode edit, ketuk **+ Tambah Kontrol**. Lembar ini berisi kolom cari, daftar k
 | Menu daya diperluas | Menu geser: matikan, mulai ulang, Recovery, Fastboot, restart SystemUI (bawaan mati). "Coba menu daya" menampilkannya langsung |
 | Buram latar belakang | 0–100% |
 | Pulau musik | Pengaturan pil musik dan notifikasi |
-| Ekspor / Impor tata letak | `Download/hypercc_layout.txt` (daftar dan urutan kontrol saja) |
-| Atur ulang tata letak | Ketuk dua kali |
+| Ekspor / Impor semua setelan | File `.json` berisi semua setelan mod, folder dan file dipilih sendiri |
+| Atur ulang semua setelan | Ketuk dua kali; cadangan otomatis disimpan ke `Download` |
 
 Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.3**: volume dan kecerahan tidak lagi berubah sendiri saat panel dibuka; hanya geseran atau ketukan di slider yang diteruskan ke sistem (belum dites di perangkat).
+- **v0.59.2**: kapsul Fokus hanya menutupi kartu DND (tidak lagi tile lebar lain) dan disembunyikan di mode edit; header jam disembunyikan di landscape; ekspor/impor/atur ulang semua setelan dan perbaikan pita gelap dipindahkan dari APK ke source (belum dites di perangkat).
+- **v0.59.1**: panel media dan blur landscape; kredit @aarsyah dipulihkan.
 - **v0.59.0**: header hilang saat daftar digulir; warna tombol rotasi kembali normal.
 - **v0.58.0**: kartu koneksi 3 besar + 4 kecil, tombol Fokus, warna ikon; pengaman anti-crash pulih sendiri.
 - **v0.57.0**: strip status bar ikut gelap; baris status gaya iOS di panel.
