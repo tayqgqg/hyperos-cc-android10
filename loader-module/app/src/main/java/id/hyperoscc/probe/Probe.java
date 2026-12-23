@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 final class Probe {
     static final String TAG = "HyperCC";
-    static final String VERSION = "0.59.9";
+    static final String VERSION = "0.59.10";
     static final int KEEP_REPORTS = 20;
     static final String MODULE_PKG = "id.hyperoscc.probe";
     static final String[] PLUGIN_PATHS = {
@@ -72,6 +72,7 @@ final class Probe {
     private synchronized void line(String s) {
         lastLog = System.currentTimeMillis();
         out.append(s).append('\n');
+        if (out.length() > 600000) out.delete(100000, 300000); // keep the start and the newest lines
         Log.i(TAG, s);
         try { XposedBridge.log("HyperCC| " + s); } catch (Throwable ignored) {}
     }
@@ -277,7 +278,7 @@ final class Probe {
     /** Each run gets its own file (hypercc_probe_<stamp>.txt); hypercc_probe.txt is always a copy of the latest. Keeps the newest KEEP_REPORTS. */
     private synchronized String snapshot() { return out.toString(); }
 
-    private void write(Context ctx) {
+    private synchronized void write(Context ctx) {
         File dir = ctx.getFilesDir();
         // v0.25: SystemUI restarted after the part B crash and the next (skipped) run overwrote hypercc_probe.txt. A run without part B now writes hypercc_probe_noB.txt.
         final String snap = snapshot();

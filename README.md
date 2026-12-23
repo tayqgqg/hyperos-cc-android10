@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.9, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.10, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -21,7 +21,8 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v12 | Pilihan animasi buka (v0.59.6) | Ya (semua animasi sama) |
 | v13 | Animasi plugin dimatikan (v0.59.7) | Ya (ikon pesawat berkedip) |
 | v14 | Bawaan = animasi plugin, perbaikan kedipan (v0.59.8) | Belum |
-| v15 | Animasi pegas fisika, mengikuti kecepatan jari (v0.59.9) | Belum |
+| v15 | Animasi pegas fisika, mengikuti kecepatan jari (v0.59.9) | Ya (patah-patah) |
+| v16 | Log tidak lagi menahan animasi (v0.59.10) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -60,6 +61,11 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.10 (APK v16)**: perbaikan patah-patah (belum dites di perangkat)
+  - Penyebab yang ditemukan di kode: setiap baris log menulis ulang seluruh file log (ratusan KB, dua file) di thread utama. Sekarang ditulis di latar belakang, digabung tiap 1,5 detik. Baris crash tetap ditulis langsung.
+  - Ukuran log di memori dibatasi.
+  - Dump tampilan hanya pada 2 kali buka pertama.
+  - Pemanggilan refleksi per frame di-cache.
 - **v0.59.9 (APK v15)**: (belum dites di perangkat)
   - Lepas jari: buka, tutup, dan batal memakai pegas yang meneruskan kecepatan jari, bukan durasi/kurva tetap.
   - Selama ditahan, kontrol mengikuti jari lebih rapat.

@@ -30,6 +30,23 @@ import java.util.concurrent.TimeUnit;
 final class Stage4 {
     static final String PLUGIN_PKG = "miui.systemui.plugin";
 
+    private static android.os.Handler io;
+    private static final java.util.concurrent.atomic.AtomicBoolean flushPending = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static synchronized android.os.Handler io() {
+        if (io == null) {
+            android.os.HandlerThread t = new android.os.HandlerThread("hypercc-log", android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            t.start();
+            io = new android.os.Handler(t.getLooper());
+        }
+        return io;
+    }
+
+    private static void flushLater(final Runnable flush) {
+        if (!flushPending.compareAndSet(false, true)) return;
+        io().postDelayed(new Runnable() { @Override public void run() { flushPending.set(false); flush.run(); } }, 1500);
+    }
+
     private final Contract.Sink out;
     private final Runnable flush;
 
@@ -290,7 +307,13 @@ final class Stage4 {
             } catch (Throwable t) { out.line("cannot create sentinel, skipping part B: " + chain(t)); return; }
             // From here on every line is flushed to disk at once (the process may die at any moment), and an uncaught exception is recorded before SystemUI goes down.
             final Contract.Sink bout = new Contract.Sink() {
-                @Override public void line(String s) { out.line(s); flush.run(); }
+                @Override public void line(String s) {
+                    out.line(s);
+                    // v0.59.10: rewriting the whole log (hundreds of KB, twice) on the main thread for every line stalled frames.
+                    // Crash lines are still written at once; the rest goes to disk in the background, batched.
+                    if (s.startsWith("UNCAUGHT") || s.startsWith("DEATH") || s.startsWith("MAINGUARD")) flush.run();
+                    else flushLater(flush);
+                }
             };
             final Thread.UncaughtExceptionHandler prevHandler = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {

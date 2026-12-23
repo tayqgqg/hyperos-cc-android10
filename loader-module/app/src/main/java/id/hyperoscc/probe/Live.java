@@ -160,18 +160,18 @@ final class Live {
         }
         // The plugin hides its own root while attaching (v0.37 log: vis=8); show again and ask it to animate in.
         // Named inner class instead of anonymous Runnables: javac 17 (CI) crashes with an internal NPE (TransTypes.visitMethodDef) on the anonymous classes that used to be here.
-        h.postDelayed(new TreeDump(opens), 1500);
+        if (opens <= 2) h.postDelayed(new TreeDump(opens), 1500); // v0.59.10: diagnostics only for the first opens
         long[] delays = { 0, 60, 200, 500, 1200 };
         for (int i = 0; i < delays.length; i++) h.postDelayed(new Task(Task.FORCE_VISIBLE, opens), delays[i]);
         h.postDelayed(new Task(Task.SHOW_PANEL, opens), drag ? 0 : 80);
         h.post(new BlurSync(opens));
         for (int delay : new int[] { 150, 700, 1800 }) h.postDelayed(new Task(Task.ROUND, opens), delay);
-        for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
+        if (opens <= 2) for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
         for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
         if (openStyle != OpenAnim.PLUGIN) h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 150); // without its animation the plugin must be EXPANDED early
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
-        h.postDelayed(new Task(Task.DUMP, opens), 3500);
+        if (opens <= 2) h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
         h.postDelayed(new Task(Task.SYNC, opens), 250);
         fingerDown = drag; // the finger is still on the trigger window: the watchdog must not close the panel
@@ -1063,9 +1063,17 @@ final class Live {
     private java.lang.reflect.Method blurRatioMethod;
 
     /** The plugin cannot draw its own blur on Android 10 (BackgroundBlurDrawable) but it still computes the ratio: 0 closed .. 1 open, 0 while a slider is held. */
+    private java.lang.reflect.Method controllerMethod;
+
+    /** Asked twice per frame by BlurSync: look the method up once. */
+    private Object expandController() throws Exception {
+        if (controllerMethod == null || !controllerMethod.getDeclaringClass().isInstance(content)) controllerMethod = content.getClass().getMethod("getExpandController");
+        return controllerMethod.invoke(content);
+    }
+
     private float blurRatio() {
         try {
-            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            Object ec = expandController();
             if (ec == null) return -1f;
             if (blurRatioMethod == null || !blurRatioMethod.getDeclaringClass().isInstance(ec)) blurRatioMethod = ec.getClass().getMethod("getBlurRatio");
             return ((Number) blurRatioMethod.invoke(ec)).floatValue();
@@ -1077,7 +1085,7 @@ final class Live {
     /** 1 while the plugin wants the panel shown, 0 once it starts closing (log: Appearance=false, ExpandHeight=0), -1 unknown. */
     private int appearance() {
         try {
-            Object ec = content.getClass().getMethod("getExpandController").invoke(content);
+            Object ec = expandController();
             if (ec == null) return -1;
             if (appearanceMethod == null || !appearanceMethod.getDeclaringClass().isInstance(ec)) appearanceMethod = ec.getClass().getMethod("getAppearance");
             return Boolean.TRUE.equals(appearanceMethod.invoke(ec)) ? 1 : 0;
