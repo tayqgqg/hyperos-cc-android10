@@ -34,9 +34,11 @@ final class EqView extends View {
                 anim.setDuration(900);
                 anim.setRepeatCount(ValueAnimator.INFINITE);
                 anim.setInterpolator(new LinearInterpolator());
-                anim.addUpdateListener(a -> {
-                    phase = (Float) a.getAnimatedValue();
-                    invalidate();
+                anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                    @Override public void onAnimationUpdate(ValueAnimator a) {
+                        phase = (Float) a.getAnimatedValue();
+                        invalidate();
+                    }
                 });
             }
             if (!anim.isRunning()) anim.start();

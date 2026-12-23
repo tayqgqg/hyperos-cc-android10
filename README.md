@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.0, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.4, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -15,6 +15,8 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v6 | Panel lama tidak bisa dibuka lagi | Belum |
 | v7 | Tulisan "Modified by @aarsyah" di bawah tombol Edit, membuka Telegram | Ya (membuka chat / Saved Messages) |
 | v8 | Link diganti supaya membuka profil Telegram | Belum |
+| v9 | Perbaikan volume, tile lebar, landscape, ekspor/impor (v0.59.3) | Ya (aman) |
+| v10 | Animasi buka/tutup dan panel diperhalus (v0.59.4) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -53,7 +55,12 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
-- **v0.59.3**: volume dan kecerahan tidak lagi berubah sendiri saat panel dibuka; hanya geseran atau ketukan di slider yang diteruskan ke sistem (belum dites di perangkat).
+- **v0.59.4 (APK v10)**: animasi dibuat lebih halus, mengikuti video acuan (belum dites di perangkat).
+  - Buka/tutup: latar blur dulu, lalu seluruh kontrol membesar/mengecil bersama dari satu titik (dulu jatuh per baris).
+  - Gerakan memakai pegas tanpa pantulan, jadi tidak tersentak saat jari dilepas. Jendela baru dibuang setelah animasi tutup selesai.
+  - Blur latar diperbarui mengikuti frame layar, bukan timer 16 ms.
+  - Panel tahan-lama (gaya "Bawaan") dan panel volume memakai pegas; panel tahan-lama dan konektivitas sekarang menutup dengan memudar.
+- **v0.59.3 (APK v9)**: volume dan kecerahan tidak lagi berubah sendiri saat panel dibuka; hanya geseran atau ketukan di slider yang diteruskan ke sistem (dites di perangkat, aman).
 - **v0.59.2**: kapsul Fokus hanya menutupi kartu DND (tidak lagi tile lebar lain) dan disembunyikan di mode edit; header jam disembunyikan di landscape; ekspor/impor/atur ulang semua setelan dan perbaikan pita gelap dipindahkan dari APK ke source (belum dites di perangkat).
 - **v0.59.1**: panel media dan blur landscape; kredit @aarsyah dipulihkan.
 - **v0.59.0**: header hilang saat daftar digulir; warna tombol rotasi kembali normal.

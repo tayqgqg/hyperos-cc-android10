@@ -126,7 +126,7 @@ final class Live {
             closeAnimating = false;
             cancelProgressAnim();
             cascade = !flag("nocascade");
-            shownP = 0f;
+            shownP = 0f; shownV = 0f;
             root.setAlpha(1f); root.setTranslationY(0f); root.setLayerType(View.LAYER_TYPE_NONE, null);
             if (!cascade) view.setTransitionAlpha(1f);
             else view.setTransitionAlpha(0f);
@@ -582,11 +582,12 @@ final class Live {
         root.setTranslationY(-(1f - progress) * 0.12f * sysui.getResources().getDisplayMetrics().heightPixels); // v0.39.39: close = open in reverse, same 12% slide
     }
 
-    // v0.39.54: cascade open/close (reference video): blur first, then the items drop into place from the top row down.
-    // shownP chases progress with a limited speed, so a fast flick still plays the whole cascade. Items are moved with
-    // setAnimationMatrix / setTransitionAlpha, which the plugin's own animators do not touch. Disable with files/hypercc_nocascade.
+    // v0.59.4: zoom open/close (reference video): blur first, then the whole grid grows from one point while it fades in.
+    // shownP follows progress on a critically damped spring, so speed stays continuous when the finger lets go.
+    // Items are moved with setAnimationMatrix / setTransitionAlpha, which the plugin's own animators do not touch.
+    // Disable with files/hypercc_nocascade.
     private boolean cascade, cascadeRunning;
-    private float shownP;
+    private float shownP, shownV;
     private long cascadeAt;
     private final android.graphics.Matrix cascadeMatrix = new android.graphics.Matrix();
     private final Runnable cascadeFrame = new Runnable() {
@@ -594,13 +595,16 @@ final class Live {
             cascadeRunning = false;
             if (root == null || !cascade) return;
             long now = android.os.SystemClock.uptimeMillis();
-            float dt = Math.max(1f, Math.min(34f, now - cascadeAt));
+            float dt = Math.max(1f, Math.min(34f, now - cascadeAt)) / 1000f;
             cascadeAt = now;
-            float diff = progress - shownP;
-            float max = dt / (diff > 0f ? 420f : 220f); // full open takes at least 420 ms, full close 220 ms
-            float step = diff * (1f - (float) Math.exp(-dt / 45f));
-            if (Math.abs(diff) > 0.02f) step = Math.signum(diff) * Math.min(max, Math.max(Math.abs(step), max * 0.6f));
-            shownP = Math.abs(diff) < 0.004f ? progress : shownP + step;
+            float w = fingerDown ? 32f : progress < shownP ? 24f : 15f; // tight under the finger, quick close, soft open
+            for (float left = dt; left > 0f; left -= 0.004f) {
+                float step = Math.min(left, 0.004f);
+                shownV += (w * w * (progress - shownP) - 2f * w * shownV) * step;
+                shownP += shownV * step;
+            }
+            if (Math.abs(progress - shownP) < 0.003f && Math.abs(shownV) < 0.05f) { shownP = progress; shownV = 0f; }
+            shownP = unit(shownP);
             applyCascade(shownP);
             if (shownP != progress || (shownP < 1f && added)) startCascadeFrame();
         }
@@ -618,37 +622,32 @@ final class Live {
         view.setTransitionAlpha(backdropStage(p));
         android.graphics.drawable.Drawable bg = root.getBackground();
         if (bg != null && p < 1f) bg.setAlpha(Math.round(backdropStage(p) * 255f));
-        cascadeItems(view, p);
+        cascadeItems(view, 0f, 0f, p);
     }
 
-    private void cascadeItems(View v, float p) {
+    /** x, y: where v sits inside the plugin view, from layout positions only. */
+    private void cascadeItems(View v, float x, float y, float p) {
         if (!(v instanceof ViewGroup)) return;
         ViewGroup g = (ViewGroup) v;
-        if (v.getClass().getSimpleName().contains("RecyclerView")) {
-            int[] at = new int[2];
-            v.getLocationOnScreen(at);
-            for (int i = 0; i < g.getChildCount(); i++) { View c = g.getChildAt(i); cascadeItem(c, at[1] + c.getTop(), p); }
-            return;
-        }
+        boolean list = v.getClass().getSimpleName().contains("RecyclerView");
         for (int i = 0; i < g.getChildCount(); i++) {
             View c = g.getChildAt(i);
-            if ("hypercc_header".equals(c.getTag())) cascadeItem(c, 0, p);
-            else cascadeItems(c, p);
+            float cx = x + c.getLeft() - g.getScrollX(), cy = y + c.getTop() - g.getScrollY();
+            if (list || "hypercc_header".equals(c.getTag())) cascadeItem(c, cx, cy, p);
+            else cascadeItems(c, cx, cy, p);
         }
     }
 
-    private void cascadeItem(View c, int top, float p) {
+    private void cascadeItem(View c, float x, float y, float p) {
         if (p >= 0.999f) { c.setAnimationMatrix(null); c.setTransitionAlpha(1f); return; }
         android.util.DisplayMetrics dm = sysui.getResources().getDisplayMetrics();
-        float start = 0.18f + 0.42f * unit(top / (float) dm.heightPixels);
-        float q = unit((p - start) / 0.40f);
-        float t = q - 1f, e = 1f + t * t * (2.4f * t + 1.4f); // ease out with a small overshoot
-        float scale = 0.80f + 0.20f * e;
+        float q = unit((p - 0.2f) / 0.8f); // the backdrop is mostly there before the items show
+        float scale = 0.76f + 0.24f * q;
         cascadeMatrix.reset();
-        cascadeMatrix.postScale(scale, scale, c.getWidth() / 2f, c.getHeight() / 2f);
-        cascadeMatrix.postTranslate(0f, -(1f - e) * 48f * dm.density);
+        // one shared pivot for all items: they move together, like one sheet
+        cascadeMatrix.postScale(scale, scale, dm.widthPixels / 2f - x, dm.heightPixels * 0.22f - y);
         c.setAnimationMatrix(cascadeMatrix);
-        c.setTransitionAlpha(unit(q * 1.8f));
+        c.setTransitionAlpha(unit(q * 1.5f));
     }
 
     private void cancelProgressAnim() {
@@ -919,8 +918,13 @@ final class Live {
         if (cascade) ms = Math.max(ms, 260L); // let the items finish leaving before the window is removed
         final int no = opens;
         out.line("CLOSE reverse-open started (" + why + "), progress " + progress + " -> 0 in " + ms + " ms");
-        animateProgress(0f, ms, ip, new Runnable() {
+        final Runnable finish = new Runnable() {
+            private long waitFrom;
             @Override public void run() {
+                if (!closeAnimating) return; // the close was cancelled while waiting
+                long now = android.os.SystemClock.uptimeMillis();
+                if (waitFrom == 0) waitFrom = now;
+                if (cascade && no == opens && root != null && shownP > 0.03f && now - waitFrom < 400) { root.postOnAnimation(this); return; }
                 closeAnimating = false;
                 closeViaPlugin = false;
                 closeMode = false;
@@ -933,7 +937,8 @@ final class Live {
                     if (!shown) out.line("CLOSE verify: window attached=" + rootAttached() + " added=" + added);
                 } }, 700);
             }
-        });
+        };
+        animateProgress(0f, ms, ip, finish);
     }
 
     private boolean closeAnimEnabled() {
@@ -1076,7 +1081,7 @@ final class Live {
                     Header.frame(out, topItem, scrollFade);
                 }
             } catch (Throwable ignored) { }
-            h.postDelayed(this, 16);
+            root.postOnAnimation(this); // one update per display frame
         }
     }
 
@@ -1754,11 +1759,20 @@ final class Live {
             } catch (Throwable t) { out.line("CONNECT FAILED: " + Stage4.chain(t)); return false; }
         }
 
-        void closeConnect() {
+        void closeConnect() { closeConnect(false); }
+
+        /** now = false: the panel fades and shrinks away before it is removed. */
+        private void closeConnect(boolean now) {
             if (connect == null) return;
-            FrameLayout old = connect;
+            final FrameLayout old = connect;
             connect = null;
-            removeView(old);
+            if (now || !old.isAttachedToWindow()) removeView(old);
+            else {
+                View column = old.getChildCount() > 0 ? old.getChildAt(0) : null;
+                if (column != null) column.animate().scaleX(0.88f).scaleY(0.88f).setDuration(170)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
+                old.animate().alpha(0f).setDuration(170).withEndAction(new Runnable() { @Override public void run() { removeView(old); } });
+            }
             if (card != null) card.reload();
         }
 
@@ -1771,7 +1785,7 @@ final class Live {
         }
 
         /** Remove the large player at once (the panel window is going away). */
-        void dropExpanded() { closeConnect(); if (expanded != null) expanded.remove(); }
+        void dropExpanded() { closeConnect(true); if (expanded != null) expanded.remove(); }
 
         @Override protected void onDetachedFromWindow() {
             longPress.stop();

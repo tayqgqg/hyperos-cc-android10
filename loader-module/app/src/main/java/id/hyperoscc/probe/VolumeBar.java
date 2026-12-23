@@ -62,7 +62,7 @@ final class VolumeBar extends View {
             target = -1;
             window().updateViewLayout(VolumeBar.this, params());
             setAlpha(0f); setScaleX(0.9f); setScaleY(0.9f);
-            animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start();
+            animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(PopAnim.spring()).start();
             later(5000);
         }
     };
