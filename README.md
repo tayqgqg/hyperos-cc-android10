@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.11, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.12, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -24,6 +24,7 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v15 | Animasi pegas fisika, mengikuti kecepatan jari (v0.59.9) | Ya (patah-patah) |
 | v16 | Log tidak lagi menahan animasi (v0.59.10) | Belum |
 | v17 | Perbaikan kapsul Fokus ganda (v0.59.11) | Belum |
+| v18 | Kerja per frame dikurangi (v0.59.12) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -62,6 +63,11 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.12 (APK v18)**: patah-patah, berdasarkan `gfxinfo framestats` panel (median 22 ms, 90% di bawah 65 ms) (belum dites di perangkat)
+  - Pencarian field tile di-cache; sebelumnya melempar banyak exception berkali-kali per detik.
+  - Cek file penanda, mode edit, dan daftar yang digulir tidak lagi diulang tiap frame.
+  - Pencarian ulang kartu ditunda selama animasi berjalan.
+  - Tile yang memudar tidak lagi digambar ke buffer terpisah (beban GPU).
 - **v0.59.11 (APK v17)**: (belum dites di perangkat)
   - Kapsul Fokus ganda di belakang kartu konektivitas: kapsul sekarang hanya satu objek selama proses hidup, dan tidak menggambar apa pun kalau tidak sedang menutupi kartu DND. Penyebab pasti belum terbukti.
   - Log `STYLE capsule` mencatat posisi kartu yang ditutupi, untuk melacak kalau masih muncul.

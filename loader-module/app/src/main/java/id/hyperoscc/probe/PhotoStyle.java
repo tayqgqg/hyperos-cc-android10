@@ -53,7 +53,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
             // edit mode shows the plugin's own card, so the remove badge and resize handle stay usable
             if (label == null) label = dndLabel();
             candidates = 0;
-            attach(live.editingNow() ? null : find(plugin));
+            if (host == null || !host.isAttachedToWindow() || !live.moving()) attach(live.editingNow() ? null : find(plugin));
             if (observer == null || !observer.isAlive()) {
                 observer = root.getViewTreeObserver();
                 observer.addOnPreDrawListener(this);

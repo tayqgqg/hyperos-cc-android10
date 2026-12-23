@@ -127,18 +127,27 @@ final class LongPress implements Runnable {
     }
 
     /** Tile and card views keep the last QSTile.State in a field "state"; its spec names the tile. */
+    /** v0.59.12: "state" field per view class. Looking it up threw several NoSuchFieldExceptions for every view, many times a second. */
+    private static final java.util.HashMap<Class<?>, java.lang.reflect.Field> STATE = new java.util.HashMap<Class<?>, java.lang.reflect.Field>();
+
     static String specOf(View v) {
-        for (Class<?> c = v.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
-            try {
-                java.lang.reflect.Field f = c.getDeclaredField("state");
-                f.setAccessible(true);
-                Object state = f.get(v);
-                Object spec = state == null ? null : state.getClass().getField("spec").get(state);
-                return spec == null ? null : spec.toString();
-            } catch (NoSuchFieldException ignored) {
-            } catch (Throwable t) { return null; }
+        Class<?> type = v.getClass();
+        if (!STATE.containsKey(type)) {
+            java.lang.reflect.Field found = null;
+            for (Class<?> c = type; c != null && c != View.class && found == null; c = c.getSuperclass()) {
+                try { found = c.getDeclaredField("state"); found.setAccessible(true); }
+                catch (NoSuchFieldException ignored) { }
+                catch (Throwable t) { break; }
+            }
+            STATE.put(type, found);
         }
-        return null;
+        java.lang.reflect.Field f = STATE.get(type);
+        if (f == null) return null;
+        try {
+            Object state = f.get(v);
+            Object spec = state == null ? null : state.getClass().getField("spec").get(state);
+            return spec == null ? null : spec.toString();
+        } catch (Throwable t) { return null; }
     }
 
     /**

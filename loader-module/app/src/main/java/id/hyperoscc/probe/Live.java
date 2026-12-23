@@ -37,7 +37,20 @@ final class Live {
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean shown;
     boolean panelShown() { return shown; }
-    boolean editingNow() { return shown && editing(); }
+    boolean editingNow() { return shown && editingThisFrame(); }
+
+    private long editingAt = -1;
+    private boolean editingCached;
+
+    /** v0.59.12: the edit check walks the whole view tree; once per frame is enough for drawing. */
+    private boolean editingThisFrame() {
+        long frame = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (frame != editingAt) { editingAt = frame; editingCached = editing(); }
+        return editingCached;
+    }
+
+    /** True while the open or close animation is running; background rescans wait for it. */
+    boolean moving() { return cascade && (shownP != progress || shownV != 0f) || closeAnimating; }
 
     /** v0.59.2: no clock header in landscape, the screen is only about 1080 px tall and the grid was cut off. */
     private boolean headerOn() {
@@ -67,7 +80,16 @@ final class Live {
     }
 
     /** True when the marker file files/hypercc_<name> exists (see README, "Penanda"). */
-    private boolean flag(String name) { return new File(filesDir, "hypercc_" + name).exists(); }
+    private boolean flag(String name) {
+        // v0.59.12: asked several times per frame; look at the file system at most once a second per marker
+        long now = android.os.SystemClock.uptimeMillis();
+        long[] c = flags.get(name);
+        if (c == null) flags.put(name, c = new long[] { -1000, 0 });
+        if (now - c[0] >= 1000) { c[0] = now; c[1] = new File(filesDir, "hypercc_" + name).exists() ? 1 : 0; }
+        return c[1] == 1;
+    }
+
+    private final java.util.HashMap<String, long[]> flags = new java.util.HashMap<String, long[]>();
 
     /** Main thread only. Never throws. */
     static void start(Context sysui, File filesDir, Contract.Sink out, Object content, View view, ClassLoader plugin) {
@@ -360,15 +382,20 @@ final class Live {
     private float scrollFade = 1f;
 
     /** v0.59.0: the header belongs to the top of the list: remember the highest item and fade the header once the list is scrolled. */
+    private View scrollList;
+
     private void trackScroll() {
         topItem = null;
         scrollFade = 1f;
         if (sliderBars.isEmpty()) return;
         Object list = sliderBars.get(0).getParent();
+        // v0.59.12: climbing to the list threw an exception per ancestor on every frame; remember which one it was
+        if (scrollList != null && scrollList.isAttachedToWindow()) list = scrollList;
         while (list instanceof View) {
             try {
                 list.getClass().getMethod("getAdapter");
                 int offset = (Integer) list.getClass().getMethod("computeVerticalScrollOffset").invoke(list);
+                scrollList = (View) list;
                 float d = sysui.getResources().getDisplayMetrics().density;
                 scrollFade = Math.max(0f, 1f - offset / (24f * d));
                 ViewGroup items = (ViewGroup) list;
@@ -600,7 +627,8 @@ final class Live {
     private final java.util.WeakHashMap<View, Boolean> moved = new java.util.WeakHashMap<View, Boolean>();
 
     private void clearMoved() {
-        for (View v : new java.util.ArrayList<View>(moved.keySet())) { v.setAnimationMatrix(null); v.setTransitionAlpha(1f); }
+        for (View v : new java.util.ArrayList<View>(moved.keySet())) { v.setAnimationMatrix(null); v.setTransitionAlpha(1f); v.forceHasOverlappingRendering(true); }
+        view.forceHasOverlappingRendering(true);
         moved.clear();
     }
     private long cascadeAt;
@@ -638,6 +666,8 @@ final class Live {
     private static float backdropStage(float p) { return unit(p / 0.35f); }
 
     private void applyCascade(float p) {
+        // v0.59.12: without this every faded tile, and the whole panel, is first drawn into its own offscreen buffer
+        view.forceHasOverlappingRendering(p >= 1f);
         view.setTransitionAlpha(backdropStage(p));
         android.graphics.drawable.Drawable bg = root.getBackground();
         if (bg != null && p < 1f) bg.setAlpha(Math.round(backdropStage(p) * 255f));
@@ -670,11 +700,13 @@ final class Live {
         if (over != null) {
             over.setAnimationMatrix(cascadeMatrix);
             over.setTransitionAlpha(alpha);
+            over.forceHasOverlappingRendering(false);
             moved.put(over, Boolean.TRUE);
             return;
         }
         c.setAnimationMatrix(cascadeMatrix);
         c.setTransitionAlpha(alpha);
+        c.forceHasOverlappingRendering(false);
         moved.put(c, Boolean.TRUE);
     }
 
@@ -1648,7 +1680,7 @@ final class Live {
 
         private void placeCard() {
             if (cardHost == null || cardParent == null || card == null) return;
-            boolean edit = editing();
+            boolean edit = editingThisFrame();
             int w = cardHost.getWidth(), h = cardHost.getHeight(), left = cardHost.getLeft(), top = cardHost.getTop();
             if (card.getWidth() != w || card.getHeight() != h) card.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
             card.layout(left, top, left + w, top + h);
@@ -1685,7 +1717,7 @@ final class Live {
 
         private final class CardSync implements Runnable {
             @Override public void run() {
-                try { syncCard(); }
+                try { if (cardHost == null || !cardHost.isAttachedToWindow() || !moving()) syncCard(); }
                 catch (Throwable t) { out.line("GROUP FAILED: " + Stage4.chain(t)); return; }
                 postDelayed(this, 120);
             }
