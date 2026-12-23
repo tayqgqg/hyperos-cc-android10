@@ -169,6 +169,7 @@ final class Live {
         for (int delay : new int[] { 2000, 4000 }) h.postDelayed(new Task(Task.LISTS, opens), delay);
         long[] st = { 300, 900, 1800, 2800, 5000 };
         for (int i = 0; i < st.length; i++) h.postDelayed(new Task(Task.STATE, opens), st[i]);
+        h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 150); // without its animation the plugin must be EXPANDED early
         h.postDelayed(new Task(Task.FORCE_EXPAND, opens), 1600);
         h.postDelayed(new Task(Task.DUMP, opens), 3500);
         h.postDelayed(new Task(Task.REPORT, opens), 3000);
@@ -277,7 +278,8 @@ final class Live {
                 try { view.setVisibility(View.VISIBLE); view.setAlpha(1f); } catch (Throwable ignored) { }
             } else if (what == SHOW_PANEL) {
                 // v0.39.47: a finger-driven open needs the panel EXPANDED at once, then the drag lowers it through the plugin
-                call("showPanel", !(dragOpen && pluginOpenEnabled()) && !flag("noanim"), true);
+                // v0.59.7: never let the plugin animate. Its own spread (about 1 s) covered every style in "Animasi buka", so they all looked alike.
+                call("showPanel", flag("pluginanim"), true);
             } else if (openNo != opens) {
                 return;
             } else if (what == LISTS) {
@@ -610,7 +612,7 @@ final class Live {
             long now = android.os.SystemClock.uptimeMillis();
             float dt = Math.max(1f, Math.min(34f, now - cascadeAt)) / 1000f;
             cascadeAt = now;
-            float w = fingerDown ? 32f : progress < shownP ? 24f : OpenAnim.SPEED[openStyle]; // tight under the finger, quick close
+            float w = progress < shownP ? 24f : OpenAnim.SPEED[openStyle]; // opening keeps the style's pace, so a fast flick still shows it
             for (float left = dt; left > 0f; left -= 0.004f) {
                 float step = Math.min(left, 0.004f);
                 shownV += (w * w * (progress - shownP) - 2f * w * shownV) * step;
@@ -1093,7 +1095,9 @@ final class Live {
                     seenAppearance = true;
                     if (closeAnimating && closeViaPlugin) { cancelProgressAnim(); closeAnimating = false; closeMode = false; Header.setClosing(false); animateProgress(1f, 120, null); }
                 } else if (ap == 0 && seenAppearance && !closeAnimating && progress >= 0.99f && !openDragging && !closeDragging && !fingerDown && closeAnimEnabled()) { // v0.39.44: not while the finger is down (a slow swipe made the plugin collapse first)
-                    closeAnimated("plugin Appearance=false");
+                    // v0.59.7: a tap on empty space makes the plugin collapse with its own animation. Put it straight back and close in our style.
+                    if (cascade && !flag("pluginanim")) { call("showPanel", false, true); closeAnimated("collapse, own style"); }
+                    else closeAnimated("plugin Appearance=false");
                 }
             } catch (Throwable ignored) { }
             try {

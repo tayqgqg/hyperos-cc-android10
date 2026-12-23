@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.6, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.7, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -18,7 +18,8 @@ Modul sekarang juga bisa ditanam langsung ke `MiuiSystemUI.apk`, sehingga tidak 
 | v9 | Perbaikan volume, tile lebar, landscape, ekspor/impor (v0.59.3) | Ya (aman) |
 | v10 | Animasi buka/tutup dan panel diperhalus (v0.59.4) | Ya (tile berantakan) |
 | v11 | Tile dirapikan, animasi gaya HyperOS (v0.59.5) | Belum |
-| v12 | Pilihan animasi buka (v0.59.6) | Belum |
+| v12 | Pilihan animasi buka (v0.59.6) | Ya (semua animasi sama) |
+| v13 | Animasi plugin dimatikan (v0.59.7) | Belum |
 
 APK hasil jadi **tidak disimpan di repo ini**. Source di repo adalah modul probe sebelum ditanam: pemuat di APK, patch panel lama, dan tulisan kredit **belum ada di source**.
 
@@ -57,6 +58,7 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.7 (APK v13)**: diperbaiki: semua pilihan "Animasi buka" terlihat sama karena animasi bawaan plugin masih berjalan. Animasi plugin dimatikan saat buka dan saat tutup lewat ketukan (belum dites di perangkat).
 - **v0.59.6 (APK v12)**: saklar "Animasi buka gaya HyperOS" diganti pilihan **Animasi buka**: Bawaan, iOS, OxygenOS, One UI, HyperOS, Pixel, Tanpa animasi (belum dites di perangkat).
 - **v0.59.5 (APK v11)**: (belum dites di perangkat)
   - Diperbaiki: tile di panel dan bagian System toggles mengecil, bergeser, atau tumpang tindih karena sisa animasi buka/tutup.
