@@ -45,9 +45,13 @@ final class ExpandedMedia extends FrameLayout {
         setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { dismiss(); } });
 
         int sw = c.getResources().getDisplayMetrics().widthPixels, sh = c.getResources().getDisplayMetrics().heightPixels;
-        int side = Math.min(Math.round(sw * 0.71f) - dp(32), sh - dp(370));
+        boolean land = sw > sh; // landscape: cover on the left, controls on the right
+        int side = land ? Math.min(Math.round(sw * 0.30f), sh - dp(96))
+                : Math.min(Math.round(sw * 0.71f) - dp(32), sh - dp(370));
+        int colW = land ? Math.min(dp(320), sw - side - dp(96)) : 0;
         box = new LinearLayout(c);
-        box.setOrientation(LinearLayout.VERTICAL);
+        box.setOrientation(land ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        box.setGravity(land ? Gravity.CENTER_VERTICAL : Gravity.TOP);
         box.setPadding(dp(16), dp(16), dp(16), dp(16));
         box.setBackground(round(0xD91C1C1E, 32));
         box.setClickable(true); // taps inside do not close
@@ -58,6 +62,14 @@ final class ExpandedMedia extends FrameLayout {
         cover.setClipToOutline(true);
         cover.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { media.launchPlayer(); } });
         box.addView(cover, side, side);
+        LinearLayout col = box;
+        if (land) {
+            col = new LinearLayout(c);
+            col.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(colW, -2);
+            cp.leftMargin = dp(16);
+            box.addView(col, cp);
+        }
 
         LinearLayout head = row();
         LinearLayout names = new LinearLayout(c);
@@ -71,7 +83,7 @@ final class ExpandedMedia extends FrameLayout {
         more.setPadding(dp(12), 0, 0, 0);
         more.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { media.openOutput(); } });
         head.addView(more);
-        box.addView(head, space(14));
+        col.addView(head, space(14));
 
         seek = bar(1000);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -84,13 +96,13 @@ final class ExpandedMedia extends FrameLayout {
                 if (len > 0) mc.getTransportControls().seekTo(len * s.getProgress() / 1000);
             }
         });
-        box.addView(seek, space(8));
+        col.addView(seek, space(8));
         LinearLayout times = row();
         at = text(11, 0x88FFFFFF); left = text(11, 0x88FFFFFF);
         left.setGravity(Gravity.END);
         times.addView(at, new LinearLayout.LayoutParams(0, -2, 1));
         times.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
-        box.addView(times, space(0));
+        col.addView(times, space(0));
 
         LinearLayout keys = row();
         play = new Glyph(c, 0);
@@ -102,7 +114,7 @@ final class ExpandedMedia extends FrameLayout {
             } });
             keys.addView(g, new LinearLayout.LayoutParams(0, dp(56), 1));
         }
-        box.addView(keys, space(8));
+        col.addView(keys, space(8));
 
         volume = bar(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -114,7 +126,7 @@ final class ExpandedMedia extends FrameLayout {
         vol.addView(new Glyph(c, 2), dp(18), dp(28));
         vol.addView(volume, new LinearLayout.LayoutParams(0, -2, 1));
         vol.addView(new Glyph(c, 3), dp(18), dp(28));
-        box.addView(vol, space(8));
+        col.addView(vol, space(8));
 
         TextView output = text(13, 0xDDFFFFFF);
         String name = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name");
@@ -124,9 +136,9 @@ final class ExpandedMedia extends FrameLayout {
         output.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { media.openOutput(); } });
         LinearLayout.LayoutParams pill = new LinearLayout.LayoutParams(-2, -2);
         pill.gravity = Gravity.CENTER_HORIZONTAL; pill.topMargin = dp(12);
-        box.addView(output, pill);
+        col.addView(output, pill);
 
-        addView(box, new LayoutParams(side + dp(32), -2, Gravity.CENTER));
+        addView(box, new LayoutParams(land ? side + colW + dp(48) : side + dp(32), -2, Gravity.CENTER));
         box.setAlpha(0f);
         refresh();
         postDelayed(tick, 500);

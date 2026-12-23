@@ -94,6 +94,7 @@ final class Live {
 
     /** drag = the panel follows the finger of the trigger swipe (v0.39.31): no plugin animation, our window root fades and slides instead. */
     private void show(String why, boolean drag) {
+        Credit.install(this, view);
         if (shown) return;
         removeNow(); // the previous close may still be waiting to remove the window
         if (keyguardBlocksOpen()) { out.line("LIVE open ignored (keyguard locked)"); return; }
@@ -377,16 +378,22 @@ final class Live {
         try {
             long t0 = System.currentTimeMillis();
             android.view.Display d = wm.getDefaultDisplay();
-            if (d.getRotation() != android.view.Surface.ROTATION_0) return; // portrait only for now
+            int rot = d.getRotation();
             android.graphics.Point size = new android.graphics.Point();
             d.getRealSize(size);
             int w = size.x / 8, hh = size.y / 8;
+            boolean side = rot == android.view.Surface.ROTATION_90 || rot == android.view.Surface.ROTATION_270;
             android.graphics.Bitmap shot = (android.graphics.Bitmap) Class.forName("android.view.SurfaceControl")
                     .getMethod("screenshot", android.graphics.Rect.class, int.class, int.class, int.class)
-                    .invoke(null, new android.graphics.Rect(), w, hh, 0);
+                    .invoke(null, new android.graphics.Rect(), side ? hh : w, side ? w : hh, 0); // natural (portrait) orientation
             if (shot == null) { out.line("BLUR screenshot returned null"); return; }
             android.graphics.Bitmap soft = shot.copy(android.graphics.Bitmap.Config.ARGB_8888, true); // the shot is a hardware bitmap
             int[] px = new int[w * hh], tmp = new int[w * hh];
+            if (rot != android.view.Surface.ROTATION_0) { // turn the shot to match the screen, as Android 10's own screenshot does
+                android.graphics.Matrix turn = new android.graphics.Matrix();
+                turn.postRotate(rot == android.view.Surface.ROTATION_90 ? 270 : rot == android.view.Surface.ROTATION_180 ? 180 : 90);
+                soft = android.graphics.Bitmap.createBitmap(soft, 0, 0, soft.getWidth(), soft.getHeight(), turn, true);
+            }
             soft = android.graphics.Bitmap.createScaledBitmap(soft, w, hh, true); // in case the shot came back in another size
             soft.getPixels(px, 0, w, 0, 0, w, hh);
             for (int pass = 0; pass < 3; pass++) {
