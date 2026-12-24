@@ -71,6 +71,9 @@ final class Live {
     void closeForPill() { hide("pill settings"); }
     private boolean added;
     private View trigger;
+    // v0.59.22: the launcher's pull down on the home screen feeds the same listener as the trigger window
+    View.OnTouchListener pull;
+    boolean homeDrag;
     private int opens;
     private LiveRoot root;
     private int touchLogged;
@@ -127,6 +130,19 @@ final class Live {
 
     // ------------------------------------------------------------------ open / close
 
+    /** v0.59.22: one event of a pull that started on the home screen; main thread. */
+    void homePull(MotionEvent e) {
+        int act = e.getActionMasked();
+        if (act == MotionEvent.ACTION_DOWN) homeDrag = true;
+        if (pull != null) pull.onTouch(trigger, e);
+        if (act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL) return;
+        homeDrag = false;
+        if (root == null || !(root.getLayoutParams() instanceof WindowManager.LayoutParams)) return;
+        WindowManager.LayoutParams lp = (WindowManager.LayoutParams) root.getLayoutParams();
+        lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        try { wm.updateViewLayout(root, lp); } catch (Throwable ignored) { }
+    }
+
     private void show(String why) { show(why, false); }
 
     /** drag = the panel follows the finger of the trigger swipe (v0.39.31): no plugin animation, our window root fades and slides instead. */
@@ -171,6 +187,7 @@ final class Live {
                     | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT);
             lp.setTitle("HyperCCPanel");
             FullScreen.apply(sysui, wm, lp); // v0.59.21
+            if (homeDrag) lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
             // v0.56.0: let the backdrop reach behind the status bar on notched screens; the padding keeps the contents where they were.
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             android.view.DisplayCutout cutout = wm.getDefaultDisplay().getCutout();
@@ -548,7 +565,7 @@ final class Live {
             int sw = sysui.getResources().getDisplayMetrics().widthPixels;
             final int slop = ViewConfiguration.get(sysui).getScaledTouchSlop();
             trigger = new View(sysui);
-            trigger.setOnTouchListener(new View.OnTouchListener() {
+            trigger.setOnTouchListener(pull = new View.OnTouchListener() {
                 float downX, downY; boolean fired;
                 android.view.VelocityTracker vt;
                 @Override public boolean onTouch(View v, MotionEvent e) {
@@ -595,6 +612,7 @@ final class Live {
             lp.gravity = Gravity.TOP | Gravity.RIGHT;
             lp.setTitle("HyperCCTrigger");
             wm.addView(trigger, lp);
+            HomeSwipe.install(this, sysui, h, out);
             out.line("LIVE trigger window added: " + (sw / 2) + "x" + sbh + " top-right");
         } catch (Throwable t) { out.line("LIVE trigger FAILED: " + Stage4.chain(t)); }
     }

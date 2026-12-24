@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.21, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.22, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,6 +69,9 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.22**: panel kanan bisa ditarik dari layar home (belum dites di perangkat)
+  - Usap ke bawah di paruh kanan home membuka panel dan mengikuti jari. Paruh kiri tetap membuka notifikasi.
+  - Sentuhan diambil dari `onStatusBarMotionEvent` yang dikirim MiuiHome ke SystemUI.
 - **v0.59.21**: panel tidak lagi terpangkas di bawah saat "Hide full screen indicator" dimatikan (belum dites di perangkat)
   - Jendela panel, menu daya, dan volume yang diperbesar memakai ukuran layar penuh saat gestur layar penuh aktif. Mode tombol navigasi tidak berubah.
 - **v0.59.20**: perbaiki glitch saat kartu media dibuka dan ditutup (belum dites di perangkat)
