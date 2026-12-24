@@ -1793,23 +1793,39 @@ final class Live {
          */
         private View findHost(View root) {
             best = null; bestArea = 0; seen = "";
-            String label = null;
-            try {
-                Object tile = GroupCard.tile(sysui, GroupCard.HOST);
-                Object l = tile == null ? null : GroupCard.value(Tiles.method(tile.getClass(), "getState").invoke(tile), "label");
-                if (l != null) label = l.toString();
-            } catch (Throwable ignored) { }
-            scanHost(root, label);
+            scanHost(root, hostLabel());
             if (!seen.equals(lastSeen)) { lastSeen = seen; out.line("GROUP candidates:" + seen); }
             return best;
         }
 
-        private void scanHost(View v, String label) {
-            if (v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.05f) return;
-            boolean match = GroupCard.HOST.equals(LongPress.specOf(v))
+        private String hostLabel() {
+            try {
+                Object tile = GroupCard.tile(sysui, GroupCard.HOST);
+                Object l = tile == null ? null : GroupCard.value(Tiles.method(tile.getClass(), "getState").invoke(tile), "label");
+                if (l != null) return l.toString();
+            } catch (Throwable ignored) { }
+            return null;
+        }
+
+        private boolean isHost(View v, String label) {
+            return GroupCard.HOST.equals(LongPress.specOf(v))
                 || (v.getClass().getSimpleName().equals("CCNewTileCardView") && label != null && label.equals(firstLabel(v, 0)))
                 || (v instanceof ViewGroup && v.getClass().getSimpleName().endsWith("ItemView") && hasText((ViewGroup) v, label));
-            if (match) {
+        }
+
+        /** True while the view, or something it sits in, is hidden or faded out. */
+        private boolean faded(View v) {
+            while (v != null) {
+                if (v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.05f) return true;
+                if (v == view || !(v.getParent() instanceof View)) return false;
+                v = (View) v.getParent();
+            }
+            return false;
+        }
+
+        private void scanHost(View v, String label) {
+            if (v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.05f) return;
+            if (isHost(v, label)) {
                 android.graphics.Rect r = new android.graphics.Rect();
                 long area = v.getGlobalVisibleRect(r) ? (long) r.width() * r.height() : 0;
                 seen += " " + v.getClass().getSimpleName() + " " + v.getWidth() + "x" + v.getHeight() + (area > 0 ? "" : " (hidden)");
@@ -1903,6 +1919,10 @@ final class Live {
 
         private void syncCard() throws Exception {
                     View host = flag("nogroup") ? null : findHost(view);
+                    // v0.59.29: a slider drag fades the tiles out. Letting go of the card then showed the plain
+                    // "Airplane mode" tile while they faded back in, so keep the card on its faded host.
+                    if (host != cardHost && cardHost != null && !flag("nogroup") && cardHost.isAttachedToWindow()
+                            && cardHost.getParent() == cardParent && faded(cardHost) && isHost(cardHost, hostLabel())) host = cardHost;
                     if (host != cardHost) {
                         if (cardParent != null) cardParent.getOverlay().remove(card);
                         if (cardHost != null) cardHost.setTransitionAlpha(1f);
