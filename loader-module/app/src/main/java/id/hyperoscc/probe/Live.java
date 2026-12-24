@@ -230,6 +230,7 @@ final class Live {
             statusView = Gallery.topMode() == 0 && headerOn() ? Header.statusRow(sysui) : null;
             headerHeight();
             if (statusView != null) root.addView(statusView, statusParams());
+            Fonts.apply(root);
             applyBackdrop(); // before addView, so the panel is not in the picture
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, 2014 /* TYPE_STATUS_BAR_PANEL */,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -1422,6 +1423,10 @@ final class Live {
             super(c);
             longPress = new LongPress(c, h, out, this, this);
             slop = ViewConfiguration.get(c).getScaledTouchSlop();
+            // v0.59.25: tiles and popups are added and rebound later; give each new text the font
+            getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                @Override public void onGlobalLayout() { Fonts.apply(LiveRoot.this); }
+            });
         }
 
         /** v0.59.21: the explicit full screen size has to follow a rotation. */

@@ -195,7 +195,7 @@ final class PhotoStyle extends View implements Runnable, ViewTreeObserver.OnPreD
 
         String text = on ? "Aktif" : "Fokus";
         paint.setColor(Color.WHITE);
-        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        paint.setTypeface(Fonts.or(Typeface.create("sans-serif-medium", Typeface.BOLD)));
         paint.setTextSize(h * 0.21f);
         float left = h * 0.93f;
         canvas.drawText(text, left, y + paint.getTextSize() * 0.35f, paint);

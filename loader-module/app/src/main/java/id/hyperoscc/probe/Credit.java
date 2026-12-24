@@ -65,7 +65,7 @@ final class Credit implements Runnable, View.OnClickListener, ViewTreeObserver.O
         t.setText(s);
         t.setTextColor(0xFFFFFFFF);
         t.setTextSize(14f);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(Fonts.or(Typeface.DEFAULT_BOLD));
         t.setGravity(Gravity.CENTER);
         t.setPadding(40, 40, 40, 40);
         t.setTag("hcc_credit");

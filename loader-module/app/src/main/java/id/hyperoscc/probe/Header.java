@@ -89,7 +89,7 @@ final class Header {
         time.setFormat12Hour("h:mm");
         time.setTextColor(Color.WHITE);
         time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 38);
-        time.setTypeface(Typeface.DEFAULT_BOLD);
+        time.setTypeface(Fonts.or(Typeface.DEFAULT_BOLD));
         time.setIncludeFontPadding(false);
         left.addView(time);
 
@@ -242,7 +242,7 @@ final class Header {
         t.setText(text);
         t.setTextColor(Color.WHITE);
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(Fonts.or(Typeface.create("sans-serif-medium", Typeface.NORMAL)));
         t.setIncludeFontPadding(false);
         return t;
     }
@@ -393,7 +393,7 @@ final class Header {
 
             // percentage (and bolt) inside: dark over the fill, white over the empty part
             String t = String.valueOf(level);
-            paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            paint.setTypeface(Fonts.or(Typeface.create("sans-serif-medium", Typeface.BOLD)));
             paint.setTextSize(10.5f * d);
             paint.setTextAlign(android.graphics.Paint.Align.CENTER);
             float boltSpace = charging ? 4.5f * d : 0f;
@@ -449,7 +449,7 @@ final class Header {
 
             // number: dark where the fill is, white elsewhere
             String t = String.valueOf(level);
-            paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            paint.setTypeface(Fonts.or(Typeface.create("sans-serif-medium", Typeface.BOLD)));
             paint.setTextSize(10.5f * d);
             paint.setTextAlign(android.graphics.Paint.Align.CENTER);
             float ty = top + bodyH / 2f - (paint.descent() + paint.ascent()) / 2f;

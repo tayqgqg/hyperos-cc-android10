@@ -43,7 +43,7 @@ final class PowerMenu extends View {
 
     private PowerMenu(Context c) {
         super(c);
-        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTypeface(Fonts.or(Typeface.create("sans-serif-medium", Typeface.NORMAL)));
         opened = SystemClock.uptimeMillis();
     }
 

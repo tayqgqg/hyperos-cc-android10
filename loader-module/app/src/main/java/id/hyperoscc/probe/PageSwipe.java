@@ -191,7 +191,12 @@ final class PageSwipe extends XC_MethodHook {
         } else {
             restore(gone);
             live.pageClose();
-            if (!had || !expanded(gone)) statusBarService("expandNotificationsPanel");
+            // v0.59.25: instantExpand can leave the shade blurred but without cards. Coming from the panel,
+            // close it and open it again the normal way.
+            if (!fromShade) {
+                if (had) { dump(gone); call(gone, "instantCollapse"); }
+                statusBarService("expandNotificationsPanel");
+            } else if (!had || !expanded(gone)) statusBarService("expandNotificationsPanel");
             verifyShade(had ? gone : null);
         }
     }
@@ -210,7 +215,29 @@ final class PageSwipe extends XC_MethodHook {
                 restore(v);
                 if (v.getVisibility() != View.VISIBLE || !expanded(v)) statusBarService("expandNotificationsPanel");
             }
-        }, 300);
+        }, 600);
+    }
+
+    /** v0.59.25: what the shade holds right after the swipe, to find out why it can be empty. */
+    private void dump(View v) {
+        try {
+            out.line("PAGE dump shade expanded=" + expanded(v) + " height=" + call(v, "getExpandedHeight") + " " + state(v));
+            if (!(v instanceof ViewGroup)) return;
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = g.getChildAt(i);
+                out.line("PAGE dump  " + c.getClass().getSimpleName() + " " + state(c));
+                if (c instanceof ViewGroup) for (int j = 0; j < ((ViewGroup) c).getChildCount(); j++) {
+                    View d = ((ViewGroup) c).getChildAt(j);
+                    out.line("PAGE dump    " + d.getClass().getSimpleName() + " " + state(d));
+                }
+            }
+        } catch (Throwable e) { out.line("PAGE dump FAILED: " + e); }
+    }
+
+    private static String state(View v) {
+        return "vis=" + v.getVisibility() + " a=" + v.getAlpha() + " ta=" + v.getTransitionAlpha() + " tx=" + v.getTranslationX()
+            + " y=" + v.getY() + " h=" + v.getHeight();
     }
 
     private void restore(View v) {
