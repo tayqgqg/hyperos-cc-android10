@@ -59,6 +59,7 @@ final class PageSwipe extends XC_MethodHook {
                 if (live.panelShown() || live.keyguardBlocksOpen()) return;
                 window = (View) param.thisObject;
                 shade = find(window, "NotificationPanelView");
+                if (shade != null && Boolean.TRUE.equals(call(shade, "isFullyCollapsed"))) live.keepClean();
                 downX = e.getRawX(); downY = e.getRawY();
                 armed = shade != null && expanded(shade) && !busy(shade, (int) downX, (int) downY);
                 if (armed) track(e);
@@ -190,8 +191,26 @@ final class PageSwipe extends XC_MethodHook {
         } else {
             restore(gone);
             live.pageClose();
-            if (!had) statusBarService("expandNotificationsPanel");
+            if (!had || !expanded(gone)) statusBarService("expandNotificationsPanel");
+            verifyShade(had ? gone : null);
         }
+    }
+
+    /** v0.59.24: shortly after returning, make sure the notifications are really on screen. */
+    private void verifyShade(final View known) {
+        final View host = window != null ? window : statusWindow();
+        if (host == null) return;
+        host.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (active || live.panelShown()) return;
+                View v = known != null ? known : find(host, "NotificationPanelView");
+                if (v == null) return;
+                out.line("PAGE shade check: expanded=" + expanded(v) + " tx=" + v.getTranslationX() + " alpha=" + v.getAlpha()
+                    + " transition=" + v.getTransitionAlpha() + " vis=" + v.getVisibility());
+                restore(v);
+                if (v.getVisibility() != View.VISIBLE || !expanded(v)) statusBarService("expandNotificationsPanel");
+            }
+        }, 300);
     }
 
     private void restore(View v) {

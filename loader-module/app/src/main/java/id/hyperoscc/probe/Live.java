@@ -497,6 +497,30 @@ final class Live {
         return p;
     }
 
+    // v0.59.24: a screenshot taken while the shade is open has the notification cards in it. Keep one from just before it opened.
+    private android.graphics.Bitmap clean;
+    private int cleanRot;
+
+    void keepClean() {
+        if (flag("noblur")) return;
+        try {
+            clean = grab();
+            cleanRot = wm.getDefaultDisplay().getRotation();
+        } catch (Throwable t) { clean = null; out.line("BLUR clean shot FAILED: " + Stage4.chain(t)); }
+    }
+
+    private android.graphics.Bitmap grab() throws Exception {
+        android.view.Display d = wm.getDefaultDisplay();
+        int rot = d.getRotation();
+        android.graphics.Point size = new android.graphics.Point();
+        d.getRealSize(size);
+        int w = size.x / 8, hh = size.y / 8;
+        boolean side = rot == android.view.Surface.ROTATION_90 || rot == android.view.Surface.ROTATION_270;
+        return (android.graphics.Bitmap) Class.forName("android.view.SurfaceControl")
+                .getMethod("screenshot", android.graphics.Rect.class, int.class, int.class, int.class)
+                .invoke(null, new android.graphics.Rect(), side ? hh : w, side ? w : hh, 0); // natural (portrait) orientation
+    }
+
     // v0.39.18: Android 10 has no window blur. Take one screenshot as the panel opens, blur a small copy and put it behind the plugin view
     // (which already dims by 40%). The picture does not move while the panel is open. Disable with files/hypercc_noblur.
     private void applyBackdrop() {
@@ -509,11 +533,14 @@ final class Live {
             android.graphics.Point size = new android.graphics.Point();
             d.getRealSize(size);
             int w = size.x / 8, hh = size.y / 8;
-            boolean side = rot == android.view.Surface.ROTATION_90 || rot == android.view.Surface.ROTATION_270;
-            android.graphics.Bitmap shot = (android.graphics.Bitmap) Class.forName("android.view.SurfaceControl")
-                    .getMethod("screenshot", android.graphics.Rect.class, int.class, int.class, int.class)
-                    .invoke(null, new android.graphics.Rect(), side ? hh : w, side ? w : hh, 0); // natural (portrait) orientation
-            if (shot == null) { out.line("BLUR screenshot returned null"); return; }
+            android.graphics.Bitmap shot = sideOpen ? (rot == cleanRot ? clean : null) : grab();
+            if (shot == null) {
+                out.line("BLUR no " + (sideOpen ? "clean " : "") + "screenshot, plain dim");
+                android.graphics.drawable.ColorDrawable dim = new android.graphics.drawable.ColorDrawable(0xB0101014);
+                dim.setAlpha(0);
+                root.setBackground(dim);
+                return;
+            }
             android.graphics.Bitmap soft = shot.copy(android.graphics.Bitmap.Config.ARGB_8888, true); // the shot is a hardware bitmap
             int[] px = new int[w * hh], tmp = new int[w * hh];
             if (rot != android.view.Surface.ROTATION_0) { // turn the shot to match the screen, as Android 10's own screenshot does
