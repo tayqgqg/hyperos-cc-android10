@@ -73,6 +73,55 @@ final class Live {
     private View trigger;
     // v0.59.22: the launcher's pull down on the home screen feeds the same listener as the trigger window
     View.OnTouchListener pull;
+    // v0.59.23: sideways swipe between the shade and the panel
+    private PageSwipe page;
+    private boolean sideOpen;
+    private float pageT = 1f;
+
+    boolean pageOpen() {
+        sideOpen = true;
+        try { show("sideways swipe"); } finally { sideOpen = false; }
+        if (shown) pageHold();
+        return shown;
+    }
+
+    boolean pageCanLeave() {
+        return shown && progress >= 0.99f && !closeAnimating && !closeDragging && !openDragging
+            && root != null && root.connect == null && root.expanded == null && !editing();
+    }
+
+    void pageHold() { fingerDown = true; }
+
+    void pageFrame(float t, float x) {
+        pageT = t;
+        if (root == null) return;
+        root.pageX = x;
+        view.setTransitionAlpha(0.4f + 0.6f * t);
+        android.graphics.drawable.Drawable dim = view.getBackground();
+        if (dim != null) dim.setAlpha(Math.round(255f * t));
+        android.graphics.drawable.Drawable bg = root.getBackground();
+        if (bg != null) bg.setAlpha(Math.round(Math.max(0f, Math.min(1f, blurRatio())) * 2.55f * Gallery.blur() * t));
+        root.invalidate();
+    }
+
+    /** The panel stayed: back to the normal open and close style. */
+    void pageStay() {
+        pageFrame(1f, 0f);
+        fingerDown = false;
+        openStyle = Gallery.openStyle();
+        cascade = !flag("noanimopen");
+        shownP = 1f; shownV = 0f;
+    }
+
+    /** The shade is back: our window goes away at once, it is already off screen. */
+    void pageClose() {
+        fingerDown = false;
+        if (!shown) return;
+        shown = false;
+        call("hidePanel", false, true);
+        removeNow();
+    }
+
     boolean homeDrag;
     private int opens;
     private LiveRoot root;
@@ -166,8 +215,8 @@ final class Live {
             closeMode = false;
             closeAnimating = false;
             cancelProgressAnim();
-            cascade = !flag("noanimopen");
-            openStyle = Gallery.openStyle();
+            cascade = !sideOpen && !flag("noanimopen");
+            openStyle = sideOpen ? OpenAnim.NONE : Gallery.openStyle();
             out.line("OPEN animation " + OpenAnim.NAMES[openStyle]);
             clearMoved();
             shownP = 0f; shownV = 0f;
@@ -367,7 +416,7 @@ final class Live {
      * Reflection on purpose: host-shims defines a top-level android.app.KeyguardManager$KeyguardLockedStateListener, and merely naming the
      * type KeyguardManager in source made javac 17 (CI) crash with an internal NPE in TransTypes (v0.39 build failure). Do not name it here.
      */
-    private boolean keyguardBlocksOpen() {
+    boolean keyguardBlocksOpen() {
         boolean locked = false;
         try {
             Object km = sysui.getSystemService(Context.KEYGUARD_SERVICE);
@@ -390,7 +439,14 @@ final class Live {
     }
 
     private void removeNow() {
-        if (root != null) root.dropExpanded();
+        if (page != null) page.reset();
+        pageT = 1f;
+        if (root != null) {
+            root.pageX = 0f;
+            android.graphics.drawable.Drawable dim = view.getBackground();
+            if (dim != null) dim.setAlpha(255);
+            root.dropExpanded();
+        }
         if (!added && !rootAttached()) return; // v0.39.55: `added` can disagree with the window manager; trust the view
         clearMoved(); // the plugin view is reused at the next open
         try { wm.removeViewImmediate(root != null ? root : view); } catch (Throwable t) { out.line("LIVE remove FAILED: " + Stage4.chain(t)); }
@@ -613,6 +669,7 @@ final class Live {
             lp.setTitle("HyperCCTrigger");
             wm.addView(trigger, lp);
             HomeSwipe.install(this, sysui, h, out);
+            if (page == null) { page = new PageSwipe(this, sysui, out); page.install(); }
             out.line("LIVE trigger window added: " + (sw / 2) + "x" + sbh + " top-right");
         } catch (Throwable t) { out.line("LIVE trigger FAILED: " + Stage4.chain(t)); }
     }
@@ -1160,10 +1217,10 @@ final class Live {
             try {
                 android.graphics.drawable.Drawable d = root.getBackground();
                 float r = blurRatio();
-                if (r >= 0f && root != null) root.shade(cascade && shownP < 1f ? backdropStage(shownP) : r);
+                if (r >= 0f && root != null) root.shade((cascade && shownP < 1f ? backdropStage(shownP) : r) * pageT);
                 if (d != null && r >= 0f) {
                     if (cascade && shownP < 1f) r = backdropStage(shownP);
-                    int a = Math.round(Math.max(0f, Math.min(1f, r)) * 2.55f * Gallery.blur());
+                    int a = Math.round(Math.max(0f, Math.min(1f, r)) * 2.55f * Gallery.blur() * pageT);
                     if (a != last) { last = a; d.setAlpha(a); }
                 }
             } catch (Throwable ignored) { }
@@ -1497,6 +1554,25 @@ final class Live {
             return true;
         }
 
+        float pageX;
+
+        private boolean sideTaking;
+
+        /** v0.59.23: swipe right leaves for the notification shade. */
+        private boolean sideDrag(MotionEvent e) {
+            boolean take = page.panelTouch(this, e);
+            if (take && !sideTaking) {
+                longPress.stop();
+                cArmed = false;
+                MotionEvent c = MotionEvent.obtain(e);
+                c.setAction(MotionEvent.ACTION_CANCEL);
+                cancelTouch(c);
+                c.recycle();
+            }
+            sideTaking = take && e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
+            return take;
+        }
+
         @Override public void cancelTouch(MotionEvent cancel) {
             try { super.dispatchTouchEvent(cancel); } catch (Throwable t) { out.line("LIVE cancel FAILED: " + Stage4.chain(t)); }
         }
@@ -1581,7 +1657,10 @@ final class Live {
             }
             scrim.setColor(a << 24);
             canvas.drawRect(0, 0, getWidth(), bottom, scrim);
+            int saved = canvas.save();
+            canvas.translate(pageX, 0f); // v0.59.23: the page swipe moves the content, not the backdrop
             super.dispatchDraw(canvas);
+            canvas.restoreToCount(saved);
         }
 
         void addRail() {
@@ -1975,6 +2054,7 @@ final class Live {
             try { noteSliderTouch(e); } catch (Throwable ignored) { }
             if (act == MotionEvent.ACTION_DOWN) { fingerDown = true; userTouched = true; }
             else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) fingerDown = false;
+            try { if (page != null && expanded == null && sideDrag(e)) return true; } catch (Throwable t) { out.line("PAGE touch FAILED: " + Stage4.chain(t)); }
             try { if (closeDrag(e)) return true; } catch (Throwable t) { cTaking = false; out.line("DRAG close FAILED: " + Stage4.chain(t)); }
             try { if (longPress.onTouch(e)) return true; } catch (Throwable t) { out.line("LONGPRESS touch FAILED: " + Stage4.chain(t)); }
             try { r = super.dispatchTouchEvent(e); } catch (Throwable t) { out.line("LIVE touch dispatch FAILED: " + Stage4.chain(t)); }

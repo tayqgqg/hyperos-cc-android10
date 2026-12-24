@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.22, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.23, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,6 +69,10 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.23**: geser ke samping antara notifikasi dan panel kanan (belum dites di perangkat)
+  - Di notifikasi, geser ke kiri di area kosong membuka panel kanan. Di panel, geser ke kanan kembali ke notifikasi.
+  - Kedua halaman mengikuti jari, latar memudar, dan lepas jari diselesaikan dengan pegas sesuai kecepatan.
+  - Geser pada kartu notifikasi tetap untuk menghapusnya.
 - **v0.59.22**: panel kanan bisa ditarik dari layar home (belum dites di perangkat)
   - Usap ke bawah di paruh kanan home membuka panel dan mengikuti jari. Paruh kiri tetap membuka notifikasi.
   - Sentuhan diambil dari `onStatusBarMotionEvent` yang dikirim MiuiHome ke SystemUI.
@@ -82,95 +86,6 @@ Belum dibuat: UI membulat, bagian Modul.
   - Sebelumnya semua pilihan terlihat sama: kartu hanya membesar, yang beda cuma kecepatan dan pantulan.
   - iOS tumbuh dari kanan atas, OxygenOS meluncur dari atas, One UI naik dari bawah, HyperOS merenggang dari atas, Pixel pudar dengan letupan kecil, Tanpa animasi langsung muncul.
   - Bawaan tetap membesar dari kartu.
-- **v0.59.18 (APK v24)**: popup kartu media mengikuti setelan **Animasi buka** (belum dites di perangkat)
-  - iOS, OxygenOS, One UI, HyperOS, dan Pixel memakai kecepatan dan pantulan masing-masing; Tanpa animasi langsung muncul; Bawaan tidak berubah.
-- **v0.59.17 (APK v23)**: popup kartu media
-  - Ketuk atau tahan kartu media: kartu membesar di tempat menjadi popup; sampul, judul, dan tombol bergerak dari posisinya di kartu, tile lain memudar.
-  - Ketuk di luar popup atau tombol kembali mengecilkannya lagi ke kartu (sebelumnya ketuk di luar menutup seluruh panel).
-  - Geser ke atas dan ikon ♫ tetap membuka halaman pemutar seperti sebelumnya.
-- **v0.59.16 (APK v22)**: tile Fokus (belum dites di perangkat)
-  - Di mode edit judulnya tetap "Fokus", tidak berubah menjadi "DND".
-  - Sekali ketuk membuka panel Fokus (Jangan Ganggu, Tidur, Senyap, Pengaturan Fokus), sama seperti tahan lama.
-- **v0.59.15 (APK v21)**: pil notifikasi tidak lagi menampilkan sekilas pil musik "Pratinjau pil" saat menutup atau muncul tanpa musik (belum dites di perangkat)
-- **v0.59.14 (APK v20)**: menu daya diperluas di mode landscape (belum dites di perangkat)
-  - Baris tidak lagi bertumpuk: ukuran tombol mengikuti tinggi layar dan menu diletakkan di tengah.
-  - Latar blur sekarang juga dibuat di landscape.
-  - Tampilan portrait tidak berubah.
-- **v0.59.13 (APK v19)**: patah-patah saat panel dibuka (belum dites di perangkat)
-  - Dari `gfxinfo framestats` yang sama (diambil sebelum v0.59.12): frame awal buka tertahan sekitar 0,2 detik (86, 115, dan 109 ms). Penyebabnya belum diketahui.
-  - Dump diagnostik (`TREE`, `LIVE state`, `LIVE obj`, `LIVE report`) sekarang mati secara bawaan. Waktunya (1,5 dan 3 detik setelah buka) cocok dengan kelompok frame lambat. Nyalakan lagi dengan penanda `hypercc_diag`.
-  - Baris log baru `SLOW showPanel/measure/layout/overlays N ms` untuk langkah yang lebih dari 16 ms, untuk mencari penyebab jeda awal.
-- **v0.59.12 (APK v18)**: patah-patah, berdasarkan `gfxinfo framestats` panel (median 10,8 ms, 90% di bawah 21,5 ms; angka 22/65 ms yang sebelumnya tertulis di sini salah) (belum dites di perangkat)
-  - Pencarian field tile di-cache; sebelumnya melempar banyak exception berkali-kali per detik.
-  - Cek file penanda, mode edit, dan daftar yang digulir tidak lagi diulang tiap frame.
-  - Pencarian ulang kartu ditunda selama animasi berjalan.
-  - Tile yang memudar tidak lagi digambar ke buffer terpisah (beban GPU).
-- **v0.59.11 (APK v17)**: (belum dites di perangkat)
-  - Kapsul Fokus ganda di belakang kartu konektivitas: kapsul sekarang hanya satu objek selama proses hidup, dan tidak menggambar apa pun kalau tidak sedang menutupi kartu DND. Penyebab pasti belum terbukti.
-  - Log `STYLE capsule` mencatat posisi kartu yang ditutupi, untuk melacak kalau masih muncul.
-- **v0.59.10 (APK v16)**: perbaikan patah-patah (belum dites di perangkat)
-  - Penyebab yang ditemukan di kode: setiap baris log menulis ulang seluruh file log (ratusan KB, dua file) di thread utama. Sekarang ditulis di latar belakang, digabung tiap 1,5 detik. Baris crash tetap ditulis langsung.
-  - Ukuran log di memori dibatasi.
-  - Dump tampilan hanya pada 2 kali buka pertama.
-  - Pemanggilan refleksi per frame di-cache.
-- **v0.59.9 (APK v15)**: (belum dites di perangkat)
-  - Lepas jari: buka, tutup, dan batal memakai pegas yang meneruskan kecepatan jari, bukan durasi/kurva tetap.
-  - Selama ditahan, kontrol mengikuti jari lebih rapat.
-  - iOS, OxygenOS, One UI, HyperOS, Pixel memakai pegas fisika sendiri (kecepatan dan pantulan berbeda), terinspirasi karakter gerak tiap OS, bukan mesin aslinya.
-  - Panel tahan-lama memakai pegas yang sama per gaya.
-  - Langkah animasi mengikuti waktu vsync supaya lebih rata.
-  - "Bawaan": animasi tile plugin tidak diubah; hanya gerak saat jari dilepas yang ikut diperbarui.
-- **v0.59.8 (APK v14)**: (belum dites di perangkat)
-  - "Animasi buka: Bawaan" memakai lagi animasi asli plugin. Pilihan lain tidak berubah.
-  - Diperbaiki: ikon Mode Pesawat dan kartu DND asli sempat terlihat saat panel digeser cepat.
-  - Diperbaiki: kapsul Fokus tertinggal sendirian di layar saat panel ditutup.
-- **v0.59.7 (APK v13)**: diperbaiki: semua pilihan "Animasi buka" terlihat sama karena animasi bawaan plugin masih berjalan. Animasi plugin dimatikan saat buka dan saat tutup lewat ketukan (belum dites di perangkat).
-- **v0.59.6 (APK v12)**: saklar "Animasi buka gaya HyperOS" diganti pilihan **Animasi buka**: Bawaan, iOS, OxygenOS, One UI, HyperOS, Pixel, Tanpa animasi (belum dites di perangkat).
-- **v0.59.5 (APK v11)**: (belum dites di perangkat)
-  - Diperbaiki: tile di panel dan bagian System toggles mengecil, bergeser, atau tumpang tindih karena sisa animasi buka/tutup.
-  - Setelan "Animasi pembukaan bawaan" diganti "Animasi buka gaya HyperOS": baris kontrol menyebar dari atas. Mati = zoom seperti v0.59.4.
-  - Kartu konektivitas ikut bergerak bersama animasi.
-- **v0.59.4 (APK v10)**: animasi dibuat lebih halus, mengikuti video acuan (belum dites di perangkat).
-  - Buka/tutup: latar blur dulu, lalu seluruh kontrol membesar/mengecil bersama dari satu titik (dulu jatuh per baris).
-  - Gerakan memakai pegas tanpa pantulan, jadi tidak tersentak saat jari dilepas. Jendela baru dibuang setelah animasi tutup selesai.
-  - Blur latar diperbarui mengikuti frame layar, bukan timer 16 ms.
-  - Panel tahan-lama (gaya "Bawaan") dan panel volume memakai pegas; panel tahan-lama dan konektivitas sekarang menutup dengan memudar.
-- **v0.59.3 (APK v9)**: volume dan kecerahan tidak lagi berubah sendiri saat panel dibuka; hanya geseran atau ketukan di slider yang diteruskan ke sistem (dites di perangkat, aman).
-- **v0.59.2**: kapsul Fokus hanya menutupi kartu DND (tidak lagi tile lebar lain) dan disembunyikan di mode edit; header jam disembunyikan di landscape; ekspor/impor/atur ulang semua setelan dan perbaikan pita gelap dipindahkan dari APK ke source (belum dites di perangkat).
-- **v0.59.1**: panel media dan blur landscape; kredit @aarsyah dipulihkan.
-- **v0.59.0**: header hilang saat daftar digulir; warna tombol rotasi kembali normal.
-- **v0.58.0**: kartu koneksi 3 besar + 4 kecil, tombol Fokus, warna ikon; pengaman anti-crash pulih sendiri.
-- **v0.57.0**: strip status bar ikut gelap; baris status gaya iOS di panel.
-- **v0.56.0**: latar panel menutup area status bar di layar bernotch.
-- **v0.55.0**: animasi, latar blur, dan ikon menu daya disamakan dengan video acuan.
-- **v0.54.0**: menu geser menggantikan menu daya MIUI lewat tombol power.
-- **v0.53.0**: pencatat menu daya di Sistem Android (hanya mencatat).
-- **v0.52.0**: Menu daya diperluas; panel volume dinaikkan sedikit (belum dites di perangkat).
-- **v0.51.0**: panel volume pindah ke kanan dan bisa dibesarkan (belum dites di perangkat).
-- **v0.50.0**: Panel volume iOS; perbaikan header yang tetap tampil; "Tombol atas" jadi "Header" (belum dites di perangkat).
-- **v0.49.0**: saklar hijau untuk setelan Aktif/Mati di Kustomisasi (belum dites di perangkat).
-- **v0.48.0**: setelan berpilihan tampil sebagai daftar bercentang; posisi Tombol atas (belum dites di perangkat).
-- **v0.47.0**: Ikon iOS dan pilihan animasi tahan tile (belum dites di perangkat).
-- **v0.45.0**: Animasi goyang dan Animasi pembukaan bawaan; setelan Tombol atas diperbaiki (belum dites di perangkat).
-- **v0.44.0**: bagian Kustomisasi (buram latar, ekspor/impor/atur ulang tata letak).
-- **v0.43.0**: ikon tile sistem di Cari Kontrol; pinggiran putih kartu konektivitas di mode edit diperbaiki.
-- **v0.42.0**: lembar Cari Kontrol di mode edit.
-- **v0.41.0**: pengaturan pil musik di panel; pil notifikasi menyala secara bawaan.
-- **v0.39.96 - v0.40.0**: pil musik (MusicIsland) digabung ke modul.
-- **v0.39.95**: slider dan kartu DND berbentuk kapsul (belum di-compile/dites).\n- **v0.39.94**: warna latar pemutar besar sedikit lebih hidup dan lebih terang (belum di-compile/dites).\n- **v0.39.93**: latar blur di sekeliling pemutar besar mengikuti warna sampul album; kartunya tetap gelap (belum di-compile/dites).
-- **v0.39.84**: tampilan kartu konektivitas disamakan dengan kartu media (latar gelap transparan); view bawaan plugin disembunyikan di luar mode edit (belum dites di perangkat).
-- **v0.39.83**: tahan kartu 2x2 di mode edit untuk menggeser; modul memanggil `ItemTouchHelper.startDrag` dan menulis `GROUP drag` ke log (belum dites di perangkat).
-- **v0.39.82**: kartu konektivitas juga dipasang di tampilan 2x2 (`CCNewTileCardView`), dengan empat lingkaran seperti ukuran 1x1; sudut kartu disesuaikan (belum dites di perangkat).
-- **v0.39.81**: kartu menempel pada tampilan Mode Pesawat terbesar yang terlihat, dan log menulis `GROUP candidates:`. Ukuran 2x2 masih tampil sebagai tile bawaan.
-- **v0.39.80**: kartu konektivitas 2x2 di grid (belum dites di perangkat). Ketuk lingkaran untuk menyalakan/mematikan, ketuk bagian lain untuk membesarkan, ketuk di mode edit untuk memilih isinya. Menggantikan pemicu tahan lama di v0.39.79.
-- **v0.39.79**: panel konektivitas besar.
-- **v0.39.78**: tombol ✓ keluar dari mode edit lewat `MainPanelModeController.changeMode`.
-- **v0.39.77**: controller mode edit diambil dari pembungkus Lazy. ✓ belum bisa menutup mode edit.
-- **v0.39.76**: tombol ✓ tidak lagi hilang setelah panel dibuka ulang; tahan lama di mode edit tidak membuka detail tile.
-- **v0.39.75**: tombol ✓ di mode edit; header jam dan baterai mati secara default; jarak atas 302 px menjadi 150 px.
-- **v0.39.74**: perbaikan tombol Edit yang tidak bisa ditekan (`ClassCastException` pada tile yang dipulihkan).
-- **v0.39.73**: tile yang ditambahkan dibuat ulang setelah SystemUI di-restart.
-- **v0.39.72**: urutan dan penghapusan tile disimpan setelah restart.
 
 ## Keterbatasan
 
