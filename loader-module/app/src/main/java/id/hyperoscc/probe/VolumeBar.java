@@ -81,6 +81,7 @@ final class VolumeBar extends View {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(expanded ? -1 : Math.round(46 * d), expanded ? -1 : Math.round(274 * d), 2020,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
+        if (expanded) FullScreen.apply(getContext(), window(), lp);
         if (!expanded) {
             lp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
             lp.x = Math.round(10 * d);

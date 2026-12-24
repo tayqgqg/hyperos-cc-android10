@@ -75,6 +75,7 @@ final class PowerMenu extends View {
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
         // Cover the status bar on phones with a notch or punch hole.
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        FullScreen.apply(c, wm, lp);
         wm.addView(menu, lp);
         shown = menu;
     }

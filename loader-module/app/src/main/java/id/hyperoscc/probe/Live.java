@@ -170,6 +170,7 @@ final class Live {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                     | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT);
             lp.setTitle("HyperCCPanel");
+            FullScreen.apply(sysui, wm, lp); // v0.59.21
             // v0.56.0: let the backdrop reach behind the status bar on notched screens; the padding keeps the contents where they were.
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             android.view.DisplayCutout cutout = wm.getDefaultDisplay().getCutout();
@@ -1319,6 +1320,15 @@ final class Live {
             super(c);
             longPress = new LongPress(c, h, out, this, this);
             slop = ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        /** v0.59.21: the explicit full screen size has to follow a rotation. */
+        @Override protected void onConfigurationChanged(android.content.res.Configuration config) {
+            super.onConfigurationChanged(config);
+            if (!(getLayoutParams() instanceof WindowManager.LayoutParams)) return;
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) getLayoutParams();
+            FullScreen.apply(getContext(), wm, lp);
+            try { wm.updateViewLayout(this, lp); } catch (Throwable ignored) { }
         }
 
         /** v0.39.75: check button, top right, only in edit mode. */
