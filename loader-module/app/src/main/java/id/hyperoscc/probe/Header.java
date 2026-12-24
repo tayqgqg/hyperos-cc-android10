@@ -1,6 +1,5 @@
 package id.hyperoscc.probe;
 
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -22,7 +21,6 @@ import android.widget.TextView;
  */
 final class Header {
     private static final String TAG = "hypercc_header";
-    private static BatteryIcon battery;
     private static LinearLayout rowRef;
     private static FrameLayout boxRef;
     private static StatusIcon sigIcon, wifiIcon;
@@ -31,7 +29,6 @@ final class Header {
     private static int settledTop;
     private static boolean closing;
     private static int followLogged, visLogged, lastAnchorTop = Integer.MIN_VALUE;
-    private static boolean receiverSet;
     private static int logged;
 
     private Header() { }
@@ -53,7 +50,7 @@ final class Header {
             View c = g.getChildAt(i);
             if (!(c instanceof FrameLayout)) continue;
             FrameLayout f = (FrameLayout) c;
-            if (TAG.equals(f.getTag())) { refresh(sysui); return true; }
+            if (TAG.equals(f.getTag())) return true;
             if (box == null && f.getVisibility() == View.VISIBLE && f.getHeight() >= 150 && f.getHeight() <= g.getHeight() / 3 && f.getWidth() == g.getWidth()) box = f;
         }
         if (box == null) {
@@ -104,7 +101,6 @@ final class Header {
 
         row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        battery = new BatteryIcon(sysui);
         LinearLayout icons = new LinearLayout(sysui);
         icons.setOrientation(LinearLayout.HORIZONTAL);
         icons.setGravity(Gravity.CENTER_VERTICAL);
@@ -116,7 +112,7 @@ final class Header {
         LinearLayout.LayoutParams gap2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         gap2.rightMargin = Math.round(7 * d);
         icons.addView(wifiIcon, gap2);
-        icons.addView(battery, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        icons.addView(new BatteryIcon(sysui), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(icons, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         rowRef = row;
         boxRef = box;
@@ -126,31 +122,8 @@ final class Header {
 
         box.addView(row, new FrameLayout.LayoutParams(-1, -1));
         box.setTag(TAG);
-        refresh(sysui);
-        if (!receiverSet) {
-            try {
-                sysui.registerReceiver(new BroadcastReceiver() {
-                    @Override public void onReceive(Context c, Intent i) { show(i); }
-                }, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-                receiverSet = true;
-            } catch (Throwable t) { out.line("HEADER battery receiver FAILED: " + t); }
-        }
         out.line("HEADER added to " + box.getWidth() + "x" + box.getHeight());
         return true;
-    }
-
-    private static void refresh(Context sysui) {
-        try { show(sysui.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED))); } catch (Throwable ignored) { }
-    }
-
-    private static void show(Intent i) {
-        BatteryIcon b = battery;
-        if (b == null || i == null) return;
-        int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-        if (level < 0 || scale <= 0) return;
-        int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-        boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
-        b.set(Math.round(level * 100f / scale), charging);
     }
 
     /** Called by Live when a panel is shown: restart the header's own open animation and forget the old content height. */
@@ -219,21 +192,7 @@ final class Header {
         row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         android.app.AlarmManager alarms = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (alarms != null && alarms.getNextAlarmClock() != null) row.addView(label(c, "\u23F0\uFE0E  "));
-        Intent i = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        final int level = i == null ? 0 : i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
-        row.addView(label(c, level + "%  "));
-        final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        View pill = new View(c) {
-            @Override protected void onDraw(android.graphics.Canvas canvas) {
-                float u = getResources().getDisplayMetrics().density;
-                paint.setColor(0x66FFFFFF);
-                canvas.drawRoundRect(0, 0, 23 * u, 12 * u, 3.5f * u, 3.5f * u, paint);
-                canvas.drawRoundRect(24.5f * u, 4 * u, 26 * u, 8 * u, u, u, paint);
-                paint.setColor(0xFFFFFFFF);
-                canvas.drawRoundRect(1.5f * u, 1.5f * u, (1.5f + 20f * level / 100f) * u, 10.5f * u, 2.5f * u, 2.5f * u, paint);
-            }
-        };
-        row.addView(pill, new LinearLayout.LayoutParams(Math.round(26 * d), Math.round(12 * d)));
+        row.addView(new BatteryIcon(c), new LinearLayout.LayoutParams(-2, -2));
         return row;
     }
 
@@ -326,7 +285,8 @@ final class Header {
 
     /**
      * v0.39.34: iOS 16 battery: rounded body with a nub, level fill, and the percentage number inside (dark on the fill, white on the empty part).
-     * Green fill with a bolt while charging, red at 20% or less, white otherwise.
+     * Green fill with a bolt while charging, orange in battery saver, red at 20% or less, white otherwise.
+     * v0.59.28: HyperOS shaped pill by default. The view reads the battery itself while it is on screen.
      */
     static final class BatteryIcon extends View {
         private final float d;
@@ -334,8 +294,14 @@ final class Header {
         private final android.graphics.Path bolt = new android.graphics.Path();
         private final android.graphics.RectF r = new android.graphics.RectF();
         private int level = 100;
-        private boolean charging;
+        private boolean charging, saver;
         private boolean old16;
+        private final Runnable poll = new Runnable() {
+            @Override public void run() {
+                read();
+                postDelayed(this, 700); // catches the saver tile being tapped while the panel is open
+            }
+        };
 
         BatteryIcon(Context c) {
             super(c);
@@ -344,16 +310,49 @@ final class Header {
             try { old16 = new java.io.File("/data/user_de/0/com.android.systemui/files", "hypercc_battery16").exists(); } catch (Throwable ignored) { }
         }
 
-        void set(int level, boolean charging) {
-            level = Math.max(0, Math.min(100, level));
-            if (level == this.level && charging == this.charging) return;
-            this.level = level;
-            this.charging = charging;
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            poll.run();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(poll);
+            super.onDetachedFromWindow();
+        }
+
+        private void read() {
+            Context c = getContext();
+            int lv = level;
+            boolean ch = charging, sv = false;
+            try {
+                Intent i = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                int raw = i == null ? -1 : i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = i == null ? 0 : i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                if (raw >= 0 && scale > 0) {
+                    lv = Math.max(0, Math.min(100, Math.round(raw * 100f / scale)));
+                    int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                    ch = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+                }
+                android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+                sv = pm != null && pm.isPowerSaveMode();
+                // MIUI's own battery saver switch
+                sv |= android.provider.Settings.System.getInt(c.getContentResolver(), "POWER_SAVE_MODE_OPEN", 0) == 1;
+            } catch (Throwable ignored) { }
+            if (lv == level && ch == charging && sv == saver) return;
+            level = lv;
+            charging = ch;
+            saver = sv;
             invalidate();
         }
 
+        private int fillColor() {
+            if (charging) return 0xFF34C759;
+            if (saver) return 0xFFFF9500;
+            return level <= 20 ? 0xFFFF3B30 : 0xFFFFFFFF;
+        }
+
         @Override protected void onMeasure(int w, int h) {
-            setMeasuredDimension(Math.round((old16 ? 41 : 42) * d), Math.round(15 * d));
+            setMeasuredDimension(Math.round((old16 ? 41 : 33) * d), Math.round(16 * d));
         }
 
         @Override protected void onDraw(android.graphics.Canvas cv) {
@@ -361,14 +360,10 @@ final class Header {
             drawIos27(cv);
         }
 
-        /**
-         * v0.39.40: iOS 27 style, as far as it can be told from text reports (no reference image was available):
-         * one solid capsule, the level fills it edge to edge (no gap between the outline and the fill, unlike iOS 16),
-         * the percentage sits inside in a heavier weight, and the bolt is drawn inside the body while charging.
-         */
+        /** HyperOS shape: a short rounded pill with a small nub, filled to the level, number inside. */
         private void drawIos27(android.graphics.Canvas cv) {
-            float bodyL = 0, bodyW = 33 * d, bodyH = 14f * d, top = (getHeight() - bodyH) / 2f;
-            float bodyR = bodyL + bodyW, rad = bodyH / 2.6f;
+            float bodyL = 0, bodyW = 29 * d, bodyH = 15.5f * d, top = (getHeight() - bodyH) / 2f;
+            float bodyR = bodyL + bodyW, rad = 5f * d;
 
             // the whole capsule, dim: the part that is not filled
             paint.setStyle(android.graphics.Paint.Style.FILL);
@@ -383,7 +378,7 @@ final class Header {
 
             // fill: edge to edge, clipped to the level
             float fillRight = bodyL + bodyW * level / 100f;
-            int fillColor = charging ? 0xFF34C759 : (level <= 20 ? 0xFFFF3B30 : 0xFFFFFFFF);
+            int fillColor = fillColor();
             cv.save();
             cv.clipRect(bodyL, 0, fillRight, getHeight());
             paint.setColor(fillColor);
@@ -402,7 +397,7 @@ final class Header {
             for (int pass = 0; pass < 2; pass++) {
                 cv.save();
                 if (pass == 0) cv.clipRect(bodyL, 0, fillRight, getHeight()); else cv.clipRect(fillRight, 0, bodyR, getHeight());
-                int ink = pass == 0 ? 0xFF1C1C1E : 0xFFFFFFFF;
+                int ink = pass == 0 && fillColor == 0xFFFFFFFF ? 0xFF1C1C1E : 0xFFFFFFFF;
                 paint.setColor(ink);
                 cv.drawText(t, tx, ty, paint);
                 if (charging) {
@@ -439,7 +434,7 @@ final class Header {
             // fill, clipped to the level
             float inset = 1.2f * d;
             float fillRight = bodyL + inset + (bodyW - 2 * inset) * level / 100f;
-            int fillColor = charging ? 0xFF34C759 : (level <= 20 ? 0xFFFF3B30 : 0xFFFFFFFF);
+            int fillColor = fillColor();
             cv.save();
             cv.clipRect(bodyL, 0, fillRight, getHeight());
             paint.setColor(fillColor);
@@ -456,7 +451,7 @@ final class Header {
             float tx = bodyL + bodyW / 2f;
             cv.save();
             cv.clipRect(bodyL, 0, fillRight, getHeight());
-            paint.setColor(0xFF1C1C1E);
+            paint.setColor(fillColor == 0xFFFFFFFF ? 0xFF1C1C1E : 0xFFFFFFFF);
             cv.drawText(t, tx, ty, paint);
             cv.restore();
             cv.save();
