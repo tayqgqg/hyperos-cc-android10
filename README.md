@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.26, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.27, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,7 +69,9 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
-- **v0.59.26**: geser notifikasi dan panel kanan diperhalus (belum dites di perangkat)
+- **v0.59.27**: perbaikan strip di status bar dan di atas gesture bar saat geser (belum dites di perangkat)
+  - Latar gelap sekarang digambar tepat di posisinya, sehingga status bar tidak digelapkan dua kali dan bagian bawah ikut gelap.
+- **v0.59.26**: geser notifikasi dan panel kanan diperhalus (sudah dites di perangkat)
   - Tidak ada lagi kedipan ke home screen saat kembali ke notifikasi.
   - Latar gelap tidak ikut bergeser, jadi tepi kotaknya hilang.
   - Halaman bergeser lebih pendek sambil memudar silang, dan pegasnya lebih lembut.
@@ -83,9 +85,6 @@ Belum dibuat: UI membulat, bagian Modul.
   - Di notifikasi, geser ke kiri di area kosong membuka panel kanan. Di panel, geser ke kanan kembali ke notifikasi.
   - Kedua halaman mengikuti jari, latar memudar, dan lepas jari diselesaikan dengan pegas sesuai kecepatan.
   - Geser pada kartu notifikasi tetap untuk menghapusnya.
-- **v0.59.22**: panel kanan bisa ditarik dari layar home (belum dites di perangkat)
-  - Usap ke bawah di paruh kanan home membuka panel dan mengikuti jari. Paruh kiri tetap membuka notifikasi.
-  - Sentuhan diambil dari `onStatusBarMotionEvent` yang dikirim MiuiHome ke SystemUI.
 
 ## Keterbatasan
 

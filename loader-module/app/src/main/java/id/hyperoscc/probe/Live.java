@@ -1694,7 +1694,11 @@ final class Live {
             android.graphics.drawable.Drawable pageDim = pageX != 0f ? view.getBackground() : null;
             if (pageDim != null) {
                 pageDim.setAlpha(Math.round(255f * pageT));
+                int at = canvas.save();
+                // v0.59.27: the plugin view sits below the notch padding, so draw its dim where the view is
+                canvas.translate(view.getX(), view.getY());
                 pageDim.draw(canvas);
+                canvas.restoreToCount(at);
                 pageDim.setAlpha(0);
             }
             int saved = canvas.save();
