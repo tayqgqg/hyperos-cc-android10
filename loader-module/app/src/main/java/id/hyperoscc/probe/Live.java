@@ -96,9 +96,9 @@ final class Live {
         pageT = t;
         if (root == null) return;
         root.pageX = x;
-        view.setTransitionAlpha(0.4f + 0.6f * t);
+        view.setTransitionAlpha(PageSwipe.fade(t));
         android.graphics.drawable.Drawable dim = view.getBackground();
-        if (dim != null) dim.setAlpha(Math.round(255f * t));
+        if (dim != null && x == 0f) dim.setAlpha(Math.round(255f * t)); // moving: dispatchDraw draws it
         android.graphics.drawable.Drawable bg = root.getBackground();
         if (bg != null) bg.setAlpha(Math.round(Math.max(0f, Math.min(1f, blurRatio())) * 2.55f * Gallery.blur() * t));
         root.invalidate();
@@ -444,6 +444,7 @@ final class Live {
         pageT = 1f;
         if (root != null) {
             root.pageX = 0f;
+            view.setTransitionAlpha(1f); // a swipe to the shade ends with the panel faded out
             android.graphics.drawable.Drawable dim = view.getBackground();
             if (dim != null) dim.setAlpha(255);
             root.dropExpanded();
@@ -1689,6 +1690,13 @@ final class Live {
             }
             scrim.setColor(a << 24);
             canvas.drawRect(0, 0, getWidth(), bottom, scrim);
+            // v0.59.26: the dim is the plugin view's background; moving with it, it showed as a hard-edged box
+            android.graphics.drawable.Drawable pageDim = pageX != 0f ? view.getBackground() : null;
+            if (pageDim != null) {
+                pageDim.setAlpha(Math.round(255f * pageT));
+                pageDim.draw(canvas);
+                pageDim.setAlpha(0);
+            }
             int saved = canvas.save();
             canvas.translate(pageX, 0f); // v0.59.23: the page swipe moves the content, not the backdrop
             super.dispatchDraw(canvas);

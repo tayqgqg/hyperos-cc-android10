@@ -109,8 +109,11 @@ final class PageSwipe extends XC_MethodHook {
         shade = window == null ? null : find(window, "NotificationPanelView");
         if (shade != null) {
             oldX = shade.getTranslationX();
-            shade.setTransitionAlpha(0f); // no one-frame flash before the first apply()
-            if (!expandShade()) { shade.setTransitionAlpha(1f); shade = null; }
+            // v0.59.26: open the shade the normal way now, while it is still invisible. It then stays
+            // open when the swipe ends, so there is no close-and-reopen blink.
+            shade.setTransitionAlpha(0f);
+            shade.setTranslationX(oldX - width() * TRAVEL);
+            statusBarService("expandNotificationsPanel");
         }
         out.line("PAGE leave panel, shade " + (shade != null ? "found" : "NOT found"));
         fromShade = false; active = true; startX = e.getRawX();
@@ -125,6 +128,15 @@ final class PageSwipe extends XC_MethodHook {
         if (vt != null) vt.recycle();
         vt = VelocityTracker.obtain();
         vt.addMovement(e);
+    }
+
+    /** How far a page moves, as a part of the screen width. The fade covers the rest. */
+    private static final float TRAVEL = 0.6f;
+
+    /** Smoothstep from 0.1 to 1, so the two pages hardly show on top of each other. */
+    static float fade(float v) {
+        float u = Math.max(0f, Math.min(1f, (v - 0.1f) / 0.9f));
+        return u * u * (3f - 2f * u);
     }
 
     private float width() { return context.getResources().getDisplayMetrics().widthPixels; }
@@ -150,10 +162,10 @@ final class PageSwipe extends XC_MethodHook {
     private void apply(float value) {
         t = Math.max(0f, Math.min(1f, value));
         float w = width();
-        live.pageFrame(t, (1f - t) * w);
+        live.pageFrame(t, (1f - t) * w * TRAVEL);
         if (shade != null) {
-            shade.setTranslationX(oldX - t * w);
-            shade.setTransitionAlpha(1f - 0.6f * t);
+            shade.setTranslationX(oldX - t * w * TRAVEL);
+            shade.setTransitionAlpha(fade(1f - t));
         }
     }
 
@@ -161,12 +173,12 @@ final class PageSwipe extends XC_MethodHook {
         final float from = t, to = toPanel ? 1f : 0f;
         float left = Math.abs(to - from);
         if (left < 0.001f) { finish(toPanel); return; }
-        final float seconds = 0.20f + 0.14f * left;
+        final float seconds = 0.28f + 0.16f * left;
         final float speed = Math.max(0f, (toPanel ? -vx : vx) / width() / left);
         anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
         anim.setDuration(Math.round(seconds * 1000));
         anim.setInterpolator(new android.animation.TimeInterpolator() {
-            @Override public float getInterpolation(float f) { return OpenAnim.settle(f, seconds, 22f, speed); }
+            @Override public float getInterpolation(float f) { return OpenAnim.settle(f, seconds, 17f, speed); }
         });
         anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
@@ -191,12 +203,7 @@ final class PageSwipe extends XC_MethodHook {
         } else {
             restore(gone);
             live.pageClose();
-            // v0.59.25: instantExpand can leave the shade blurred but without cards. Coming from the panel,
-            // close it and open it again the normal way.
-            if (!fromShade) {
-                if (had) { dump(gone); call(gone, "instantCollapse"); }
-                statusBarService("expandNotificationsPanel");
-            } else if (!had || !expanded(gone)) statusBarService("expandNotificationsPanel");
+            if (!had || !expanded(gone)) statusBarService("expandNotificationsPanel");
             verifyShade(had ? gone : null);
         }
     }
@@ -218,28 +225,6 @@ final class PageSwipe extends XC_MethodHook {
         }, 600);
     }
 
-    /** v0.59.25: what the shade holds right after the swipe, to find out why it can be empty. */
-    private void dump(View v) {
-        try {
-            out.line("PAGE dump shade expanded=" + expanded(v) + " height=" + call(v, "getExpandedHeight") + " " + state(v));
-            if (!(v instanceof ViewGroup)) return;
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                View c = g.getChildAt(i);
-                out.line("PAGE dump  " + c.getClass().getSimpleName() + " " + state(c));
-                if (c instanceof ViewGroup) for (int j = 0; j < ((ViewGroup) c).getChildCount(); j++) {
-                    View d = ((ViewGroup) c).getChildAt(j);
-                    out.line("PAGE dump    " + d.getClass().getSimpleName() + " " + state(d));
-                }
-            }
-        } catch (Throwable e) { out.line("PAGE dump FAILED: " + e); }
-    }
-
-    private static String state(View v) {
-        return "vis=" + v.getVisibility() + " a=" + v.getAlpha() + " ta=" + v.getTransitionAlpha() + " tx=" + v.getTranslationX()
-            + " y=" + v.getY() + " h=" + v.getHeight();
-    }
-
     private void restore(View v) {
         if (v == null) return;
         v.setTranslationX(oldX);
@@ -258,24 +243,6 @@ final class PageSwipe extends XC_MethodHook {
     }
 
     // ------------------------------------------------------------ SystemUI internals
-
-    private boolean expandShade() {
-        try {
-            java.lang.reflect.Field f = window.getClass().getDeclaredField("mService");
-            f.setAccessible(true);
-            Object bar = f.get(window);
-            for (Class<?> c = bar.getClass(); c != null; c = c.getSuperclass()) {
-                try {
-                    java.lang.reflect.Method m = c.getDeclaredMethod("instantExpandNotificationsPanel");
-                    m.setAccessible(true);
-                    m.invoke(bar);
-                    return true;
-                } catch (NoSuchMethodException next) { }
-            }
-            out.line("PAGE instantExpandNotificationsPanel not found");
-        } catch (Throwable e) { out.line("PAGE expand FAILED: " + e); }
-        return false;
-    }
 
     private void statusBarService(String name) {
         try {
