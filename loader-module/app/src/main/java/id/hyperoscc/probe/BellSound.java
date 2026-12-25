@@ -45,7 +45,8 @@ final class BellSound extends BroadcastReceiver {
 
     @Override public void onReceive(Context c, Intent i) {
         int now = i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, mode);
-        boolean unmuted = mode == AudioManager.RINGER_MODE_SILENT && now == AudioManager.RINGER_MODE_NORMAL;
+        // v0.59.31: with "vibrate in silent mode" on, MIUI's silent mode reports VIBRATE, not SILENT
+        boolean unmuted = mode != AudioManager.RINGER_MODE_NORMAL && now == AudioManager.RINGER_MODE_NORMAL;
         out.line("BELL ringer " + mode + " -> " + now + " panel=" + live.panelShown());
         mode = now;
         if (!unmuted || !live.panelShown()) return;
