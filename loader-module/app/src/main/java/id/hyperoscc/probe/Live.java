@@ -151,7 +151,6 @@ final class Live {
         try {
             Live l = new Live(sysui, filesDir, out, content, view, plugin);
             l.init();
-            BellSound.install(sysui, l, out); // v0.59.30
         } catch (Throwable t) { out.line("LIVE start FAILED: " + Stage4.chain(t)); }
     }
 
@@ -1237,6 +1236,8 @@ final class Live {
         } catch (Throwable t) { return -1; }
     }
 
+    private BellSound bell;
+
     private final class BlurSync implements Runnable {
         private final int openNo;
         private int last = -1;
@@ -1244,6 +1245,8 @@ final class Live {
         BlurSync(int openNo) { this.openNo = openNo; }
         @Override public void run() {
             if (!added || openNo != opens || root == null) return;
+            if (bell == null) bell = new BellSound(sysui, out);
+            bell.tick(openNo);
             try {
                 android.graphics.drawable.Drawable d = root.getBackground();
                 float r = blurRatio();
