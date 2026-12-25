@@ -162,7 +162,7 @@ final class PageSwipe extends XC_MethodHook {
     private void apply(float value) {
         t = Math.max(0f, Math.min(1f, value));
         float w = width();
-        live.pageFrame(t, (1f - t) * w * TRAVEL);
+        live.pageFrame(t);
         if (shade != null) {
             shade.setTranslationX(oldX - t * w * TRAVEL);
             shade.setTransitionAlpha(fade(1f - t));

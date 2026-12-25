@@ -77,11 +77,14 @@ final class Live {
     private PageSwipe page;
     private boolean sideOpen;
     private float pageT = 1f;
+    // v0.59.34: opening from the shade, the panel needs a moment to appear while the finger is already well on its way
+    private boolean pageRamp;
+    private long pageSince;
 
     boolean pageOpen() {
         sideOpen = true;
         try { show("sideways swipe"); } finally { sideOpen = false; }
-        if (shown) pageHold();
+        if (shown) { pageHold(); pageRamp = true; pageSince = 0; }
         return shown;
     }
 
@@ -92,21 +95,41 @@ final class Live {
 
     void pageHold() { fingerDown = true; }
 
-    void pageFrame(float t, float x) {
+    /** t = how much of the panel is showing. It darkens and fades in where it is, without moving. */
+    void pageFrame(float t) {
         pageT = t;
+        pageLook();
+    }
+
+    /** pageT, eased in over the first moments after the panel's first frame. */
+    private float pageShown() {
+        if (!pageRamp) return pageT;
+        if (pageSince == 0) return 0f;
+        float k = (android.os.SystemClock.uptimeMillis() - pageSince) / 180f;
+        if (k >= 1f) { pageRamp = false; return pageT; }
+        return pageT * Math.max(0f, k);
+    }
+
+    private void pageLook() {
         if (root == null) return;
-        root.pageX = x;
-        view.setTransitionAlpha(PageSwipe.fade(t));
+        float v = pageShown();
+        view.setTransitionAlpha(PageSwipe.fade(v));
         android.graphics.drawable.Drawable dim = view.getBackground();
-        if (dim != null && x == 0f) dim.setAlpha(Math.round(255f * t)); // moving: dispatchDraw draws it
+        if (dim != null) dim.setAlpha(v >= 1f ? 255 : 0); // below 1, dispatchDraw draws it
         android.graphics.drawable.Drawable bg = root.getBackground();
-        if (bg != null) bg.setAlpha(Math.round(Math.max(0f, Math.min(1f, blurRatio())) * 2.55f * Gallery.blur() * t));
+        if (bg != null) bg.setAlpha(Math.round(2.55f * Gallery.blur() * v));
+        // these two sit beside the plugin view, so fade them with it
+        if (root.rail != null) root.rail.setTransitionAlpha(PageSwipe.fade(v));
+        if (statusView != null) statusView.setTransitionAlpha(PageSwipe.fade(v));
+        root.pageV = v;
+        root.shade(v);
         root.invalidate();
     }
 
     /** The panel stayed: back to the normal open and close style. */
     void pageStay() {
-        pageFrame(1f, 0f);
+        pageRamp = false;
+        pageFrame(1f);
         fingerDown = false;
         openStyle = Gallery.openStyle();
         cascade = !flag("noanimopen");
@@ -442,8 +465,9 @@ final class Live {
     private void removeNow() {
         if (page != null) page.reset();
         pageT = 1f;
+        pageRamp = false;
         if (root != null) {
-            root.pageX = 0f;
+            root.pageV = 1f;
             view.setTransitionAlpha(1f); // a swipe to the shade ends with the panel faded out
             android.graphics.drawable.Drawable dim = view.getBackground();
             if (dim != null) dim.setAlpha(255);
@@ -1247,7 +1271,10 @@ final class Live {
             if (!added || openNo != opens || root == null) return;
             if (bell == null) bell = new BellSound(sysui, out);
             bell.tick(openNo);
-            try {
+            if (pageRamp && pageSince == 0) pageSince = android.os.SystemClock.uptimeMillis();
+            boolean paging = pageRamp || pageT < 1f; // the swipe sets the backdrop, not the plugin's blur ratio
+            if (paging) { pageLook(); last = -1; }
+            if (!paging) try {
                 android.graphics.drawable.Drawable d = root.getBackground();
                 float r = blurRatio();
                 if (r >= 0f && root != null) root.shade((cascade && shownP < 1f ? backdropStage(shownP) : r) * pageT);
@@ -1591,7 +1618,7 @@ final class Live {
             return true;
         }
 
-        float pageX;
+        float pageV = 1f;
 
         private boolean sideTaking;
 
@@ -1694,21 +1721,17 @@ final class Live {
             }
             scrim.setColor(a << 24);
             canvas.drawRect(0, 0, getWidth(), bottom, scrim);
-            // v0.59.26: the dim is the plugin view's background; moving with it, it showed as a hard-edged box
-            android.graphics.drawable.Drawable pageDim = pageX != 0f ? view.getBackground() : null;
+            // v0.59.34: while swiping between pages the dim is drawn here, so it follows the finger while the plugin view fades
+            android.graphics.drawable.Drawable pageDim = pageV < 1f ? view.getBackground() : null;
             if (pageDim != null) {
-                pageDim.setAlpha(Math.round(255f * pageT));
+                pageDim.setAlpha(Math.round(255f * pageV));
                 int at = canvas.save();
-                // v0.59.27: the plugin view sits below the notch padding, so draw its dim where the view is
-                canvas.translate(view.getX(), view.getY());
+                canvas.translate(view.getX(), view.getY()); // the plugin view sits below the notch padding
                 pageDim.draw(canvas);
                 canvas.restoreToCount(at);
                 pageDim.setAlpha(0);
             }
-            int saved = canvas.save();
-            canvas.translate(pageX, 0f); // v0.59.23: the page swipe moves the content, not the backdrop
             super.dispatchDraw(canvas);
-            canvas.restoreToCount(saved);
         }
 
         void addRail() {
