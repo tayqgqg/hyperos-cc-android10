@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.29, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.30, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,6 +69,8 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.30**: bunyi saat mode senyap dimatikan (belum dites di perangkat)
+  - Mematikan lonceng di panel memutar suara notifikasi default, mengikuti volume notifikasi. Matikan dengan penanda `hypercc_nobellsound`.
 - **v0.59.29**: perbaikan kilasan ikon pesawat di kartu wifi (belum dites di perangkat)
   - Kartu konektivitas tidak lagi dilepas saat tile memudar ketika slider digeser, sehingga tile "Airplane mode" asli tidak sempat terlihat.
 - **v0.59.28**: ikon baterai panel gaya HyperOS (belum dites di perangkat)
@@ -79,9 +81,6 @@ Belum dibuat: UI membulat, bagian Modul.
   - Tidak ada lagi kedipan ke home screen saat kembali ke notifikasi.
   - Latar gelap tidak ikut bergeser, jadi tepi kotaknya hilang.
   - Halaman bergeser lebih pendek sambil memudar silang, dan pegasnya lebih lembut.
-- **v0.59.25**: font Product Sans Bold dan perbaikan layar kosong saat kembali ke notifikasi (belum dites di perangkat)
-  - Teks panel kanan dan menu daya memakai Product Sans Bold. Matikan dengan penanda `hypercc_nofont`.
-  - Setelah kembali dari panel, notifikasi ditutup lalu dibuka ulang secara normal supaya kartunya muncul. Keadaannya dicatat di log `PAGE dump`.
 
 ## Keterbatasan
 

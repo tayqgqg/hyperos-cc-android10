@@ -151,6 +151,7 @@ final class Live {
         try {
             Live l = new Live(sysui, filesDir, out, content, view, plugin);
             l.init();
+            BellSound.install(sysui, l, out); // v0.59.30
         } catch (Throwable t) { out.line("LIVE start FAILED: " + Stage4.chain(t)); }
     }
 
