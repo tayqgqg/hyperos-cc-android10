@@ -131,7 +131,7 @@ final class PageSwipe extends XC_MethodHook {
     }
 
     /** How far a page moves, as a part of the screen width. The fade covers the rest. */
-    private static final float TRAVEL = 0.6f;
+    static final float TRAVEL = 0.6f;
 
     /** Smoothstep from 0.1 to 1, so the two pages hardly show on top of each other. */
     static float fade(float v) {
@@ -173,12 +173,12 @@ final class PageSwipe extends XC_MethodHook {
         final float from = t, to = toPanel ? 1f : 0f;
         float left = Math.abs(to - from);
         if (left < 0.001f) { finish(toPanel); return; }
-        final float seconds = 0.28f + 0.16f * left;
+        final float seconds = 0.22f + 0.14f * left; // v0.59.35: quicker, with a longer soft landing
         final float speed = Math.max(0f, (toPanel ? -vx : vx) / width() / left);
         anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
         anim.setDuration(Math.round(seconds * 1000));
         anim.setInterpolator(new android.animation.TimeInterpolator() {
-            @Override public float getInterpolation(float f) { return OpenAnim.settle(f, seconds, 17f, speed); }
+            @Override public float getInterpolation(float f) { return OpenAnim.settle(f, seconds, 20f, speed); }
         });
         anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {

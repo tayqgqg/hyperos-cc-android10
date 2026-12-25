@@ -95,7 +95,7 @@ final class Live {
 
     void pageHold() { fingerDown = true; }
 
-    /** t = how much of the panel is showing. It darkens and fades in where it is, without moving. */
+    /** t = how much of the panel is showing. The backdrop stays put; only the contents slide and fade (HyperOS). */
     void pageFrame(float t) {
         pageT = t;
         pageLook();
@@ -122,6 +122,7 @@ final class Live {
         if (root.rail != null) root.rail.setTransitionAlpha(PageSwipe.fade(v));
         if (statusView != null) statusView.setTransitionAlpha(PageSwipe.fade(v));
         root.pageV = v;
+        root.pageX = (1f - pageT) * sysui.getResources().getDisplayMetrics().widthPixels * PageSwipe.TRAVEL;
         root.shade(v);
         root.invalidate();
     }
@@ -468,6 +469,7 @@ final class Live {
         pageRamp = false;
         if (root != null) {
             root.pageV = 1f;
+            root.pageX = 0f;
             view.setTransitionAlpha(1f); // a swipe to the shade ends with the panel faded out
             android.graphics.drawable.Drawable dim = view.getBackground();
             if (dim != null) dim.setAlpha(255);
@@ -1618,7 +1620,7 @@ final class Live {
             return true;
         }
 
-        float pageV = 1f;
+        float pageV = 1f, pageX;
 
         private boolean sideTaking;
 
@@ -1731,7 +1733,10 @@ final class Live {
                 canvas.restoreToCount(at);
                 pageDim.setAlpha(0);
             }
+            int saved = canvas.save();
+            canvas.translate(pageX, 0f); // contents only, the backdrop stays
             super.dispatchDraw(canvas);
+            canvas.restoreToCount(saved);
         }
 
         void addRail() {

@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.34, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.35, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,6 +69,8 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.35**: geser notifikasi dan panel kanan mengikuti gaya HyperOS (belum dites di perangkat)
+  - Latar tetap di tempat. Hanya isi panel yang meluncur sambil memudar, dengan penyelesaian lebih cepat.
 - **v0.59.34**: geser dari notifikasi tidak lagi terlihat menarik panel dari kanan (belum dites di perangkat)
   - Panel tidak bergeser. Latarnya menggelap di tempat mengikuti jari, lalu tombolnya memudar muncul.
 - **v0.59.33**: bunyi lonceng dimuat lebih dulu supaya langsung terdengar di setiap penekanan (belum dites di perangkat)
@@ -77,8 +79,6 @@ Belum dibuat: UI membulat, bagian Modul.
   - Mode dering dibaca langsung selama panel terbuka, menggantikan sinyal sistem yang bisa tertimpa. Jeda sebelum bunyi juga dihapus.
 - **v0.59.31**: bunyi lonceng sekarang juga jalan saat senyap memakai getar (belum dites di perangkat)
   - MIUI melaporkan mode senyap dengan getar sebagai mode getar, sehingga v0.59.30 tidak pernah membunyikan apa pun.
-- **v0.59.30**: bunyi saat mode senyap dimatikan (belum dites di perangkat)
-  - Mematikan lonceng di panel memutar suara notifikasi default, mengikuti volume notifikasi. Matikan dengan penanda `hypercc_nobellsound`.
 
 ## Keterbatasan
 
