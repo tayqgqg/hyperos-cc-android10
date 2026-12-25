@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.32, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.33, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,6 +69,8 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.33**: bunyi lonceng dimuat lebih dulu supaya langsung terdengar di setiap penekanan (belum dites di perangkat)
+  - Nada notifikasi default diputar lewat SoundPool. Log `BELL play` mencatat setiap pemutaran.
 - **v0.59.32**: bunyi lonceng tidak lagi terlewat saat ditekan cepat (belum dites di perangkat)
   - Mode dering dibaca langsung selama panel terbuka, menggantikan sinyal sistem yang bisa tertimpa. Jeda sebelum bunyi juga dihapus.
 - **v0.59.31**: bunyi lonceng sekarang juga jalan saat senyap memakai getar (belum dites di perangkat)
@@ -77,8 +79,6 @@ Belum dibuat: UI membulat, bagian Modul.
   - Mematikan lonceng di panel memutar suara notifikasi default, mengikuti volume notifikasi. Matikan dengan penanda `hypercc_nobellsound`.
 - **v0.59.29**: perbaikan kilasan ikon pesawat di kartu wifi (belum dites di perangkat)
   - Kartu konektivitas tidak lagi dilepas saat tile memudar ketika slider digeser, sehingga tile "Airplane mode" asli tidak sempat terlihat.
-- **v0.59.28**: ikon baterai panel gaya HyperOS (belum dites di perangkat)
-  - Bentuk pil dengan angka di dalamnya. Hijau saat mengisi, oranye saat penghemat baterai, merah di 20% ke bawah, putih selain itu.
 
 ## Keterbatasan
 
