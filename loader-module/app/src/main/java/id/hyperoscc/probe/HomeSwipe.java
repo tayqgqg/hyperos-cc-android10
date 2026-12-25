@@ -47,10 +47,22 @@ final class HomeSwipe extends XC_MethodHook implements Runnable {
             int act = e.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN)
                 ours = e.getRawX() > context.getResources().getDisplayMetrics().widthPixels / 2f;
+            // v0.59.36: a left-half pull opens the shade without touching the status bar window, so take the
+            // backdrop picture here. Posted first, so it runs before the launcher's event opens the shade.
+            if (act == MotionEvent.ACTION_DOWN && !ours) main.post(new Clean(live));
             if (!ours) return;
             main.post(new HomeSwipe(live, context, main, MotionEvent.obtain(e)));
             param.setResult(null);
         } catch (Throwable t) { XposedBridge.log("HyperCC: home swipe failed: " + t); }
+    }
+
+    private static final class Clean implements Runnable {
+        private final Live live;
+        Clean(Live live) { this.live = live; }
+        @Override public void run() {
+            try { if (!live.panelShown() && !live.keyguardBlocksOpen()) live.keepClean(); }
+            catch (Throwable t) { XposedBridge.log("HyperCC: clean shot failed: " + t); }
+        }
     }
 
     @Override public void run() {

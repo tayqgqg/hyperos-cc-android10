@@ -3,7 +3,7 @@
 Eksperimen membawa control center ala iOS/HyperOS (plugin `MIUISystemUIPlugin` 17.1.5) ke SystemUI MIUI berbasis Android 10.
 Diuji di satu perangkat: Poco F1 (beryllium), MIUI 12.0.3, dengan root.
 
-**Status: modul v0.59.35, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
+**Status: modul v0.59.36, masih eksperimen.** Modulnya bernama "HyperCC Probe" dan menulis log diagnostik.
 
 ## Versi APK (modul tertanam)
 
@@ -69,6 +69,8 @@ Belum dibuat: UI membulat, bagian Modul.
 
 ## Changelog
 
+- **v0.59.36**: latar tetap blur saat geser antara notifikasi dan panel (belum dites di perangkat)
+  - Foto latar kini juga diambil saat notifikasi ditarik dari layar home, sehingga tidak jatuh ke latar gelap polos.
 - **v0.59.35**: geser notifikasi dan panel kanan mengikuti gaya HyperOS (belum dites di perangkat)
   - Latar tetap di tempat. Hanya isi panel yang meluncur sambil memudar, dengan penyelesaian lebih cepat.
 - **v0.59.34**: geser dari notifikasi tidak lagi terlihat menarik panel dari kanan (belum dites di perangkat)

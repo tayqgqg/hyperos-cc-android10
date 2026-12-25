@@ -117,7 +117,8 @@ final class Live {
         android.graphics.drawable.Drawable dim = view.getBackground();
         if (dim != null) dim.setAlpha(v >= 1f ? 255 : 0); // below 1, dispatchDraw draws it
         android.graphics.drawable.Drawable bg = root.getBackground();
-        if (bg != null) bg.setAlpha(Math.round(2.55f * Gallery.blur() * v));
+        // v0.59.36: the blur stays strong through the middle of the swipe instead of thinning out evenly
+        if (bg != null) bg.setAlpha(Math.round(2.55f * Gallery.blur() * (1f - (1f - v) * (1f - v))));
         // these two sit beside the plugin view, so fade them with it
         if (root.rail != null) root.rail.setTransitionAlpha(PageSwipe.fade(v));
         if (statusView != null) statusView.setTransitionAlpha(PageSwipe.fade(v));
@@ -562,8 +563,16 @@ final class Live {
             d.getRealSize(size);
             int w = size.x / 8, hh = size.y / 8;
             android.graphics.Bitmap shot = sideOpen ? (rot == cleanRot ? clean : null) : grab();
+            if (!sideOpen && shot != null) { clean = shot; cleanRot = rot; } // reused when swiping back from the shade
+            int radius = 4;
+            // v0.59.36: no clean picture: blur the screen as it is, harder, so the notification cards melt into it
+            if (shot == null && sideOpen) {
+                out.line("BLUR no clean screenshot, blurring the current screen");
+                shot = grab();
+                radius = 9;
+            }
             if (shot == null) {
-                out.line("BLUR no " + (sideOpen ? "clean " : "") + "screenshot, plain dim");
+                out.line("BLUR no screenshot, plain dim");
                 android.graphics.drawable.ColorDrawable dim = new android.graphics.drawable.ColorDrawable(0xB0101014);
                 dim.setAlpha(0);
                 root.setBackground(dim);
@@ -579,8 +588,8 @@ final class Live {
             soft = android.graphics.Bitmap.createScaledBitmap(soft, w, hh, true); // in case the shot came back in another size
             soft.getPixels(px, 0, w, 0, 0, w, hh);
             for (int pass = 0; pass < 3; pass++) {
-                boxBlur(px, tmp, w, hh, 1, w, 4);  // rows
-                boxBlur(tmp, px, hh, w, w, 1, 4);  // columns
+                boxBlur(px, tmp, w, hh, 1, w, radius);  // rows
+                boxBlur(tmp, px, hh, w, w, 1, radius);  // columns
             }
             soft.setPixels(px, 0, w, 0, 0, w, hh);
             android.graphics.drawable.BitmapDrawable bg = new android.graphics.drawable.BitmapDrawable(sysui.getResources(), soft);
